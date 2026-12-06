@@ -50,7 +50,7 @@ export async function renderHomeEvolucao(containerId: string): Promise<void> {
           name: "Valor contratado",
           type: "bar",
           barMaxWidth: 44,
-          itemStyle: { color: "#2c5f7c", borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: "#1d4ed8", borderRadius: [4, 4, 0, 0] },
           data: valores,
         },
       ],

@@ -86,7 +86,7 @@ export async function renderFornecedorPorSegmentoGrafico(
         {
           name: "Valor contratado",
           type: "bar",
-          itemStyle: { color: "#2c5f7c" },
+          itemStyle: { color: "#1d4ed8" },
           data: [...valores].reverse(),
         },
       ],
