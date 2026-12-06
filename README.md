@@ -1,204 +1,185 @@
-# 🛒 Compras Públicas SC
+# Compras Públicas SC — Pipeline Analítico & Painel de Transparência
 
-Painel de transparência sobre contratos públicos do Estado de Santa Catarina — do pipeline
-de dados (dbt + PostgreSQL) à apresentação pública (FastAPI + ECharts).
+[![Painel ao vivo](https://img.shields.io/badge/Painel-contratos--sc.jeysel.dev-2563EB?style=flat-square)](https://contratos-sc.jeysel.dev)
+[![CI](https://img.shields.io/github/actions/workflow/status/jeysel/compras-publicas-sc/build-and-push.yml?branch=main&style=flat-square&label=CI)](https://github.com/jeysel/compras-publicas-sc/actions/workflows/build-and-push.yml)
+[![Licença: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 
-- **No ar:** [contratos-sc.jeysel.dev](https://contratos-sc.jeysel.dev)
-- **Fonte:** [Portal de Transparência de SC](https://www.transparencia.sc.gov.br/) — dados abertos em [dados.sc.gov.br](https://dados.sc.gov.br/dataset/contratos)
-- **Cobertura:** contratos assinados a partir de 2016 ([spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md))
+Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de contratos públicos do Estado de Santa Catarina ([dados.sc.gov.br](https://dados.sc.gov.br/dataset/contratos)), modela a camada analítica no **PostgreSQL 17** com **dbt** e disponibiliza um painel interativo de transparência em **FastAPI + TypeScript/ECharts**.
 
----
-
-## 🏗️ Arquitetura
-
-```
-Portal de Transparência SC (CSV)
-        │   ingest.sh (gated por ETag)  +  upsert manual (spec 030)
-        ▼
-PostgreSQL  ──  raw.contratos
-        │   dbt build
-        ├── staging       padronização, tipagem, flags de qualidade, corte 2016+
-        ├── intermediate  regras de negócio
-        └── marts         tabelas e métricas analíticas
-        │
-        ▼
-FastAPI  ──  páginas (Jinja2)  +  API de leitura  /api/v1/*
-        │        ▲
-        │        └──  web/  (Vite + TypeScript + ECharts) → build embutido em api/app/static
-        ▼
-k3s + Argo CD (GitOps)  ──►  contratos-sc.jeysel.dev
-```
-
-O frontend estático anterior (Evidence.dev via GitHub Pages) foi removido em 2026-08 e
-substituído por este serving layer FastAPI + ECharts (specs 012 / 022). Histórico da decisão
-em [`docs/specs/012`](docs/specs/012-eixo-frontend-biblioteca-grafico/spec.md) e
-[`docs/specs/013`](docs/specs/013-levantamento-dbt-legado/spec.md).
-
-## 🧱 Stack
-
-| Camada | Tecnologia |
-|---|---|
-| Banco de dados | PostgreSQL 17 |
-| Transformação | dbt-core 1.9 (`dbt-postgres`) |
-| Serving / API | FastAPI · Jinja2 · `psycopg` 3 (pool) — Python 3.12 |
-| Frontend | Vite · TypeScript · ECharts 6 |
-| Empacotamento | Docker (multi-stage: Node builda o `web/`, imagem final serve a API) |
-| Deploy | k3s (VPS) + Argo CD — manifests em [`deploy/k8s`](deploy/k8s); `Ingress`/`Application` no repo de infra |
-| CI | GitHub Actions — suíte de testes (spec 033) + build/push das imagens no GHCR |
-| Orquestração local | Docker Compose |
+- **Aplicação em produção:** [contratos-sc.jeysel.dev](https://contratos-sc.jeysel.dev)
+- **Fonte:** [Portal de Transparência de SC](https://www.transparencia.sc.gov.br/) — dados abertos ([dataset contratos](https://dados.sc.gov.br/dataset/contratos))
+- **Cobertura:** contratos assinados a partir de **2016** ([spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md))
 
 ---
 
-## 🚀 Rodar localmente
+## Arquitetura e Linhagem de Dados
+
+```mermaid
+flowchart LR
+    PORTAL["Portal da Transparência SC<br/>(CSV de contratos)"] -->|HEAD ETag + retry/timeout<br/>process_csv.py + quarentena| RAW[("PostgreSQL 17<br/>raw.contratos")]
+    RAW --> STG["dbt: staging<br/>stg_contratos (corte 2016+, flags)<br/>stg_dim_datas (date_spine)"]
+    STG --> INT["dbt: intermediate<br/>regras de negócio, macros<br/>e agregações por dimensão"]
+    INT --> DIMS[("marts: dims & facts<br/>dim_orgaos · dim_fornecedores<br/>dim_modalidades · dim_ramos<br/>dim_datas · fct_contratos<br/>fct_aditivos · fct_contratos_ramo")]
+    INT --> MARTS[("marts: analíticos<br/>mart_contratos_temporal<br/>mart_escalada_custo<br/>mart_concentracao_fornecedor<br/>mart_diversidade_vencedores")]
+    DIMS --> API["FastAPI + Jinja2<br/>/api/v1/* (psycopg3 pool + cache TTL)"]
+    MARTS --> API
+    WEB["Vite + TypeScript<br/>+ ECharts 6"] -->|build embutido<br/>api/app/static| API
+    API --> K3S["k3s + Argo CD (GitOps)<br/>contratos-sc.jeysel.dev"]
+```
+
+| Camada | Tecnologia | Responsabilidade |
+|---|---|---|
+| **Ingestão** | Bash (`ingest.sh`) + Python (`process_csv.py`) | Verificação por `ETag` com retry/timeout, validação tolerante de schema, reparo de aspas fora de RFC 4180 e quarentena cumulativa |
+| **Warehouse** | PostgreSQL 17 | Schemas isolados (`raw`, `staging`, `intermediate`, `marts`, `control`) com índices nos marts |
+| **Transformação & Qualidade** | dbt-core 1.9 (`dbt-postgres`) | Modelagem em camadas, macros reutilizáveis (`normalizar_modalidade`, `classificar_ramo_atividade`), `vars` de outliers e testes genéricos/singulares |
+| **Serving & Frontend** | FastAPI + Jinja2 + `psycopg` 3 + Vite/TS/ECharts 6 | 13 páginas analíticas e endpoints `/api/v1/*` com streaming server-side para datasets grandes e cache TTL para metadados |
+| **CI/CD & Deploy** | GitHub Actions + GHCR + k3s + Argo CD | `dbt build` + testes de integração em PostgreSQL 17 real, testes unitários do pipeline, build TS/Vite e smoke test de container |
+
+---
+
+## Modelagem dbt & Qualidade de Dados
+
+O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging → intermediate → marts`:
+
+| Modelo | Camada | Materialização | Granularidade | Destaques |
+|---|---|---|---|---|
+| `stg_contratos` | Staging | `view` | 1 linha por contrato (`>= 2016`) | Tipagem, corte de cobertura oficial (2016+) e flags `fl_aditivo_inconsistente` e `fl_valor_suspeito` (parametrizada via `vars`) |
+| `stg_dim_datas` | Staging | `view` | 1 linha por dia (2015–2030) | Gerado via `dbt_utils.date_spine` (sem dependência de stored procedure) |
+| `int_*` (10 modelos) | Intermediate | `view` | Por órgão, fornecedor, modalidade, ramo, processo e ano/mês | Macros compartilhadas (`normalizar_modalidade`, `classificar_ramo_atividade`) e proteção de agregações monetárias contra outliers |
+| `dim_orgaos` · `dim_fornecedores` · `dim_modalidades` · `dim_ramos` · `dim_datas` | Mart | `table` | 1 linha por entidade | Rankings, portes, perfis de contratação e calendário em português |
+| `fct_contratos` · `fct_aditivos` · `fct_contratos_ramo` | Mart | `table` | 1 linha por contrato | Fatos enriquecidas com dimensões e índices PostgreSQL para filtros da API |
+| `mart_contratos_temporal` | Mart | `table` | `(tp_recorte, ano, mês, órgão/modalidade)` | Série mensal com variação YoY (guard contra buraco de ano) e média móvel de 3 anos via `RANGE` |
+| `mart_escalada_custo` | Mart | `table` | `(cod_unidade_gestora, nu_contrato)` | Métrica oficial `vl_variacao = vl_atual - vl_original` + flags de qualidade expostas como contexto |
+| `mart_concentracao_fornecedor` | Mart | `table` | `(cod_unidade_gestora, id_contratado, ano_assinatura)` | Concentração de mercado por órgão e no estado, indexada para reagregação por intervalo de anos |
+| `mart_diversidade_vencedores` | Mart | `table` | `(cod_unidade_gestora, nu_processo)` | Concorrência efetiva (fornecedores distintos por processo), excluindo `nu_processo` placeholder |
+
+### Testes e Governança
+- **Execução em ordem de DAG (`dbt build`):** falhas em `staging` interrompem o pipeline antes de materializar os `marts`.
+- **Testes genéricos:** `not_null`, `unique`, `accepted_values` e `dbt_utils.unique_combination_of_columns` nas chaves compostas dos marts.
+- **Testes singulares ([`dbt/tests/`](dbt/tests/)):** cobertura oficial `>= 2016` (`assert_stg_contratos_cobertura_oficial`), integridade de grão de processos (`assert_int_processos_grao_bate`), guard de `LAG()` sem buraco de ano (`assert_mart_contratos_temporal_lag_sem_buraco`), consistência entre recortes temporais e validação de variação de custo/diversidade.
+- **Privilégio mínimo:** recomenda-se usar credenciais separadas no PostgreSQL entre o pipeline dbt (escrita nos schemas `raw`/`staging`/`intermediate`/`marts`) e a API FastAPI (`SELECT` apenas no schema `marts`).
+
+---
+
+## Principais Decisões de Engenharia
+
+| Decisão | Motivação | Referência |
+|---|---|---|
+| **Processamento robusto do CSV + quarentena** | O CSV real do portal contém aspas escapadas fora de RFC 4180 e colunas aditivas; `process_csv.py` filtra o schema conhecido, repara linhas recuperáveis e isola o restante em quarentena | [Spec 017](docs/specs/017-validacao-schema-tolerante/spec.md) · [Spec 019](docs/specs/019-processamento-robusto-do-CSV-real/spec.md) |
+| **Detecção de outliers extremos (`fl_valor_suspeito`)** | Corrige distorções de ~R$ 32,5 bi causadas por erros de digitação na fonte sem apagar registros de `raw` | [Spec 021](docs/specs/021-levantamento-outliers-valor-extremo/spec.md) |
+| **Migração Evidence.dev → FastAPI + Vite/ECharts** | Substitui build estático por serving layer dinâmico com filtros de ano, cache-busting via manifest Vite e cursor server-side streaming para evitar OOM | [Spec 012](docs/specs/012-eixo-frontend-biblioteca-grafico/spec.md) · [Spec 022](docs/specs/022-deploy-fastapi-frontend-k3s/spec.md) · [Spec 027](docs/specs/027-cache-busting-vite-static/spec.md) |
+| **Grão anual em `mart_concentracao_fornecedor`** | Permite filtro de intervalo `ano_inicio`/`ano_fim` com recálculo exato de ranking e participação no SQL | [Spec 024](docs/specs/024-dedup-topn-sql-concentracao-fornecedor/spec.md) · [Spec 029](docs/specs/029-filtro-ano-marts-sem-coluna-ano/spec.md) |
+| **Fronteira de cobertura temporal (2016+)** | Corta a cauda pré-2016 (esparsa e não auditada) em um ponto único em `stg_contratos`, preservando `raw.contratos` intacta | [Spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md) |
+| **Suíte de integração contra Postgres real no CI** | Garante que dbt (`seed` + `build` + testes) e API (`pytest`) validam o contrato completo sem mocks | [Spec 033](docs/specs/033-suite-testes-automatizada/spec.md) |
+
+---
+
+## O que o painel mostra
+
+- **Série temporal** de valor contratado (mês a mês, variação ano a ano e média móvel de 3 anos)
+- **Escalada de custo** — variação de valor por aditivo, por ano de assinatura
+- **Concentração de fornecedores** — top 10 por gasto, no estado e por órgão
+- **Diversidade de vencedores** — concorrência efetiva por processo licitatório
+- **Fornecedor por segmento** — ranking por ramo de atividade e listagem filtrável de contratos
+- **Perfil de órgãos** e **perfil de fornecedores** (por porte, volume e valor)
+- **Ranking de qualidade de dado** por órgão · **variação de custo e prazo** por modalidade
+- **Metodologia** ([`/metodologia`](https://contratos-sc.jeysel.dev/metodologia)) — regras de tratamento e limitações da fonte
+
+---
+
+## Estrutura do Repositório
+
+```text
+compras-publicas-sc/
+├── .github/workflows/       # CI/CD — dbt build, pytest (API + pipeline), build web e GHCR
+├── .gitattributes           # Linguist overrides (SQL detectável; docs/seeds/static ignorados)
+├── postgres/                # Imagem PostgreSQL 17 local
+├── dbt/
+│   ├── models/              # staging/, intermediate/, marts/ + schemas YAML
+│   ├── macros/              # generate_schema_name, normalizar_modalidade, classificar_ramo_atividade
+│   ├── seeds/               # CSV base dos contratos + schema
+│   ├── tests/               # Asserts SQL (invariantes de negócio e cobertura)
+│   └── scripts/             # ingest.sh, process_csv.py + testes unitários (tests/)
+├── api/
+│   ├── app/                 # FastAPI (routers /api/v1, schemas Pydantic, cache TTL, templates Jinja2)
+│   └── tests/               # Suíte pytest (integração contra Postgres real + testes unitários)
+├── web/                     # Frontend Vite + TypeScript + ECharts 6 (build em api/app/static)
+├── deploy/k8s/              # Deployment/Service/NetworkPolicy + overlays staging/production
+└── docs/                    # Specs SDD (docs/specs/), steering (docs/steering/) e constitution
+```
+
+---
+
+## Como Executar Localmente
 
 ### Pré-requisitos
-
-- Docker (Desktop ou Engine) rodando
-- Node.js 22+ (só para iterar no frontend com `npm run dev`)
+- Docker (Desktop ou Engine)
+- Node.js 22+ (apenas para iterar no frontend com `npm run dev`)
 - Git
 
-### Setup
-
+### Setup rápido (Docker Compose)
 ```bash
-# 1. Clone
+# 1. Clone e ative os githooks locais (bloqueiam dado operacional sensível em docs)
 git clone https://github.com/jeysel/compras-publicas-sc.git
 cd compras-publicas-sc
-
-# 2. Pre-commit hook local (bloqueia commit de IP/ARN/identity/chave privada em
-#    docs — precisa rodar uma vez por clone, não se propaga; ver .githooks/pre-commit)
 git config core.hooksPath .githooks
 
-# 3. Variáveis de ambiente
+# 2. Variáveis de ambiente
 cp .env.example .env
 
-# 4. Sobe o PostgreSQL
+# 3. Sobe o PostgreSQL 17
 docker compose up postgres -d
 
-# 5. Pipeline dbt (deps → seed → build completo com testes)
+# 4. Pipeline dbt (deps → seed → build completo com testes)
 docker compose run --rm dbt deps
 docker compose run --rm dbt seed --select contratos --full-refresh
 docker compose run --rm dbt build
 
-# 6. Sobe a API + frontend (buildado dentro da imagem)
+# 5. Sobe a API + frontend (buildado dentro da imagem)
 docker compose --profile api up api -d --build
-#    → http://localhost:8000        (páginas)
-#    → http://localhost:8000/docs   (OpenAPI)
+# → http://localhost:8000        (páginas)
+# → http://localhost:8000/docs   (OpenAPI)
+```
+
+### Testes Automatizados
+```bash
+# Testes unitários do processamento de CSV (sem Postgres)
+pytest -v dbt/scripts/tests
+
+# Testes rápidos da API (sem Postgres)
+cd api && pytest -v -m "not integration"
+
+# Suíte completa da API (requer Postgres populado via dbt seed/build)
+cd api && pytest -v
 ```
 
 ### Iterar no frontend
-
 ```bash
 cd web
-npm install
-npm run dev        # Vite dev server; consome a API em localhost:8000
-npm run build      # tsc + vite build → api/app/static (o que a imagem serve)
+npm ci --legacy-peer-deps
+npm run dev        # Vite dev server consumindo a API em localhost:8000
+npm run build      # tsc + vite build → api/app/static
 ```
 
-### Documentação do dbt (opcional)
-
+### Documentação do dbt e PgAdmin (opcionais)
 ```bash
 docker compose run --rm dbt docs generate
 docker compose run --rm -p 8080:8080 dbt docs serve --host 0.0.0.0 --port 8080
-# → http://localhost:8080
-```
 
-### PgAdmin (opcional)
-
-```bash
-docker compose up pgadmin -d          # → http://localhost:8080
-# Host: postgres · Port: 5432 · Database/User/Password: ver .env
+docker compose up pgadmin -d   # http://localhost:8080
 ```
 
 ---
 
-## 📁 Estrutura
+## Metodologia de Trabalho
 
-```
-compras-publicas-sc/
-├── .github/workflows/       # CI — testes + build/push das imagens
-├── postgres/                # imagem do Postgres local (Ubuntu 24.04 + PG 17)
-├── dbt/
-│   ├── models/
-│   │   ├── staging/         # padronização, flags de qualidade, corte 2016+, dim_datas (date_spine)
-│   │   ├── intermediate/    # regras de negócio
-│   │   └── marts/           # tabelas e métricas analíticas
-│   ├── seeds/               # CSV base dos contratos
-│   ├── tests/               # asserts SQL (relações, invariantes)
-│   ├── macros/              # generate_schema_name
-│   ├── scripts/             # ingest.sh · process_csv.py
-│   └── Dockerfile, Dockerfile.pipeline
-├── api/
-│   ├── app/
-│   │   ├── routers/         # endpoints /api/v1/*
-│   │   ├── schemas/         # modelos Pydantic
-│   │   └── templates/       # páginas Jinja2 (layout, home, gráficos, relatórios, metodologia)
-│   ├── tests/               # suíte pytest (integração contra Postgres real + testes rápidos)
-│   └── Dockerfile
-├── web/                     # frontend Vite/TS/ECharts (buildado para api/app/static)
-├── deploy/k8s/              # Deployment/Service/NetworkPolicy + overlays staging/production
-├── docs/
-│   ├── specs/               # SDD — uma spec por decisão/mudança de comportamento
-│   ├── memory/constitution.md
-│   └── backlog-archived/    # backlog antigo (histórico)
-├── docker-compose.yml
-└── .env.example
-```
+O repositório segue metodologia SDD (*spec-driven*): decisões de arquitetura, requisitos e mudanças de comportamento ficam registradas em [`docs/specs/`](docs/specs/) e consolidadas em [`docs/steering/compras-publicas.md`](docs/steering/compras-publicas.md), respeitando as regras de segurança de repositório público em [`docs/memory/constitution.md`](docs/memory/constitution.md).
 
 ---
 
-## 📊 O que o painel mostra
+## Autor & Licença
 
-- **Série temporal** de valor contratado (mês a mês, variação ano a ano, média móvel)
-- **Escalada de custo** — variação de valor por aditivo, por ano de assinatura
-- **Concentração de fornecedores** — top 10 por gasto, no estado e por órgão
-- **Diversidade de vencedores** — concorrência efetiva por processo licitatório
-- **Fornecedor por segmento** — ranking por ramo de atividade
-- **Perfil de órgãos** e **perfil de fornecedores** (por porte, volume e valor)
-- **Ranking de qualidade de dado** por órgão · **variação de custo/prazo** por modalidade
+Desenvolvido por [Jeysel](https://github.com/jeysel) como projeto de portfólio em **Analytics / Data Engineering**.
 
-### Metodologia de dados
-
-Decisões de tratamento ficam registradas como spec e resumidas em
-[`/metodologia`](https://contratos-sc.jeysel.dev/metodologia):
-
-- **Cobertura a partir de 2016** — registros anteriores existem na origem mas sem cobertura
-  contínua nem auditoria; excluídos de todas as visualizações ([spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md)).
-- **`fl_valor_suspeito`** — valores implausíveis (erro da fonte) sinalizados e excluídos das
-  agregações ([spec 021](docs/specs/021-levantamento-outliers-valor-extremo/spec.md)).
-- **`fl_aditivo_inconsistente`** — divergência entre `vl_aditado` e a variação calculada
-  ([spec 008](docs/specs/008-qualidade-e-documentacao/spec.md) / 013 / 014).
-- Normalização de modalidade (mesmo instituto sob leis diferentes vira uma categoria).
-
----
-
-## 🧭 Como este repositório trabalha
-
-Metodologia SDD (spec-driven): toda decisão de arquitetura, requirement ou mudança de
-comportamento relevante vira uma spec em [`docs/specs/`](docs/specs/) **antes** de virar
-código. Regras não-negociáveis (segredos, push, validação real) em
-[`docs/memory/constitution.md`](docs/memory/constitution.md). Orientação para agentes em
-[`CLAUDE.md`](CLAUDE.md).
-
-Deploy: `push` em `main` → CI roda a suíte e publica as imagens → staging sincroniza
-automático via Argo CD → produção é promoção manual (bump de tag no overlay + sync).
-
----
-
-## 👤 Autor
-
-Desenvolvido por [Jeysel](https://github.com/jeysel) como projeto de portfólio em
-Analytics / Data Engineering.
-
-Outros projetos: [repositórios pessoais](https://github.com/jeysel?tab=repositories) ·
-[organização jeysel-dev](https://github.com/orgs/jeysel-dev/repositories)
-
----
-
-## 📄 Licença
-
-Código, modelos dbt, specs e documentação deste repositório: **[MIT](LICENSE)** —
-livre para baixar, estudar, modificar e redistribuir.
-
-Os dados de contratos são do [Portal de Transparência do Estado de Santa Catarina](https://dados.sc.gov.br/),
-publicados como dados abertos sob os termos do próprio portal; este repositório apenas os
-processa e não os relicencia.
+- Código, modelos dbt, specs e documentação: licença **[MIT](LICENSE)**.
+- Dados de contratos: [Portal de Transparência do Estado de Santa Catarina](https://dados.sc.gov.br/), publicados como dados abertos sob os termos do próprio portal.

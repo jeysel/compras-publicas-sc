@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
+from app.cache import TTLCache
+from app.config import settings
 from app.db import get_connection
 from app.schemas.anos_disponiveis import AnosDisponiveis
 
 router = APIRouter(tags=["anos-disponiveis"])
+_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
 
 
 @router.get(
@@ -17,6 +20,10 @@ router = APIRouter(tags=["anos-disponiveis"])
     ),
 )
 async def get_anos_disponiveis() -> dict:
+    hit, cached = _cache.get("anos")
+    if hit:
+        return cached
+
     # GREATEST(..., 2016): 2016 é a fronteira de cobertura oficial (spec 034).
     # O corte real acontece em stg_contratos, mas a ingestão de produção é
     # cron manual gated por ETag (spec 030) — não reprocessa por mudança de
@@ -31,4 +38,6 @@ async def get_anos_disponiveis() -> dict:
     async with get_connection() as conn:
         async with conn.cursor() as cur:
             await cur.execute(sql)
-            return await cur.fetchone()
+            result = await cur.fetchone()
+    _cache.set("anos", result)
+    return result

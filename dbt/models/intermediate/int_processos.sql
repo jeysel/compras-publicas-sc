@@ -47,9 +47,11 @@ agregado as (
         count(distinct id_contratado)                   as qt_fornecedores_distintos,
         count(distinct nm_modalidade)                   as qt_modalidades_distintas,
 
-        coalesce(sum(vl_original), 0)                   as vl_total_original,
-        coalesce(sum(vl_atual), 0)                      as vl_total_atual,
-        coalesce(sum(vl_variacao), 0)                   as vl_total_variacao,
+        -- Protege somas monetárias contra outliers (fl_valor_suspeito=true)
+        -- preservando qt_contratos / qt_fornecedores_distintos do processo.
+        coalesce(sum(vl_original) filter (where coalesce(fl_valor_suspeito, false) = false), 0)  as vl_total_original,
+        coalesce(sum(vl_atual) filter (where coalesce(fl_valor_suspeito, false) = false), 0)     as vl_total_atual,
+        coalesce(sum(vl_variacao) filter (where coalesce(fl_valor_suspeito, false) = false), 0)  as vl_total_variacao,
 
         min(dt_assinatura)                              as dt_primeiro_contrato,
         max(dt_assinatura)                              as dt_ultimo_contrato
