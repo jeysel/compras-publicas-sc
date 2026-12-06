@@ -12,6 +12,8 @@ Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de cont
 - **Fonte:** [Portal de Transparência de SC](https://www.transparencia.sc.gov.br/) — dados abertos ([dataset contratos](https://dados.sc.gov.br/dataset/contratos))
 - **Cobertura:** contratos assinados a partir de **2016** ([spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md))
 
+![Painel Compras Públicas SC — Home](docs/images/home-compras-publicas.png)
+
 ---
 
 ## Arquitetura e Linhagem de Dados
