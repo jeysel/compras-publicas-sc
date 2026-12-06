@@ -45,7 +45,21 @@
 </section>
 
 <section id="perfil">
-  <h2>Perfil de contratação dos órgãos</h2>
+  <div class="section-header">
+    <div>
+      <h2>Perfil de contratação dos órgãos</h2>
+    </div>
+    <div class="chart-controls">
+      <label class="inline-control">
+        Rankings
+        <select id="filtro-top-n-orgaos">
+          <option value="10" selected>Top 10</option>
+          <option value="20">Top 20</option>
+          <option value="50">Top 50</option>
+        </select>
+      </label>
+    </div>
+  </div>
   <div class="chart-card">
     <div id="chart-perfil-orgaos" class="chart chart--compact"></div>
   </div>

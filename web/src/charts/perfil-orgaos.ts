@@ -27,6 +27,7 @@ export async function renderPerfilOrgaos(
   tabelaQuantidadeId: string,
   tabelaValorId: string,
   filtros: FiltroAnoIntervalo = {},
+  topN = 10,
 ): Promise<void> {
   const container = document.getElementById(containerId);
   const tabelaQuantidade = document.getElementById(tabelaQuantidadeId)?.querySelector("tbody");
@@ -120,7 +121,7 @@ export async function renderPerfilOrgaos(
   const porQuantidade = [...orgaos]
     .filter((o) => o.rank_por_quantidade != null)
     .sort((a, b) => (a.rank_por_quantidade ?? 0) - (b.rank_por_quantidade ?? 0))
-    .slice(0, 10);
+    .slice(0, topN);
   renderRanking(tabelaQuantidade as HTMLTableSectionElement, porQuantidade, (o) =>
     o.qt_contratos.toLocaleString("pt-BR"),
   );
@@ -128,7 +129,7 @@ export async function renderPerfilOrgaos(
   const porValor = [...orgaos]
     .filter((o) => o.rank_por_valor != null)
     .sort((a, b) => (a.rank_por_valor ?? 0) - (b.rank_por_valor ?? 0))
-    .slice(0, 10);
+    .slice(0, topN);
   renderRanking(tabelaValor as HTMLTableSectionElement, porValor, (o) =>
     o.vl_total_atual == null ? "—" : formatarMoedaBRL(Number(o.vl_total_atual)),
   );
