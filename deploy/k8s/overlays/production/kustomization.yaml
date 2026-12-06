@@ -134,7 +134,9 @@ replicas:
 # 6e692ca (PR #8 / Spec 039 — estrategia publica de atualizacao via portal):
 # adiciona spec 039, script portatil dbt/scripts/upsert_csv.py (+ testes) e
 # revisao da secao Metodologia em /qualidade.
+# 0e6dc01 (PR #9): trava fallback de ultima_atualizacao em <= CURRENT_DATE e le
+# MAX(atualizado_em)::date de control.pipeline_metadata.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: 6e692ca
+    newTag: 0e6dc01
