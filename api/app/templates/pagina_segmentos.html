@@ -1,0 +1,66 @@
+{% extends "layout.html" %}
+{% block title %}Fornecedores por Segmento — Compras Públicas SC{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/">Início</a> / Segmentos</div>
+<h1>Fornecedores por Segmento</h1>
+<p class="page-intro">
+  Ranking dos maiores fornecedores por ramo de atividade e listagem pesquisável dos contratos individuais,
+  compartilhando os mesmos filtros de segmento e período.
+</p>
+
+<div class="filter-bar">
+  <label class="filter-field">
+    Ramo de atividade
+    <select id="filtro-ramo">
+      <option value="">Todos os ramos</option>
+    </select>
+  </label>
+  <label class="filter-field">
+    Fornecedor
+    <input id="filtro-nome-fornecedor" type="search" placeholder="Buscar por nome…" />
+  </label>
+  <label class="filter-field">
+    Início a partir de
+    <input id="filtro-periodo-de" type="date" />
+  </label>
+  <label class="filter-field">
+    Início até
+    <input id="filtro-periodo-ate" type="date" />
+  </label>
+</div>
+
+<section>
+  <h2>Top 10 fornecedores no segmento</h2>
+  <div class="chart-card">
+    <div id="chart-fornecedor-por-segmento" class="chart"></div>
+    <p id="legenda-fornecedor-por-segmento" class="chart-legend"></p>
+  </div>
+</section>
+
+<section id="contratos">
+  <div class="section-header">
+    <div>
+      <h2>Contratos individuais</h2>
+      <p class="section-desc">Detalhamento dos contratos que compõem o recorte selecionado.</p>
+    </div>
+    <button type="button" id="btn-export-segmentos" class="btn-export">Exportar CSV</button>
+  </div>
+  <div class="table-card">
+    <table id="tabela-fornecedor-por-segmento" class="data-table">
+      <thead>
+        <tr>
+          <th>Fornecedor</th>
+          <th>Contrato</th>
+          <th>Ramo</th>
+          <th class="num">Valor atual</th>
+          <th>Vigência</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="table-actions">
+    <button type="button" id="btn-ver-mais-fornecedor-por-segmento" class="btn-ver-mais" hidden>Ver mais</button>
+  </div>
+</section>
+{% endblock %}
