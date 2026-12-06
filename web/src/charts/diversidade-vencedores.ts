@@ -76,7 +76,7 @@ export async function renderDiversidadeVencedores(
           name: "Múltiplos fornecedores",
           type: "bar",
           stack: "total",
-          itemStyle: { color: "#2c5f7c" },
+          itemStyle: { color: "#1d4ed8" },
           data: percMultiplos,
           markLine: tem2021
             ? {
