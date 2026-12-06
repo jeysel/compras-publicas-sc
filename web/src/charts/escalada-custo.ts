@@ -1,29 +1,22 @@
 import * as echarts from "echarts";
-import type { components } from "../api-types";
 import type { FiltrosGrafico } from "./filtros";
 import { setLegendaExclusao } from "./legend";
-import { formatarMoedaBRL, formatarMoedaCompactaBRL } from "./format";
+import { formatarMoedaBRL, formatarMoedaCompactaBRL, formatarPercentual } from "./format";
 import { isMobileViewport, tituloResponsivo } from "./theme";
 
-type EscaladaCusto = components["schemas"]["EscaladaCusto"];
-
-interface AnoAgregado {
-  ano: number;
-  totalVariacao: number;
+interface EscaladaCustoSerieAnual {
+  ano_assinatura: number;
+  qt_contratos: number;
+  vl_variacao_total: string | number;
+  perc_variacao_media: string | number;
 }
 
-function agregarPorAno(dados: EscaladaCusto[]): AnoAgregado[] {
-  const porAno = new Map<number, number>();
-
-  for (const contrato of dados) {
-    if (contrato.ano_assinatura == null) continue;
-    const variacao = contrato.vl_variacao == null ? 0 : Number(contrato.vl_variacao);
-    porAno.set(contrato.ano_assinatura, (porAno.get(contrato.ano_assinatura) ?? 0) + variacao);
-  }
-
-  return Array.from(porAno.entries())
-    .map(([ano, totalVariacao]) => ({ ano, totalVariacao }))
-    .sort((a, b) => a.ano - b.ano);
+interface EscaladaCustoResumo {
+  total_contratos: number;
+  excluidos_aditivo: number;
+  excluidos_valor: number;
+  total_excluidos: number;
+  series: EscaladaCustoSerieAnual[];
 }
 
 export async function renderEscaladaCusto(
@@ -41,34 +34,16 @@ export async function renderEscaladaCusto(
   if (filtros.ano_fim) params.set("ano_fim", filtros.ano_fim);
   const query = params.toString();
 
-  const resposta = await fetch(`/api/v1/escalada-custo${query ? `?${query}` : ""}`);
+  // Agregação server-side no PostgreSQL (~1 KB em vez de ~15 MB de linhas brutas)
+  const resposta = await fetch(`/api/v1/escalada-custo/resumo${query ? `?${query}` : ""}`);
   if (!resposta.ok) {
     container.textContent = `Erro ao carregar dados (HTTP ${resposta.status})`;
     return;
   }
 
-  const dados = (await resposta.json()) as EscaladaCusto[];
-
-  // Decisão (adendo spec 012, 2026-08-20): contratos com fl_aditivo_inconsistente
-  // === true são excluídos por padrão de agregações de valor — vl_aditado
-  // diverge de vl_variacao acima de arredondamento, sinal de qualidade de
-  // dado da fonte (spec 013/014). null/false permanecem incluídos.
-  // Decisão (spec 021): contratos com fl_valor_suspeito === true também são
-  // excluídos — vl_original/vl_atual implausível (3 padrões de corrupção de
-  // valor confirmados, ver spec). Os dois critérios são independentes; um
-  // contrato pode cair em qualquer um dos dois (ou nenhum).
-  const excluidosAditivo = dados.filter((contrato) => contrato.fl_aditivo_inconsistente === true);
-  const excluidosValor = dados.filter((contrato) => contrato.fl_valor_suspeito === true);
-  const incluidos = dados.filter(
-    (contrato) => contrato.fl_aditivo_inconsistente !== true && contrato.fl_valor_suspeito !== true,
-  );
-  const totalExcluidos = dados.length - incluidos.length;
-
-  const agregado = agregarPorAno(incluidos);
+  const resumo = (await resposta.json()) as EscaladaCustoResumo;
   const mobile = isMobileViewport();
 
-  // notMerge: true evita que categorias/série de uma chamada anterior (outro filtro)
-  // sobrevivam misturadas ao trocar o filtro e re-renderizar na mesma instância.
   const instanciaExistente = echarts.getInstanceByDom(container);
   const chart = instanciaExistente ?? echarts.init(container);
   chart.setOption(
@@ -76,53 +51,74 @@ export async function renderEscaladaCusto(
       title: tituloResponsivo("Escalada de custo por ano de assinatura"),
       tooltip: {
         trigger: "axis",
-        valueFormatter: (value: number | string) => formatarMoedaBRL(Number(value)),
+        axisPointer: { type: "cross" },
       },
-      // containLabel: true evita que o rótulo do eixo de valor (BRL completo cabe,
-      // compacto em mobile) seja cortado pela margem padrão do grid — mesmo padrão
-      // de concentracao-fornecedor.ts / variacao-custo-modalidade.ts.
-      grid: { left: mobile ? 8 : 90, right: 20, bottom: 30, containLabel: true },
+      legend: { bottom: 0, left: "center" },
+      grid: { left: mobile ? 8 : 24, right: mobile ? 8 : 24, top: 52, bottom: 42, containLabel: true },
       xAxis: {
         type: "category",
-        data: agregado.map((item) => String(item.ano)),
-        // Nome do eixo some em mobile — mesma lógica de concentracao-fornecedor.ts
-        // (não cabe ao lado do grid estreito, informação já está no título/tooltip).
-        name: mobile ? undefined : "Ano de assinatura",
+        data: resumo.series.map((item) => String(item.ano_assinatura)),
       },
-      yAxis: {
-        type: "value",
-        name: mobile ? undefined : "Variação de valor (R$)",
-        axisLabel: {
-          formatter: (value: number) => (mobile ? formatarMoedaCompactaBRL(value) : formatarMoedaBRL(value)),
+      yAxis: [
+        {
+          type: "value",
+          name: mobile ? undefined : "Variação total (R$)",
+          axisLabel: {
+            formatter: (value: number) => formatarMoedaCompactaBRL(value),
+          },
         },
-      },
+        {
+          type: "value",
+          name: mobile ? undefined : "Variação média (%)",
+          axisLabel: {
+            formatter: (value: number) => `${value}%`,
+          },
+        },
+      ],
       series: [
         {
-          name: "Variação de valor (vl_atual - vl_original)",
+          name: "Variação total (R$)",
           type: "bar",
-          data: agregado.map((item) => item.totalVariacao),
+          yAxisIndex: 0,
+          itemStyle: { color: "#2c5f7c", borderRadius: [4, 4, 0, 0] },
+          tooltip: {
+            valueFormatter: (value: number | string) => formatarMoedaBRL(Number(value)),
+          },
+          data: resumo.series.map((item) => Number(item.vl_variacao_total)),
+        },
+        {
+          name: "Variação média (%)",
+          type: "line",
+          yAxisIndex: 1,
+          smooth: true,
+          itemStyle: { color: "#8a4a2f" },
+          tooltip: {
+            valueFormatter: (value: number | string) => formatarPercentual(Number(value)),
+          },
+          markLine: {
+            silent: true,
+            symbol: "none",
+            lineStyle: { type: "dashed", color: "#c2410c" },
+            label: { formatter: "Ref. legal 25%", position: "insideEndTop" },
+            data: [{ yAxis: 25 }],
+          },
+          data: resumo.series.map((item) => Number(item.perc_variacao_media)),
         },
       ],
     },
     true,
   );
 
-  // Fix especulativo para gráfico encolhido observado em iPhone real — causa não
-  // confirmada em código (container já tem altura px explícita, listener de resize já
-  // existia); força um resize após o primeiro layout do Safari por precaução. Investigação
-  // em iOS real segue pendente (spec 036, "Não validado") — isto NÃO foi confirmado como
-  // correção, só mantido por precaução.
   requestAnimationFrame(() => chart.resize());
-  // Listener de resize só é anexado na primeira renderização — reaproveitar a instância
-  // ao trocar filtro não deve empilhar um novo listener a cada troca.
   if (instanciaExistente === undefined) {
     window.addEventListener("resize", () => chart.resize());
   }
 
   setLegendaExclusao(
     legendaId,
-    `${totalExcluidos} de ${dados.length} contratos excluídos desta agregação por ` +
-      `inconsistência de dado (${excluidosAditivo.length} por aditivo, ${excluidosValor.length} ` +
-      `por valor implausível; ver <a href="/metodologia">metodologia</a>).`,
+    `${resumo.total_excluidos.toLocaleString("pt-BR")} de ${resumo.total_contratos.toLocaleString("pt-BR")} contratos ` +
+      `excluídos desta agregação por inconsistência de dado (${resumo.excluidos_aditivo.toLocaleString("pt-BR")} por ` +
+      `aditivo, ${resumo.excluidos_valor.toLocaleString("pt-BR")} por valor implausível; ver ` +
+      `<a href="/qualidade#metodologia">metodologia</a>).`,
   );
 }

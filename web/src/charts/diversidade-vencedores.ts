@@ -1,19 +1,14 @@
 import * as echarts from "echarts";
-import type { components } from "../api-types";
 import type { FiltrosGrafico } from "./filtros";
+import { formatarPercentual } from "./format";
 import { isMobileViewport, tituloResponsivo } from "./theme";
 
-type DiversidadeVencedores = components["schemas"]["DiversidadeVencedores"];
-
-function contarPorClassificacao(dados: DiversidadeVencedores[]): Map<string, number> {
-  const contagem = new Map<string, number>();
-
-  for (const processo of dados) {
-    const classificacao = processo.ds_diversidade ?? "Não classificado";
-    contagem.set(classificacao, (contagem.get(classificacao) ?? 0) + 1);
-  }
-
-  return contagem;
+interface DiversidadeVencedoresResumo {
+  ano_abertura: number;
+  qt_fornecedor_unico: number;
+  qt_multiplos_fornecedores: number;
+  qt_total: number;
+  perc_multiplos: string | number;
 }
 
 export async function renderDiversidadeVencedores(
@@ -29,46 +24,82 @@ export async function renderDiversidadeVencedores(
   if (filtros.ano_fim) params.set("ano_fim", filtros.ano_fim);
   const query = params.toString();
 
-  const resposta = await fetch(`/api/v1/diversidade-vencedores${query ? `?${query}` : ""}`);
+  // Agregação server-side no PostgreSQL (~1 KB em vez de ~44 mil processos)
+  const resposta = await fetch(`/api/v1/diversidade-vencedores/resumo${query ? `?${query}` : ""}`);
   if (!resposta.ok) {
     container.textContent = `Erro ao carregar dados (HTTP ${resposta.status})`;
     return;
   }
 
-  const dados = (await resposta.json()) as DiversidadeVencedores[];
-  const contagem = contarPorClassificacao(dados);
-
+  const series = (await resposta.json()) as DiversidadeVencedoresResumo[];
+  const anos = series.map((item) => String(item.ano_abertura));
+  const percMultiplos = series.map((item) => Number(item.perc_multiplos));
+  const percUnico = series.map((item) => Number((100 - Number(item.perc_multiplos)).toFixed(2)));
   const mobile = isMobileViewport();
+
+  const tem2021 = anos.includes("2021");
 
   const instanciaExistente = echarts.getInstanceByDom(container);
   const chart = instanciaExistente ?? echarts.init(container);
   chart.setOption(
     {
-      title: tituloResponsivo("Diversidade de vencedores por processo licitatório"),
-      tooltip: { trigger: "item" },
-      // Rótulo com linha de chamada (padrão desktop) trunca em "…" num grid estreito
-      // (observado real em 375px) — em mobile o nome completo da categoria vai pra
-      // legenda embaixo do pie em vez de rótulo externo cortado.
-      legend: mobile ? { bottom: 0, left: "center" } : undefined,
+      title: tituloResponsivo("Proporção de diversidade de vencedores por ano"),
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        formatter: (paramsList: Array<{ dataIndex: number }>) => {
+          const idx = paramsList[0]?.dataIndex;
+          if (idx == null || !series[idx]) return "";
+          const row = series[idx];
+          const pMult = Number(row.perc_multiplos);
+          const pUnico = 100 - pMult;
+          return [
+            `<strong>${row.ano_abertura}</strong> (${row.qt_total.toLocaleString("pt-BR")} processos)`,
+            `Múltiplos fornecedores: ${row.qt_multiplos_fornecedores.toLocaleString("pt-BR")} (${formatarPercentual(pMult)})`,
+            `Fornecedor único: ${row.qt_fornecedor_unico.toLocaleString("pt-BR")} (${formatarPercentual(pUnico)})`,
+          ].join("<br/>");
+        },
+      },
+      legend: { bottom: 0, left: "center" },
+      grid: { left: mobile ? 8 : 24, right: 16, top: 52, bottom: 42, containLabel: true },
+      xAxis: {
+        type: "category",
+        data: anos,
+      },
+      yAxis: {
+        type: "value",
+        max: 100,
+        axisLabel: { formatter: (v: number) => `${v}%` },
+      },
       series: [
         {
-          name: "Processos",
-          type: "pie",
-          radius: mobile ? "50%" : "60%",
-          center: mobile ? ["50%", "48%"] : undefined,
-          label: mobile ? { show: false } : undefined,
-          data: Array.from(contagem.entries()).map(([name, value]) => ({ name, value })),
+          name: "Múltiplos fornecedores",
+          type: "bar",
+          stack: "total",
+          itemStyle: { color: "#2c5f7c" },
+          data: percMultiplos,
+          markLine: tem2021
+            ? {
+                silent: true,
+                symbol: "none",
+                lineStyle: { type: "dashed", color: "#c2410c" },
+                label: { formatter: "Lei 14.133/2021", position: "insideEndTop" },
+                data: [{ xAxis: "2021" }],
+              }
+            : undefined,
+        },
+        {
+          name: "Fornecedor único",
+          type: "bar",
+          stack: "total",
+          itemStyle: { color: "#cbd5e1" },
+          data: percUnico,
         },
       ],
     },
     true,
   );
 
-  // Fix especulativo para gráfico encolhido observado em iPhone real — causa não
-  // confirmada em código (container já tem altura px explícita, listener de resize já
-  // existia); força um resize após o primeiro layout do Safari por precaução. Investigação
-  // em iOS real segue pendente (spec 036, "Não validado") — isto NÃO foi confirmado como
-  // correção, só mantido por precaução.
   requestAnimationFrame(() => chart.resize());
   if (instanciaExistente === undefined) {
     window.addEventListener("resize", () => chart.resize());

@@ -24,3 +24,18 @@ def test_filtro_ano_sem_resultado_retorna_lista_vazia(client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_escalada_custo_resumo_agrega_no_banco_e_reporta_exclusoes(client):
+    response = client.get("/api/v1/escalada-custo/resumo")
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["total_contratos"] == 8
+    assert body["excluidos_aditivo"] == 1
+    assert body["excluidos_valor"] == 1
+    assert body["total_excluidos"] == 2
+    by_ano = {s["ano_assinatura"]: s for s in body["series"]}
+    assert float(by_ano[2024]["vl_variacao_total"]) == 5000.0
+    assert float(by_ano[2024]["perc_variacao_media"]) == 12.5
+

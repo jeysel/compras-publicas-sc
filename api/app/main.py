@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -127,23 +127,32 @@ async def cache_control_hashed_assets(request: Request, call_next):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
     return response
 
-# (rota, template, data-page) — cada página é servida por um template Jinja2
-# próprio; `page` vira `document.body.dataset.page` e dirige o dispatch de
-# renderização em web/src/main.ts (spec 025).
+# (rota, template, data-page) — 7 páginas consolidadas por domínio analítico
+# (ADR-001). As URLs antigas (/graficos/*, /relatorios/*, /metodologia) são
+# mantidas via RedirectResponse 308 para preservar links existentes.
 _PAGES = (
     ("/", "home.html", "home"),
-    ("/graficos/escalada-custo", "grafico_escalada_custo.html", "grafico-escalada-custo"),
-    ("/graficos/diversidade-vencedores", "grafico_diversidade_vencedores.html", "grafico-diversidade-vencedores"),
-    ("/graficos/serie-temporal", "grafico_serie_temporal.html", "grafico-serie-temporal"),
-    ("/graficos/concentracao-fornecedor", "grafico_concentracao_fornecedor.html", "grafico-concentracao-fornecedor"),
-    ("/graficos/fornecedor-por-segmento", "grafico_fornecedor_por_segmento.html", "grafico-fornecedor-por-segmento"),
-    ("/relatorios/qualidade-dado-orgao", "relatorio_qualidade_orgao.html", "relatorio-qualidade-orgao"),
-    ("/relatorios/variacao-custo-modalidade", "relatorio_variacao_custo.html", "relatorio-variacao-custo"),
-    ("/relatorios/variacao-prazo-modalidade", "relatorio_variacao_prazo.html", "relatorio-variacao-prazo"),
-    ("/relatorios/perfil-fornecedores", "relatorio_perfil_fornecedores.html", "relatorio-perfil-fornecedores"),
-    ("/relatorios/perfil-orgaos", "relatorio_perfil_orgaos.html", "relatorio-perfil-orgaos"),
-    ("/relatorios/fornecedor-por-segmento", "relatorio_fornecedor_por_segmento.html", "relatorio-fornecedor-por-segmento"),
-    ("/metodologia", "metodologia.html", "metodologia"),
+    ("/serie-temporal", "grafico_serie_temporal.html", "serie-temporal"),
+    ("/aditivos", "pagina_aditivos.html", "aditivos"),
+    ("/fornecedores", "pagina_fornecedores.html", "fornecedores"),
+    ("/segmentos", "pagina_segmentos.html", "segmentos"),
+    ("/orgaos", "pagina_orgaos.html", "orgaos"),
+    ("/qualidade", "pagina_qualidade.html", "qualidade"),
+)
+
+_REDIRECTS = (
+    ("/graficos/serie-temporal", "/serie-temporal"),
+    ("/graficos/escalada-custo", "/aditivos"),
+    ("/relatorios/variacao-custo-modalidade", "/aditivos#modalidade"),
+    ("/relatorios/variacao-prazo-modalidade", "/aditivos"),
+    ("/graficos/concentracao-fornecedor", "/fornecedores"),
+    ("/relatorios/perfil-fornecedores", "/fornecedores#perfil"),
+    ("/graficos/fornecedor-por-segmento", "/segmentos"),
+    ("/relatorios/fornecedor-por-segmento", "/segmentos#contratos"),
+    ("/graficos/diversidade-vencedores", "/orgaos"),
+    ("/relatorios/perfil-orgaos", "/orgaos#perfil"),
+    ("/relatorios/qualidade-dado-orgao", "/qualidade"),
+    ("/metodologia", "/qualidade#metodologia"),
 )
 
 for path, template_name, page in _PAGES:
@@ -155,3 +164,13 @@ for path, template_name, page in _PAGES:
         return _view
 
     app.add_api_route(path, _make_page_view(), methods=["GET"], include_in_schema=False)
+
+for old_path, target_path in _REDIRECTS:
+
+    def _make_redirect(target: str = target_path):
+        async def _redirect():
+            return RedirectResponse(url=target, status_code=308)
+
+        return _redirect
+
+    app.add_api_route(old_path, _make_redirect(), methods=["GET"], include_in_schema=False)

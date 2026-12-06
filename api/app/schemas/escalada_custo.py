@@ -32,3 +32,22 @@ class EscaladaCusto(BaseModel):
         None,
         description="Sinal de valor implausível em vl_original/vl_atual (spec 021): três padrões de corrupção de valor, ver mart",
     )
+
+
+class EscaladaCustoSerieAnual(BaseModel):
+    ano_assinatura: int = Field(..., description="Ano de assinatura do contrato")
+    qt_contratos: int = Field(..., description="Quantidade de contratos válidos no ano")
+    vl_variacao_total: Decimal = Field(..., description="Soma de vl_variacao (R$) no ano")
+    perc_variacao_media: Decimal = Field(
+        ...,
+        description="Percentual médio de variação de valor sobre vl_original (apenas contratos com aditivo de valor)",
+    )
+
+
+class EscaladaCustoResumo(BaseModel):
+    total_contratos: int = Field(..., description="Total de contratos no filtro antes das exclusões de qualidade")
+    excluidos_aditivo: int = Field(..., description="Contratos com fl_aditivo_inconsistente = true")
+    excluidos_valor: int = Field(..., description="Contratos com fl_valor_suspeito = true")
+    total_excluidos: int = Field(..., description="Total de contratos excluídos (união das duas flags)")
+    series: list[EscaladaCustoSerieAnual] = Field(..., description="Série anual agregada no PostgreSQL")
+
