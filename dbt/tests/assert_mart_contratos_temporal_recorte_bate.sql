@@ -37,7 +37,7 @@ select
     sm.qt_soma           as qt_soma_modalidade
 
 from geral g
-join soma_orgao      so on g.ano_assinatura = so.ano_assinatura and g.mes_assinatura = so.mes_assinatura
-join soma_modalidade sm on g.ano_assinatura = sm.ano_assinatura and g.mes_assinatura = sm.mes_assinatura
+inner join soma_orgao      so on g.ano_assinatura = so.ano_assinatura and g.mes_assinatura = so.mes_assinatura
+inner join soma_modalidade sm on g.ano_assinatura = sm.ano_assinatura and g.mes_assinatura = sm.mes_assinatura
 where g.qt_contratos <> so.qt_soma
    or g.qt_contratos <> sm.qt_soma
