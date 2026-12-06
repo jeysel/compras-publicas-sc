@@ -121,7 +121,13 @@ replicas:
 # ativacao de /api/v1/top-aditivos, novos KPIs na Home (Valor contratado e
 # Ultima atualizacao), ajustes de responsividade mobile (grade 3x2 / 2x3),
 # sqlfluff no CI e publicacao de dbt docs no GitHub Pages.
+# 5b5c7de (PR #6 / ADR-001 — consolidacao 13->7 paginas + agregacao SQL + DataViz):
+# navbar direta com 7 paginas tematicas + 12 redirects 308 nas URLs legadas,
+# agregacao server-side em /api/v1/escalada-custo/resumo e
+# /api/v1/diversidade-vencedores/resumo (~15MB -> ~1KB), evolucao anual na Home,
+# barra empilhada 100% em Diversidade (Lei 14.133/2021), referencia legal de 25%
+# em Aditivos + tabela Top 20 e exportacao CSV (UTF-8 BOM) nas tabelas.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: 136c631
+    newTag: 5b5c7de
