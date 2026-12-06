@@ -144,7 +144,13 @@ replicas:
 # desfragmenta fornecedores por grafia em /fornecedor-por-segmento, blinda join
 # de mart_concentracao_fornecedor e adiciona indices em 3 marts. Validado com
 # dbt run (24/24) && dbt test (110/110) em producao.
+# ae9931b (PR #11 — padronizacao UX, filtros e graficos): adota variacao
+# ponderada e mediana em /aditivos, cria /api/v1/ramos + Barras/Treemap +
+# agrupamento por ramo em /segmentos, padroniza filtros Pesquisar/Limpar,
+# paleta institucional #1d4ed8 e tooltips limpos em /fornecedores,
+# /serie-temporal, /aditivos e /orgaos, e corrige desalinhamento das tabelas
+# de ranking em /orgaos.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: 828293b
+    newTag: ae9931b
