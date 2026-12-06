@@ -85,6 +85,9 @@ export async function renderVariacaoCustoModalidade(
   if (insight !== null) insight.textContent = montarInsight(linhas);
 
   const mobile = isMobileViewport();
+  const alturaBarras = Math.max(380, ordenadoInvertido.length * (mobile ? 28 : 30) + 60);
+  container.style.height = `${alturaBarras}px`;
+  const maxChars = mobile ? 18 : 34;
 
   // notMerge: true evita que categorias/série de uma chamada anterior (outro filtro)
   // sobrevivam misturadas ao trocar o filtro e re-renderizar na mesma instância.
@@ -94,6 +97,7 @@ export async function renderVariacaoCustoModalidade(
     {
       tooltip: {
         trigger: "axis",
+        axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
           const lista = Array.isArray(params) ? params : [params];
           const primeiro = lista[0] as { dataIndex?: number } | undefined;
@@ -109,19 +113,19 @@ export async function renderVariacaoCustoModalidade(
           ].join("<br/>");
         },
       },
-      // containLabel: true evita que o nome da modalidade seja cortado pela borda do
-      // grid (left fixo de 260px não cabe em tela mobile estreita).
-      grid: { left: mobile ? 8 : 260, right: 30, bottom: 30, containLabel: true },
+      grid: { left: mobile ? 8 : 16, right: mobile ? 24 : 48, top: 12, bottom: 32, containLabel: true },
       xAxis: { type: "value", axisLabel: { formatter: (value: number) => formatarPercentual(value) } },
       yAxis: {
         type: "category",
-        data: ordenadoInvertido.map((l) => (mobile ? truncarTexto(l.nm_modalidade, 18) : l.nm_modalidade)),
+        axisLabel: { fontSize: mobile ? 11 : 12 },
+        data: ordenadoInvertido.map((l) => truncarTexto(l.nm_modalidade, maxChars)),
       },
       series: [
         {
           name: "Variação ponderada de custo",
           type: "bar",
-          itemStyle: { color: "#1d4ed8" },
+          barMaxWidth: 20,
+          itemStyle: { color: "#1d4ed8", borderRadius: [0, 4, 4, 0] },
           markLine: {
             silent: true,
             symbol: "none",

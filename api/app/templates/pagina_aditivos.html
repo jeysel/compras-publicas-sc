@@ -9,35 +9,40 @@
   individuais — com referência ao limite legal padrão de 25% (Leis 8.666/1993 e 14.133/2021).
 </p>
 
+<form id="form-filtros-aditivos" class="filter-bar">
+  <label class="filter-field">
+    Órgão
+    <select id="filtro-orgao">
+      <option value="">Todos os órgãos</option>
+    </select>
+  </label>
+  <label class="filter-field">
+    Modalidade
+    <select id="filtro-modalidade">
+      <option value="">Todas as modalidades</option>
+    </select>
+  </label>
+  <label class="filter-field">
+    A partir de
+    <select id="filtro-ano-inicio">
+      <option value="">Todos os anos</option>
+    </select>
+  </label>
+  <label class="filter-field">
+    Até
+    <select id="filtro-ano-fim">
+      <option value="">Todos os anos</option>
+    </select>
+  </label>
+  <div class="filter-actions">
+    <button type="submit" class="btn-primary">Pesquisar</button>
+    <button type="button" id="btn-limpar-aditivos" class="btn-secondary">Limpar</button>
+  </div>
+</form>
+
 <section>
   <h2>Escalada de custo por ano de assinatura</h2>
   <p class="section-desc">Valor total aditado (barras) e variação percentual ponderada pelo valor nos contratos com aditivo (linha).</p>
-  <div class="filter-bar">
-    <label class="filter-field">
-      Órgão
-      <select id="filtro-orgao">
-        <option value="">Todos os órgãos</option>
-      </select>
-    </label>
-    <label class="filter-field">
-      Modalidade
-      <select id="filtro-modalidade">
-        <option value="">Todas as modalidades</option>
-      </select>
-    </label>
-    <label class="filter-field">
-      A partir de
-      <select id="filtro-ano-inicio">
-        <option value="">Todos os anos</option>
-      </select>
-    </label>
-    <label class="filter-field">
-      Até
-      <select id="filtro-ano-fim">
-        <option value="">Todos os anos</option>
-      </select>
-    </label>
-  </div>
 
   <div class="chart-card">
     <div id="chart-escalada-custo" class="chart"></div>

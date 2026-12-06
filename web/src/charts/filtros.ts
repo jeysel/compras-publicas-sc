@@ -40,6 +40,11 @@ async function popularModalidades(select: HTMLSelectElement): Promise<void> {
   }
 }
 
+export async function popularModalidadesPorId(selectId: string): Promise<void> {
+  const select = document.getElementById(selectId) as HTMLSelectElement | null;
+  if (select !== null) await popularModalidades(select);
+}
+
 interface OpcoesFiltrosGrafico {
   // mart_contratos_temporal só tem recorte pré-agregado de uma dimensão por vez
   // (Geral | Órgão | Modalidade, ver mart_contratos_temporal.sql) — não existe
