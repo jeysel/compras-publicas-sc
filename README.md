@@ -75,19 +75,19 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 | **Grão anual em `mart_concentracao_fornecedor`** | Permite filtro de intervalo `ano_inicio`/`ano_fim` com recálculo exato de ranking e participação no SQL | [Spec 024](docs/specs/024-dedup-topn-sql-concentracao-fornecedor/spec.md) · [Spec 029](docs/specs/029-filtro-ano-marts-sem-coluna-ano/spec.md) |
 | **Fronteira de cobertura temporal (2016+)** | Corta a cauda pré-2016 (esparsa e não auditada) em um ponto único em `stg_contratos`, preservando `raw.contratos` intacta | [Spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md) |
 | **Suíte de integração contra Postgres real no CI** | Garante que dbt (`seed` + `build` + testes) e API (`pytest`) validam o contrato completo sem mocks | [Spec 033](docs/specs/033-suite-testes-automatizada/spec.md) |
+| **Consolidação 13 → 7 páginas + agregação SQL server-side** | Unifica gráficos/tabelas por domínio (com redirects `308`), reduz payload de ~15 MB para ~1 KB, troca pizza por barra empilhada 100% e adiciona exportação CSV | [ADR-001](docs/adr/001-consolidacao-dashboard-dataviz-e-agregacao-sql.md) |
 
 ---
 
-## O que o painel mostra
+## Painel (7 Páginas)
 
-- **Série temporal** de valor contratado (mês a mês, variação ano a ano e média móvel de 3 anos)
-- **Escalada de custo** — variação de valor por aditivo, por ano de assinatura
-- **Concentração de fornecedores** — top 10 por gasto, no estado e por órgão
-- **Diversidade de vencedores** — concorrência efetiva por processo licitatório
-- **Fornecedor por segmento** — ranking por ramo de atividade e listagem filtrável de contratos
-- **Perfil de órgãos** e **perfil de fornecedores** (por porte, volume e valor)
-- **Ranking de qualidade de dado** por órgão · **variação de custo e prazo** por modalidade
-- **Metodologia** ([`/metodologia`](https://contratos-sc.jeysel.dev/metodologia)) — regras de tratamento e limitações da fonte
+- **Início (`/`):** 6 KPIs executivos (incluindo *Valor contratado* sem outliers e *Última atualização*), gráfico anual de evolução (2016–2026) e principais achados de concentração.
+- **Série Temporal (`/serie-temporal`):** valor contratado mês a mês, variação ano a ano (YoY) e média móvel de 3 anos.
+- **Aditivos (`/aditivos`):** escalada de custo anual (R$ + % médio com linha legal de 25%), variação por modalidade e **Top 20 maiores aditivos** com **exportação CSV**.
+- **Fornecedores (`/fornecedores`):** Top 10 concentração de gasto (estado e por órgão) + distribuição por porte.
+- **Segmentos (`/segmentos`):** Top 10 fornecedores por ramo de atividade + tabela pesquisável de contratos com **exportação CSV**.
+- **Órgãos (`/orgaos`):** diversidade de vencedores em barra empilhada 100% por ano (marcação da Lei 14.133/2021) + perfil e rankings de órgãos.
+- **Qualidade (`/qualidade`):** ranking de órgãos por qualidade de dado (com **exportação CSV**) e metodologia completa de tratamento.
 
 ---
 
