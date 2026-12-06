@@ -1,12 +1,14 @@
 # Compras Públicas SC — Pipeline Analítico & Painel de Transparência
 
 [![Painel ao vivo](https://img.shields.io/badge/Painel-contratos--sc.jeysel.dev-2563EB?style=flat-square)](https://contratos-sc.jeysel.dev)
+[![dbt Docs](https://img.shields.io/badge/dbt%20Docs-Linhagem%20%26%20Cat%C3%A1logo-FF694B?style=flat-square)](https://jeysel.github.io/compras-publicas-sc/)
 [![CI](https://img.shields.io/github/actions/workflow/status/jeysel/compras-publicas-sc/build-and-push.yml?branch=main&style=flat-square&label=CI)](https://github.com/jeysel/compras-publicas-sc/actions/workflows/build-and-push.yml)
 [![Licença: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 
-Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de contratos públicos do Estado de Santa Catarina ([dados.sc.gov.br](https://dados.sc.gov.br/dataset/contratos)), modela a camada analítica no **PostgreSQL 17** com **dbt** e disponibiliza um painel interativo de transparência em **FastAPI + TypeScript/ECharts**.
+Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de contratos públicos do Estado de Santa Catarina ([dados.sc.gov.br](https://dados.sc.gov.br/dataset/contratos)), modela a camada analítica no **PostgreSQL** com **dbt** e disponibiliza um painel interativo de transparência em **FastAPI + TypeScript/ECharts**.
 
 - **Aplicação em produção:** [contratos-sc.jeysel.dev](https://contratos-sc.jeysel.dev)
+- **Catálogo & Linhagem dbt:** [jeysel.github.io/compras-publicas-sc](https://jeysel.github.io/compras-publicas-sc/)
 - **Fonte:** [Portal de Transparência de SC](https://www.transparencia.sc.gov.br/) — dados abertos ([dataset contratos](https://dados.sc.gov.br/dataset/contratos))
 - **Cobertura:** contratos assinados a partir de **2016** ([spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md))
 
@@ -30,10 +32,10 @@ flowchart LR
 | Camada | Tecnologia | Responsabilidade |
 |---|---|---|
 | **Ingestão** | Bash (`ingest.sh`) + Python (`process_csv.py`) | Verificação por `ETag` com retry/timeout, validação tolerante de schema, reparo de aspas fora de RFC 4180 e quarentena cumulativa |
-| **Warehouse** | PostgreSQL 17 | Schemas isolados (`raw`, `staging`, `intermediate`, `marts`, `control`) com índices nos marts |
-| **Transformação & Qualidade** | dbt-core 1.9 (`dbt-postgres`) | Modelagem em camadas, macros reutilizáveis (`normalizar_modalidade`, `classificar_ramo_atividade`), `vars` de outliers e testes genéricos/singulares |
-| **Serving & Frontend** | FastAPI + Jinja2 + `psycopg` 3 + Vite/TS/ECharts 6 | 13 páginas analíticas e endpoints `/api/v1/*` com streaming server-side para datasets grandes e cache TTL para metadados |
-| **CI/CD & Deploy** | GitHub Actions + GHCR + k3s + Argo CD | `dbt build` + testes de integração em PostgreSQL 17 real, testes unitários do pipeline, build TS/Vite e smoke test de container |
+| **Warehouse** | PostgreSQL 16 (prod/CI) · 17 (dev local) | Schemas isolados (`raw`, `staging`, `intermediate`, `marts`, `control`) com índices nos marts |
+| **Transformação & Qualidade** | dbt-core 1.9 (`dbt-postgres`) + `sqlfluff` | Modelagem em camadas, macros reutilizáveis (`normalizar_modalidade`, `classificar_ramo_atividade`), `vars` de outliers e testes genéricos/singulares |
+| **Serving & Frontend** | FastAPI + Jinja2 + `psycopg` 3 + Vite/TS/ECharts 6 | 13 páginas analíticas e endpoints `/api/v1/*` com streaming server-side para datasets grandes, observabilidade de atualização e cache TTL |
+| **CI/CD & Deploy** | GitHub Actions + GHCR + GitHub Pages + k3s + Argo CD | `dbt build`, `sqlfluff`, testes de integração em PostgreSQL 16 real, testes unitários, build TS/Vite, smoke test e publicação de `dbt docs` |
 
 ---
 

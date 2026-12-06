@@ -32,7 +32,7 @@ select
     r.qt_contratos_recalc
 
 from {{ ref('mart_diversidade_vencedores') }} m
-join recalculado r
+inner join recalculado r
   on m.cod_unidade_gestora = r.cod_unidade_gestora
  and m.nu_processo         = r.nu_processo
 where m.qt_fornecedores_distintos <> r.qt_fornecedores_recalc
