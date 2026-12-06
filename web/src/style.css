@@ -234,7 +234,7 @@ section {
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 16px;
   margin: 36px 0;
 }
@@ -677,6 +677,24 @@ section {
 
   .kpi-grid {
     grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin: 24px 0;
+  }
+
+  .kpi-card {
+    padding: 16px 12px;
+  }
+
+  .kpi-value {
+    font-size: 21px;
+  }
+
+  .hero {
+    padding: 28px 0 4px;
+  }
+
+  .lead {
+    font-size: 16.5px;
   }
 
   .ranking-grid {
@@ -787,6 +805,7 @@ section {
 
   .table-card {
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
   }
 
   .data-table {

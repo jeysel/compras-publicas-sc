@@ -706,6 +706,16 @@ export interface components {
              * @description Quantidade de contratos com vl_variacao <> 0
              */
             contratos_com_aditivo: number;
+            /**
+             * Valor Total Atual
+             * @description Soma de vl_atual dos contratos válidos (excluindo fl_valor_suspeito)
+             */
+            valor_total_atual: string;
+            /**
+             * Ultima Atualizacao
+             * @description Data da última atualização dos dados (pipeline_metadata ou maior dt_assinatura)
+             */
+            ultima_atualizacao?: string | null;
         };
         /** Modalidade */
         Modalidade: {

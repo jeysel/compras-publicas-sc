@@ -21,15 +21,10 @@ from app.routers import (
     orgaos,
     perfil_fornecedores,
     qualidade_dado_orgao,
+    top_aditivos,
     variacao_custo_modalidade,
     variacao_prazo_modalidade,
 )
-
-# top_aditivos NÃO é registrado (spec 026): achado durante a spec — 13
-# contratos com |vl_variacao| > R$100mi não são cobertos por fl_valor_suspeito,
-# então um ranking "top aditivos" exporia esses outliers como se fossem
-# aditivos reais. Router implementado e funcional, aguardando investigação de
-# detecção (spec própria, nos moldes da 021) antes de ser exposto.
 
 APP_DIR = Path(__file__).resolve().parent
 STATIC_DIR = APP_DIR / "static"
@@ -89,6 +84,7 @@ for router in (
     variacao_prazo_modalidade.router,
     kpis_resumo.router,
     perfil_fornecedores.router,
+    top_aditivos.router,
 ):
     app.include_router(router, prefix="/api/v1")
 

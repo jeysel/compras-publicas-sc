@@ -20,6 +20,7 @@ clean-targets:
 vars:
   valor_suspeito_razao_max: 100
   valor_suspeito_teto_atual: 500000000
+  valor_suspeito_teto_zero: 100000000
   valor_suspeito_tolerancia_razao: 0.01
   valor_suspeito_contratos_excecao:
     - '2024CT010186'  # Piata Comercio de Pecas, R$10,50 bi

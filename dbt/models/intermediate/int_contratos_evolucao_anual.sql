@@ -34,7 +34,7 @@ mensal as (
       -- client-side é impossível depois daqui — precisa acontecer antes do
       -- SUM. Confirmado: reverte o sinal de 2022/10 de -R$23,6bi p/ +R$1,15mi.
       and coalesce(fl_valor_suspeito, false) = false
-    group by 1, 2
+    group by ano_assinatura, mes_assinatura
 
 ),
 
