@@ -116,7 +116,12 @@ replicas:
 # indices PostgreSQL nos 5 marts principais, cache TTL configuravel na API
 # e fix de GROUP BY em qualidade_dado_orgao. Validado no CI contra Postgres 17
 # real (dbt seed/build + pytest integracao + unitarios + smoke /health).
+# 136c631 (PR #5 — observabilidade, outliers, top-aditivos, mobile, dbt docs):
+# refino de fl_valor_suspeito (razao simetrica > 100x + zerados > R$100mi),
+# ativacao de /api/v1/top-aditivos, novos KPIs na Home (Valor contratado e
+# Ultima atualizacao), ajustes de responsividade mobile (grade 3x2 / 2x3),
+# sqlfluff no CI e publicacao de dbt docs no GitHub Pages.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: c538ede
+    newTag: 136c631
