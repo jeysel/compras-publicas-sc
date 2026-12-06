@@ -110,7 +110,13 @@ replicas:
 # confirmado). NAO VALIDADO: o bug relatado em si -- sem acesso a iPhone
 # real nesta sessao, fica pendente confirmacao do usuario apos este
 # deploy (ver docs/specs/038-mobile-overflow-rede-seguranca/spec.md).
+# c538ede (PR #4 — hardening dbt/pipeline/API + portfolio): macros dbt
+# normalizar_modalidade e classificar_ramo_atividade, limiares de
+# fl_valor_suspeito em vars, protecao de somas monetarias contra outliers,
+# indices PostgreSQL nos 5 marts principais, cache TTL configuravel na API
+# e fix de GROUP BY em qualidade_dado_orgao. Validado no CI contra Postgres 17
+# real (dbt seed/build + pytest integracao + unitarios + smoke /health).
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: 493af7b
+    newTag: c538ede
