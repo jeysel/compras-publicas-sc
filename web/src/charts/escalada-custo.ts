@@ -9,6 +9,8 @@ interface EscaladaCustoSerieAnual {
   qt_contratos: number;
   vl_variacao_total: string | number;
   perc_variacao_media: string | number;
+  perc_variacao_mediana: string | number;
+  perc_variacao_ponderada: string | number;
 }
 
 interface EscaladaCustoResumo {
@@ -52,6 +54,21 @@ export async function renderEscaladaCusto(
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "cross" },
+        formatter: (params: unknown) => {
+          const lista = Array.isArray(params) ? params : [params];
+          const primeiro = lista[0] as { dataIndex?: number } | undefined;
+          const idx = primeiro?.dataIndex ?? -1;
+          const item = resumo.series[idx];
+          if (!item) return "";
+          return [
+            `<strong>${item.ano_assinatura}</strong>`,
+            `Variação total: <strong>${formatarMoedaBRL(Number(item.vl_variacao_total))}</strong>`,
+            `Variação ponderada: <strong>${formatarPercentual(Number(item.perc_variacao_ponderada))}</strong>`,
+            `Mediana: ${formatarPercentual(Number(item.perc_variacao_mediana))}`,
+            `Média aritmética: ${formatarPercentual(Number(item.perc_variacao_media))}`,
+            `Contratos válidos: ${item.qt_contratos.toLocaleString("pt-BR")}`,
+          ].join("<br/>");
+        },
       },
       legend: { bottom: 0, left: "center" },
       grid: { left: mobile ? 8 : 24, right: mobile ? 8 : 24, top: 52, bottom: 42, containLabel: true },
@@ -69,7 +86,7 @@ export async function renderEscaladaCusto(
         },
         {
           type: "value",
-          name: mobile ? undefined : "Variação média (%)",
+          name: mobile ? undefined : "Variação ponderada (%)",
           axisLabel: {
             formatter: (value: number) => `${value}%`,
           },
@@ -87,14 +104,11 @@ export async function renderEscaladaCusto(
           data: resumo.series.map((item) => Number(item.vl_variacao_total)),
         },
         {
-          name: "Variação média (%)",
+          name: "Variação ponderada (%)",
           type: "line",
           yAxisIndex: 1,
           smooth: true,
           itemStyle: { color: "#c2410c" },
-          tooltip: {
-            valueFormatter: (value: number | string) => formatarPercentual(Number(value)),
-          },
           markLine: {
             silent: true,
             symbol: "none",
@@ -102,7 +116,7 @@ export async function renderEscaladaCusto(
             label: { formatter: "Ref. legal 25%", position: "insideEndTop" },
             data: [{ yAxis: 25 }],
           },
-          data: resumo.series.map((item) => Number(item.perc_variacao_media)),
+          data: resumo.series.map((item) => Number(item.perc_variacao_ponderada)),
         },
       ],
     },

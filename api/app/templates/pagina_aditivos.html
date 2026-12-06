@@ -11,7 +11,7 @@
 
 <section>
   <h2>Escalada de custo por ano de assinatura</h2>
-  <p class="section-desc">Valor total aditado (barras) e variação percentual média dos contratos com aditivo (linha).</p>
+  <p class="section-desc">Valor total aditado (barras) e variação percentual ponderada pelo valor nos contratos com aditivo (linha).</p>
   <div class="filter-bar">
     <label class="filter-field">
       Órgão
@@ -46,7 +46,7 @@
 </section>
 
 <section id="modalidade">
-  <h2>Variação média de custo por modalidade</h2>
+  <h2>Variação de custo por modalidade (ponderada pelo valor)</h2>
   <p id="insight-variacao-custo-modalidade" class="page-intro"></p>
   <div class="chart-card">
     <div id="chart-variacao-custo-modalidade" class="chart"></div>
@@ -57,7 +57,8 @@
         <tr>
           <th>Modalidade</th>
           <th class="num">Contratos com aditivo</th>
-          <th class="num">Variação média</th>
+          <th class="num">Variação ponderada</th>
+          <th class="num">Mediana</th>
         </tr>
       </thead>
       <tbody></tbody>
