@@ -127,15 +127,15 @@ com_flags as (
         -- casa de bilhões — nenhum é obra de infraestrutura ou PPP real).
         case
             when vl_original is null or vl_atual is null           then null
-            when vl_original / nullif(vl_atual, 0) > 100            then true
-            when vl_atual > 500000000
-                and abs(vl_original / nullif(vl_atual, 0) - 1) >= 0.01
+            when vl_original / nullif(vl_atual, 0) > {{ var('valor_suspeito_razao_max') }}
+                                                                     then true
+            when vl_atual > {{ var('valor_suspeito_teto_atual') }}
+                and abs(vl_original / nullif(vl_atual, 0) - 1) >= {{ var('valor_suspeito_tolerancia_razao') }}
                                                                      then true
             when nu_contrato in (
-                '2024CT010186', -- Piata Comercio de Pecas, R$10,50 bi
-                '2022CT005403', -- VS Vida Saudavel Solucoes, R$6,48 bi
-                '2020CT004866', -- Claro S A, R$6,27 bi
-                '2025CT003501'  -- Functional Technological Garment, R$4,47 bi
+                {%- for contrato in var('valor_suspeito_contratos_excecao') %}
+                '{{ contrato }}'{{ ',' if not loop.last else '' }}
+                {%- endfor %}
             )                                                        then true
             else false
         end                                              as fl_valor_suspeito

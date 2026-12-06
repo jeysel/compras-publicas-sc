@@ -1,3 +1,13 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['ano_assinatura']},
+            {'columns': ['cod_unidade_gestora', 'nu_contrato']},
+            {'columns': ['nm_modalidade_norm']},
+        ]
+    )
+}}
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- mart_escalada_custo.sql
 -- Escalada de custo por aditivo (spec 007) — mart dedicada, grão de contrato
@@ -25,31 +35,9 @@ com_variacao as (
         nm_unidade_gestora,
         nm_modalidade,
 
-        -- Normalização de modalidade (mesmo CASE de int_contratos_por_modalidade.sql,
-        -- spec 025) — fatia variantes de lei da mesma modalidade em uma única
-        -- categoria, pra agregação por modalidade bater com dim_modalidades.
-        case
-            when nm_modalidade in (
-                'Pregão Eletrônico - Lei 10.520',
-                'Pregão Eletrônico Lei 14.133'
-            ) then 'Pregão Eletrônico - Leis 10.520/2002 e 14.133/2021'
-            when nm_modalidade in (
-                'Pregão Presencial - Lei 10.520',
-                'Pregão Presencial - Lei 14.133'
-            ) then 'Pregão Presencial - Leis 10.520/2002 e 14.133/2021'
-            when nm_modalidade in (
-                'Dispensa de Licitação - Lei 8.666',
-                'Dispensa de Licitação - Lei 14.133'
-            ) then 'Dispensa de Licitação - Leis 8.666/1993 e 14.133/2021'
-            when nm_modalidade in (
-                'Licitação Inexigível - Lei 8.666',
-                'Licitação Inexigível - Lei 14.133'
-            ) then 'Licitação Inexigível - Leis 8.666/1993 e 14.133/2021'
-            when nm_modalidade in (
-                'Dispensa de Licitação por Valor - Lei 8.666'
-            ) then 'Dispensa por Valor - Lei 8.666/1993'
-            else coalesce(nm_modalidade, 'Não informado')
-        end                                              as nm_modalidade_norm,
+        -- Normalização de modalidade centralizada na macro normalizar_modalidade
+        -- (mesma categoria canônica de dim_modalidades — spec 025).
+        {{ normalizar_modalidade('nm_modalidade') }}     as nm_modalidade_norm,
 
         ano_assinatura,
         mes_assinatura,

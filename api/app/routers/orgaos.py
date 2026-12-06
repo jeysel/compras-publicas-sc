@@ -1,9 +1,12 @@
 from fastapi import APIRouter, Query
 
+from app.cache import TTLCache
+from app.config import settings
 from app.db import get_connection
 from app.schemas.orgaos import Orgao
 
 router = APIRouter(tags=["orgaos"])
+_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
 
 
 @router.get(
@@ -21,6 +24,11 @@ async def get_orgaos(
     ano_inicio: int | None = Query(None, description="Ano inicial de atividade (inclusive)"),
     ano_fim: int | None = Query(None, description="Ano final de atividade (inclusive)"),
 ) -> list[dict]:
+    cache_key = (ano_inicio, ano_fim)
+    hit, cached = _cache.get(cache_key)
+    if hit:
+        return cached
+
     conditions = ["c.cod_unidade_gestora = o.cod_unidade_gestora"]
     params: dict = {}
     if ano_inicio is not None:
@@ -46,4 +54,6 @@ async def get_orgaos(
     async with get_connection() as conn:
         async with conn.cursor() as cur:
             await cur.execute(sql, params)
-            return await cur.fetchall()
+            rows = await cur.fetchall()
+    _cache.set(cache_key, rows)
+    return rows

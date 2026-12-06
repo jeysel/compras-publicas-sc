@@ -90,8 +90,8 @@ if [[ -n "${INGEST_TEST_SOURCE_OVERRIDE:-}" ]]; then
     novo_etag="teste-$(sha256sum "$INGEST_TEST_SOURCE_OVERRIDE" | cut -c1-16)"
     cp "$INGEST_TEST_SOURCE_OVERRIDE" "$TMP_FILE"
 else
-    headers=$(curl -sSI "$DOWNLOAD_URL") || fail "HEAD request ao portal falhou"
-    novo_etag=$(echo "$headers" | grep -i '^ETag:' | sed -E 's/^ETag:[[:space:]]*"?([^"[:cntrl:]]*)"?[[:cntrl:]]*$/\1/i')
+    headers=$(curl -fsSLI --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 30 "$DOWNLOAD_URL") || fail "HEAD request ao portal falhou"
+    novo_etag=$(echo "$headers" | grep -i '^ETag:' | tail -n 1 | sed -E 's/^ETag:[[:space:]]*"?([^"[:cntrl:]]*)"?[[:cntrl:]]*$/\1/i')
     [[ -n "$novo_etag" ]] || fail "Não foi possível extrair ETag do HEAD response"
 fi
 
@@ -117,7 +117,7 @@ log "ETag mudou (ou primeira execução) — processando."
 
 # ── 4. Download completo ──────────────────────────────────────────────────
 if [[ -z "${INGEST_TEST_SOURCE_OVERRIDE:-}" ]]; then
-    curl -sS -o "$TMP_FILE" "$DOWNLOAD_URL" || fail "Download do CSV falhou"
+    curl -fsSL --retry 3 --retry-delay 5 --connect-timeout 15 --max-time 300 -o "$TMP_FILE" "$DOWNLOAD_URL" || fail "Download do CSV falhou"
 fi
 
 # ── 5. Validação de schema mínimo ─────────────────────────────────────────

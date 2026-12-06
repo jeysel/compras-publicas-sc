@@ -121,6 +121,7 @@ models:
         description: "Código da unidade gestora"
         tests:
           - not_null
+          - unique
 
       - name: nm_unidade_gestora
         description: "Nome da unidade gestora"
