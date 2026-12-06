@@ -127,7 +127,11 @@ replicas:
 # /api/v1/diversidade-vencedores/resumo (~15MB -> ~1KB), evolucao anual na Home,
 # barra empilhada 100% em Diversidade (Lei 14.133/2021), referencia legal de 25%
 # em Aditivos + tabela Top 20 e exportacao CSV (UTF-8 BOM) nas tabelas.
+# bf1e8df (PR #7 — polimento visual enterprise): fonte Inter (15px), canvas
+# Slate-50 (#F8FAFC) + cards brancos elevados, paleta Azul Institucional
+# (#1D4ED8) + Terracota (#C2410C), navbar translucida com icone SVG e pilula
+# ativa, KPI cards alinhados a esquerda com destaque em Valor contratado.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: 5b5c7de
+    newTag: bf1e8df
