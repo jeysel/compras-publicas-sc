@@ -92,8 +92,38 @@ async function popularAnos(select: HTMLSelectElement): Promise<void> {
   }
 }
 
-// Dropdown de segmento (ramo_atividade) — opções estáticas já no HTML (18 ramos +
-// "Outros", spec 013/014), sem necessidade de popular via API como órgão/modalidade.
+interface RamoItem {
+  ramo_atividade: string;
+  qt_contratos: number;
+  vl_total_atual: string | number;
+}
+
+let ramosCache: Promise<RamoItem[]> | null = null;
+
+export async function carregarRamos(): Promise<RamoItem[]> {
+  if (ramosCache === null) {
+    ramosCache = fetch("/api/v1/ramos").then(async (res) => {
+      if (!res.ok) return [];
+      return (await res.json()) as RamoItem[];
+    });
+  }
+  return ramosCache;
+}
+
+export async function popularRamos(selectId: string): Promise<void> {
+  const select = document.getElementById(selectId) as HTMLSelectElement | null;
+  if (select === null) return;
+  const ramos = await carregarRamos();
+  for (const item of ramos) {
+    const option = document.createElement("option");
+    option.value = item.ramo_atividade;
+    option.textContent = `${item.ramo_atividade} (${item.qt_contratos.toLocaleString("pt-BR")})`;
+    select.append(option);
+  }
+}
+
+// Dropdown de segmento (ramo_atividade) — usado em rotas legadas onde as
+// opções já vêm no HTML ou populadas via popularRamos().
 export function initFiltroSegmento(selectId: string, onChange: (ramoAtividade: string | undefined) => void): void {
   const select = document.getElementById(selectId) as HTMLSelectElement | null;
   if (select === null) return;
