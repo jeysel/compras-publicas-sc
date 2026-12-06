@@ -51,31 +51,37 @@
 </section>
 
 <section id="metodologia" class="methodology">
-  <h2>Fonte e período</h2>
+  <h2>Fonte, extração e estratégia de atualização</h2>
   <p>
-    Dados extraídos dos sistemas de gestão do Estado de Santa Catarina, disponibilizados pelo Portal de
-    Transparência oficial, cobrindo contratos assinados a partir de
-    <span class="ano-cobertura">2016</span>. O grão original da fonte é o aditivo
-    contratual; contratos sem aditivo aparecem como um único registro.
+    Dados extraídos do <a href="https://transparencia.sc.gov.br/contratos">Portal da Transparência de Santa Catarina</a>
+    (sistemas SIGEF/SICOP), cobrindo contratos assinados a partir de <span class="ano-cobertura">2016</span>.
+    A base de origem contém registros esparsos anteriores a 2016 (desde 1994), sem cobertura contínua nem auditoria
+    contra os arquivos históricos oficiais; por isso, 2016 é o piso oficial aplicado em <code>stg_contratos</code>,
+    preservando <code>raw.contratos</code> intacta.
   </p>
   <p>
-    A base de origem contém registros anteriores a 2016 (desde 1994), mas sem cobertura contínua nem auditoria
-    contra os arquivos históricos oficiais do portal. Por isso, 2016 é adotado como piso oficial da cobertura e
-    todos os registros anteriores são filtrados em <code>stg_contratos</code>, preservando <code>raw.contratos</code>.
+    Como o antigo endpoint CKAN foi descontinuado, a atualização utiliza exportação CSV oficial das 51 colunas do
+    portal (<code>ISO-8859-1</code>, delimitador <code>;</code>, vírgula decimal) carregada via
+    <strong>upsert idempotente</strong> pela chave composta <code>(cdunidadegestora, nucontrato)</code>
+    (<code>dbt/scripts/upsert_csv.py</code>, spec 039): registros novos são inseridos, contratos existentes são
+    atualizados (capturando novos aditivos) e o histórico anterior ao recorte permanece preservado. Em seguida, apenas
+    <code>dbt run &amp;&amp; dbt test</code> reprocessam as camadas analíticas.
   </p>
 
   <h2>Aditivo inconsistente (<code>fl_aditivo_inconsistente</code>)</h2>
   <p>
     Contratos com <code>fl_aditivo_inconsistente = true</code> apresentam divergência acima de R$ 0,01 entre
     <code>vl_aditado</code> (reportado pela fonte) e a variação calculada (<code>vl_atual - vl_original</code>).
-    Esses registros são sinalizados e excluídos das agregações de escalada de custo e variação por modalidade.
+    Esses registros são sinalizados e excluídos das agregações de escalada de custo, variação por modalidade e
+    Top 20 maiores aditivos.
   </p>
 
   <h2>Valor suspeito (<code>fl_valor_suspeito</code>)</h2>
   <p>
-    Sinaliza valores implausíveis por erro de digitação na origem (razão <code>vl_original / vl_atual &gt; 100</code>
-    ou inversa, contratos zerados acima de R$ 100 mi, saltos acima de R$ 500 mi e exceções auditadas em
-    <code>dbt_project.yml</code>). Contratos sinalizados são excluídos das somas monetárias em todos os marts.
+    Sinaliza valores implausíveis por erro de digitação na origem: razão <code>vl_original / vl_atual &gt; 100</code>
+    ou inversa, contratos zerados com valor original acima de R$ 100 milhões, saltos acima de R$ 500 milhões e
+    exceções auditadas em <code>dbt_project.yml</code> (<code>vars</code>). Contratos sinalizados são excluídos
+    das somas monetárias em todos os marts, sem alteração da tabela <code>raw.contratos</code>.
   </p>
 
   <h2>Normalização de modalidade</h2>
@@ -85,12 +91,12 @@
     fragmentar séries e rankings após a transição legislativa.
   </p>
 
-  <h2>Cobertura de prazo e limitações</h2>
+  <h2>Limitações conhecidas</h2>
   <p>
-    Os campos de prazo (<code>dias_originais</code>/<code>dias_atuais</code>) estão preenchidos em apenas ~7% dos
-    contratos na fonte oficial, concentrados na categoria "Não informado". A classificação por ramo de atividade é
-    heurística (via macro <code>classificar_ramo_atividade</code> sobre <code>ds_objeto</code>), com ~28% dos
-    contratos caindo em "Outros".
+    A classificação por ramo de atividade é heurística (via macro <code>classificar_ramo_atividade</code> sobre
+    <code>ds_objeto</code>), com ~28% dos contratos classificados em "Outros". Campos de prazo
+    (<code>dias_originais</code>/<code>dias_atuais</code>) apresentam preenchimento em apenas ~7% dos contratos na
+    fonte oficial. O upsert incremental nunca apaga registros eventualmente removidos na origem.
   </p>
 </section>
 {% endblock %}
