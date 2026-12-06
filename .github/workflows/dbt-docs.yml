@@ -1,0 +1,82 @@
+name: Publica dbt docs (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dbt/**"
+      - ".github/workflows/dbt-docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    name: Gera e publica dbt docs
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cp_docs
+          POSTGRES_PASSWORD: cp_docs
+          POSTGRES_DB: cp_docs
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cp_docs"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      POSTGRES_HOST: localhost
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: cp_docs
+      POSTGRES_USER: cp_docs
+      POSTGRES_PASSWORD: cp_docs
+      DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Instala Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Instala dbt
+        run: pip install dbt-core==1.9.* dbt-postgres==1.9.*
+
+      - name: Gera seed determinístico e compila catálogo dbt
+        working-directory: dbt
+        run: |
+          dbt deps
+          python ../api/tests/fixtures/contratos.py seeds/contratos.csv
+          dbt seed --select contratos --full-refresh
+          dbt run
+          dbt docs generate --static
+          mkdir -p ../docs_site
+          cp target/static_index.html ../docs_site/index.html
+
+      - name: Configura GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Faz upload do artefato Pages
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs_site
+
+      - name: Publica no GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

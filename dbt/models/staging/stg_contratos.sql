@@ -129,6 +129,10 @@ com_flags as (
             when vl_original is null or vl_atual is null           then null
             when vl_original / nullif(vl_atual, 0) > {{ var('valor_suspeito_razao_max') }}
                                                                      then true
+            when vl_atual / nullif(vl_original, 0) > {{ var('valor_suspeito_razao_max') }}
+                                                                     then true
+            when vl_original > {{ var('valor_suspeito_teto_zero') }} and vl_atual = 0
+                                                                     then true
             when vl_atual > {{ var('valor_suspeito_teto_atual') }}
                 and abs(vl_original / nullif(vl_atual, 0) - 1) >= {{ var('valor_suspeito_tolerancia_razao') }}
                                                                      then true

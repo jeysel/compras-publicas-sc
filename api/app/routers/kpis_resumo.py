@@ -13,12 +13,9 @@ _cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
     "/kpis-resumo",
     response_model=KpisResumo,
     description=(
-        "KPIs resumo da home (spec 026) — agregado em 1 linha sobre marts.mart_escalada_custo. "
-        "Sem campos de SUM de valor (valor_total/total_aditivos) — achado durante a spec 026: "
-        "fl_valor_suspeito não cobre 13 contratos com |vl_variacao| > R$100mi (gap de detecção "
-        "anterior à spec 021, não corrigido aqui), então qualquer SUM de vl_atual/vl_variacao fica "
-        "sensível a um único outlier não sinalizado. Contagens (count) não são afetadas por esse "
-        "gap — a classificação de um contrato como outlier não muda se ele é contado ou não."
+        "KPIs resumo da home (spec 026 + hardening de outliers) — agregado em 1 linha sobre "
+        "marts.mart_escalada_custo, incluindo valor_total_atual (excluindo fl_valor_suspeito) "
+        "e ultima_atualizacao (control.pipeline_metadata com fallback para MAX(dt_assinatura))."
     ),
 )
 async def get_kpis_resumo() -> dict:
@@ -31,13 +28,28 @@ async def get_kpis_resumo() -> dict:
             count(*) AS total_contratos,
             count(DISTINCT id_contratado) AS fornecedores_distintos,
             count(DISTINCT cod_unidade_gestora) AS orgaos_distintos,
-            count(*) FILTER (WHERE vl_variacao <> 0) AS contratos_com_aditivo
+            count(*) FILTER (WHERE vl_variacao <> 0) AS contratos_com_aditivo,
+            coalesce(sum(vl_atual) FILTER (WHERE fl_valor_suspeito IS NOT TRUE), 0) AS valor_total_atual,
+            max(dt_assinatura) AS ultima_atualizacao
         FROM marts.mart_escalada_custo
     """
 
     async with get_connection() as conn:
         async with conn.cursor() as cur:
             await cur.execute(sql)
-            result = await cur.fetchone()
+            result = dict(await cur.fetchone())
+            try:
+                await cur.execute(
+                    "SELECT atualizado_em::date AS ultima_atualizacao "
+                    "FROM control.pipeline_metadata WHERE chave = 'contratos_etag'"
+                )
+                meta = await cur.fetchone()
+                if meta and meta.get("ultima_atualizacao") is not None:
+                    result["ultima_atualizacao"] = meta["ultima_atualizacao"]
+            except Exception:
+                # Tabela de controle pode não existir em ambientes de teste/CI
+                # (ou o usuário da API pode ser somente leitura em marts).
+                await conn.rollback()
+
     _cache.set("kpis_resumo", result)
     return result
