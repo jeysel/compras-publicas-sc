@@ -27,3 +27,16 @@ def test_filtro_ano_sem_resultado_retorna_lista_vazia(client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_filtro_por_modalidade_normalizada_retorna_serie(client):
+    response = client.get(
+        "/api/v1/contratos-temporal",
+        params={"nm_modalidade": "Pregão Eletrônico - Leis 10.520/2002 e 14.133/2021"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) > 0
+    assert all(r["tp_recorte"] == "Modalidade" for r in body)
+    assert all(r["nm_modalidade"] == "Pregão Eletrônico - Leis 10.520/2002 e 14.133/2021" for r in body)

@@ -22,6 +22,8 @@ def test_exclui_fl_aditivo_inconsistente_e_fl_valor_suspeito_da_agregacao(client
     assert body[0]["nm_modalidade"] == _MOD_PE_NORM
     assert body[0]["qt_contratos_com_aditivo"] == 1
     assert float(body[0]["perc_variacao_media"]) == 12.5
+    assert float(body[0]["perc_variacao_mediana"]) == 12.5
+    assert float(body[0]["perc_variacao_ponderada"]) == 12.5
 
 
 def test_parametro_ano_invalido_retorna_422(client):

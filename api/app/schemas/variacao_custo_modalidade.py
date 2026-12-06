@@ -11,3 +11,9 @@ class VariacaoCustoModalidade(BaseModel):
     perc_variacao_media: Decimal = Field(
         ..., description="Média de perc_variacao entre os contratos com aditivo de valor"
     )
+    perc_variacao_mediana: Decimal = Field(
+        ..., description="Mediana de perc_variacao entre os contratos com aditivo de valor (resiliente a outliers)"
+    )
+    perc_variacao_ponderada: Decimal = Field(
+        ..., description="Variação percentual ponderada pelo valor: sum(vl_variacao) / sum(vl_original) * 100"
+    )

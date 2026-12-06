@@ -42,6 +42,14 @@ class EscaladaCustoSerieAnual(BaseModel):
         ...,
         description="Percentual médio de variação de valor sobre vl_original (apenas contratos com aditivo de valor)",
     )
+    perc_variacao_mediana: Decimal = Field(
+        ...,
+        description="Mediana de perc_variacao entre contratos com aditivo de valor (resiliente a denominadores pequenos)",
+    )
+    perc_variacao_ponderada: Decimal = Field(
+        ...,
+        description="Variação percentual ponderada pelo valor: sum(vl_variacao) / sum(vl_original) * 100",
+    )
 
 
 class EscaladaCustoResumo(BaseModel):

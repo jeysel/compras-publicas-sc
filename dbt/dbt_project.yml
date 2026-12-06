@@ -27,6 +27,9 @@ vars:
     - '2022CT005403'  # VS Vida Saudavel Solucoes, R$6,48 bi
     - '2020CT004866'  # Claro S A, R$6,27 bi
     - '2025CT003501'  # Functional Technological Garment, R$4,47 bi
+    - '2024CT009992'  # EPAGRI produtos de limpeza/copa, R$330,80 mi (Padrao B)
+    - 'CT-00079/2022/SED'  # Quadra escolar vl_original R$336,55 mi vs vl_atual R$3,94 mi (85,4x)
+    - 'IN-00040/2026/SEJURI-Inativo'  # Duplicata inativa de CT-00040/2026/SEJURI, R$167,84 mi
 
 models:
   compras_publicas:

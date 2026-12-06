@@ -64,11 +64,11 @@ fct as (
             / nullif(dias_originais, 0)             as perc_alteracao_prazo,
 
         case
-            when vl_aditado > 0 and dias_aditados > 0
+            when coalesce(vl_aditado, 0) > 0 and coalesce(dias_aditados, 0) > 0
                 then 'Valor e Prazo'
-            when vl_aditado > 0 and dias_aditados = 0
+            when coalesce(vl_aditado, 0) > 0 and coalesce(dias_aditados, 0) <= 0
                 then 'Somente Valor'
-            when vl_aditado = 0 and dias_aditados > 0
+            when coalesce(vl_aditado, 0) <= 0 and coalesce(dias_aditados, 0) > 0
                 then 'Somente Prazo'
             else 'Sem alteração'
         end                                         as tp_aditivo,
@@ -85,7 +85,11 @@ fct as (
             when vl_variacao * 100.0 / nullif(vl_original, 0) > 0
                 then 'Até 25%'
             else 'Redução ou sem variação'
-        end                                         as faixa_variacao
+        end                                         as faixa_variacao,
+
+        -- ── Sinais de qualidade de dado ──────────────────────────────────
+        fl_aditivo_inconsistente,
+        fl_valor_suspeito
 
     from contratos
 

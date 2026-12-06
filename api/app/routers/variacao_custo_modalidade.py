@@ -35,7 +35,15 @@ async def get_variacao_custo_modalidade(
         SELECT
             nm_modalidade_norm AS nm_modalidade,
             count(*) AS qt_contratos_com_aditivo,
-            round(avg(perc_variacao), 2) AS perc_variacao_media
+            coalesce(round(avg(perc_variacao), 2), 0) AS perc_variacao_media,
+            coalesce(
+                round((percentile_cont(0.5) WITHIN GROUP (ORDER BY perc_variacao))::numeric, 2),
+                0
+            ) AS perc_variacao_mediana,
+            coalesce(
+                round(sum(vl_variacao) * 100.0 / nullif(sum(vl_original), 0), 2),
+                0
+            ) AS perc_variacao_ponderada
         FROM marts.mart_escalada_custo
         WHERE {where}
         GROUP BY nm_modalidade_norm

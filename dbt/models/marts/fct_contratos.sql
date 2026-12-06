@@ -2,7 +2,7 @@
     config(
         indexes=[
             {'columns': ['cod_unidade_gestora', 'ano_assinatura']},
-            {'columns': ['ano_assinatura']},
+            {'columns': ['ano_assinatura', 'id_contratado']},
         ]
     )
 }}
@@ -120,6 +120,10 @@ fct as (
 
         coalesce(c.vl_variacao, 0) * 100.0
             / nullif(c.vl_original, 0)                  as perc_variacao,
+
+        -- ── Sinais de qualidade de dado ───────────────────────────────────
+        c.fl_aditivo_inconsistente,
+        c.fl_valor_suspeito,
 
         -- ── Enriquecimento do fornecedor ─────────────────────────────────
         f.rank_fornecedor_por_valor,

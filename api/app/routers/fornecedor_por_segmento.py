@@ -52,12 +52,12 @@ async def get_fornecedor_por_segmento(
         SELECT
             ramo_atividade,
             id_contratado,
-            nm_contratado,
+            mode() WITHIN GROUP (ORDER BY nm_contratado) AS nm_contratado,
             sum(vl_atual) AS vl_total
         FROM marts.fct_contratos_ramo
         {where}
-        GROUP BY ramo_atividade, id_contratado, nm_contratado
-        ORDER BY vl_total DESC
+        GROUP BY ramo_atividade, id_contratado
+        ORDER BY vl_total DESC NULLS LAST
         LIMIT %(top_n)s
     """
 

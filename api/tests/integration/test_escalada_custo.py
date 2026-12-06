@@ -38,4 +38,17 @@ def test_escalada_custo_resumo_agrega_no_banco_e_reporta_exclusoes(client):
     by_ano = {s["ano_assinatura"]: s for s in body["series"]}
     assert float(by_ano[2024]["vl_variacao_total"]) == 5000.0
     assert float(by_ano[2024]["perc_variacao_media"]) == 12.5
+    assert float(by_ano[2024]["perc_variacao_mediana"]) == 12.5
+    assert float(by_ano[2024]["perc_variacao_ponderada"]) == 12.5
+
+
+def test_escalada_custo_aceita_modalidade_normalizada(client):
+    response = client.get(
+        "/api/v1/escalada-custo",
+        params={"nm_modalidade": "Pregão Eletrônico - Leis 10.520/2002 e 14.133/2021"},
+    )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body) == 5
 

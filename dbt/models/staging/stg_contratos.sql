@@ -127,6 +127,7 @@ com_flags as (
         -- casa de bilhões — nenhum é obra de infraestrutura ou PPP real).
         case
             when vl_original is null or vl_atual is null           then null
+            when vl_original < 0 or vl_atual < 0                   then true
             when vl_original / nullif(vl_atual, 0) > {{ var('valor_suspeito_razao_max') }}
                                                                      then true
             when vl_atual / nullif(vl_original, 0) > {{ var('valor_suspeito_razao_max') }}
