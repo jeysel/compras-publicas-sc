@@ -30,7 +30,7 @@ async def get_kpis_resumo() -> dict:
             count(DISTINCT cod_unidade_gestora) AS orgaos_distintos,
             count(*) FILTER (WHERE vl_variacao <> 0) AS contratos_com_aditivo,
             coalesce(sum(vl_atual) FILTER (WHERE fl_valor_suspeito IS NOT TRUE), 0) AS valor_total_atual,
-            max(dt_assinatura) AS ultima_atualizacao
+            max(dt_assinatura) FILTER (WHERE dt_assinatura <= CURRENT_DATE) AS ultima_atualizacao
         FROM marts.mart_escalada_custo
     """
 
@@ -40,8 +40,8 @@ async def get_kpis_resumo() -> dict:
             result = dict(await cur.fetchone())
             try:
                 await cur.execute(
-                    "SELECT atualizado_em::date AS ultima_atualizacao "
-                    "FROM control.pipeline_metadata WHERE chave = 'contratos_etag'"
+                    "SELECT max(atualizado_em)::date AS ultima_atualizacao "
+                    "FROM control.pipeline_metadata"
                 )
                 meta = await cur.fetchone()
                 if meta and meta.get("ultima_atualizacao") is not None:
