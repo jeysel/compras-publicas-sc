@@ -32,7 +32,7 @@ mensal as (
       -- exclui linhas com fl_valor_suspeito=true (spec 021) — mesmo motivo
       -- de int_contratos_evolucao_anual.sql, filtro precisa vir antes do SUM.
       and coalesce(fl_valor_suspeito, false) = false
-    group by 1, 2, 3
+    group by ano_assinatura, mes_assinatura, nm_modalidade
 
 )
 

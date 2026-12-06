@@ -110,10 +110,7 @@ fct as (
             else 'Sem aditivo'
         end                                             as ds_situacao_aditivo,
 
-        case
-            when coalesce(c.vl_aditado, 0) > 0 then true
-            else false
-        end                                             as fl_possui_aditivo,
+        coalesce(c.vl_aditado, 0) > 0                   as fl_possui_aditivo,
 
         case
             when c.dias_aditados > 0    then 'Prazo prorrogado'
