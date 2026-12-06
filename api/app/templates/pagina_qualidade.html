@@ -1,0 +1,96 @@
+{% extends "layout.html" %}
+{% block title %}Qualidade de Dados e Metodologia — Compras Públicas SC{% endblock %}
+{% block content %}
+<div class="breadcrumb"><a href="/">Início</a> / Qualidade e Metodologia</div>
+<h1>Qualidade de Dados e Metodologia</h1>
+<p class="page-intro">
+  Transparência sobre inconsistências encontradas na base oficial (sem alterá-la em <code>raw</code>) e regras
+  de tratamento aplicadas na camada analítica dbt.
+</p>
+
+<section>
+  <div class="section-header">
+    <div>
+      <h2>Ranking de órgãos por qualidade de dado</h2>
+      <p class="section-desc">Percentual de contratos sinalizados com aditivo inconsistente ou valor implausível por órgão.</p>
+    </div>
+    <button type="button" id="btn-export-qualidade" class="btn-export">Exportar CSV</button>
+  </div>
+
+  <div class="filter-bar">
+    <label class="filter-field">
+      A partir de
+      <select id="filtro-ano-inicio">
+        <option value="">Todos os anos</option>
+      </select>
+    </label>
+    <label class="filter-field">
+      Até
+      <select id="filtro-ano-fim">
+        <option value="">Todos os anos</option>
+      </select>
+    </label>
+  </div>
+
+  <div class="table-card">
+    <table id="tabela-qualidade-dado-orgao" class="data-table">
+      <thead>
+        <tr>
+          <th>Órgão</th>
+          <th class="num">Contratos</th>
+          <th class="num">Aditivo inconsistente</th>
+          <th class="num">Valor suspeito</th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <div class="table-actions">
+    <button type="button" id="btn-ver-mais-qualidade-dado-orgao" class="btn-ver-mais" hidden>Ver mais</button>
+  </div>
+</section>
+
+<section id="metodologia" class="methodology">
+  <h2>Fonte e período</h2>
+  <p>
+    Dados extraídos dos sistemas de gestão do Estado de Santa Catarina, disponibilizados pelo Portal de
+    Transparência oficial, cobrindo contratos assinados a partir de
+    <span class="ano-cobertura">2016</span>. O grão original da fonte é o aditivo
+    contratual; contratos sem aditivo aparecem como um único registro.
+  </p>
+  <p>
+    A base de origem contém registros anteriores a 2016 (desde 1994), mas sem cobertura contínua nem auditoria
+    contra os arquivos históricos oficiais do portal. Por isso, 2016 é adotado como piso oficial da cobertura e
+    todos os registros anteriores são filtrados em <code>stg_contratos</code>, preservando <code>raw.contratos</code>.
+  </p>
+
+  <h2>Aditivo inconsistente (<code>fl_aditivo_inconsistente</code>)</h2>
+  <p>
+    Contratos com <code>fl_aditivo_inconsistente = true</code> apresentam divergência acima de R$ 0,01 entre
+    <code>vl_aditado</code> (reportado pela fonte) e a variação calculada (<code>vl_atual - vl_original</code>).
+    Esses registros são sinalizados e excluídos das agregações de escalada de custo e variação por modalidade.
+  </p>
+
+  <h2>Valor suspeito (<code>fl_valor_suspeito</code>)</h2>
+  <p>
+    Sinaliza valores implausíveis por erro de digitação na origem (razão <code>vl_original / vl_atual &gt; 100</code>
+    ou inversa, contratos zerados acima de R$ 100 mi, saltos acima de R$ 500 mi e exceções auditadas em
+    <code>dbt_project.yml</code>). Contratos sinalizados são excluídos das somas monetárias em todos os marts.
+  </p>
+
+  <h2>Normalização de modalidade</h2>
+  <p>
+    Modalidades registradas sob leis diferentes para o mesmo instituto (ex.: Pregão Eletrônico das Leis
+    10.520/2002 e 14.133/2021) são unificadas via macro dbt <code>normalizar_modalidade</code> para não
+    fragmentar séries e rankings após a transição legislativa.
+  </p>
+
+  <h2>Cobertura de prazo e limitações</h2>
+  <p>
+    Os campos de prazo (<code>dias_originais</code>/<code>dias_atuais</code>) estão preenchidos em apenas ~7% dos
+    contratos na fonte oficial, concentrados na categoria "Não informado". A classificação por ramo de atividade é
+    heurística (via macro <code>classificar_ramo_atividade</code> sobre <code>ds_objeto</code>), com ~28% dos
+    contratos caindo em "Outros".
+  </p>
+</section>
+{% endblock %}

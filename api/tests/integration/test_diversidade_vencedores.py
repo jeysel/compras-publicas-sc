@@ -26,3 +26,16 @@ def test_filtro_ano_sem_resultado_retorna_lista_vazia(client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_diversidade_vencedores_resumo_agrega_por_ano(client):
+    response = client.get("/api/v1/diversidade-vencedores/resumo", params={"cod_unidade_gestora": "900001"})
+
+    assert response.status_code == 200
+    body = response.json()
+    by_ano = {row["ano_abertura"]: row for row in body}
+    # 2023 em ORG_A: apenas 2023PROC001 (múltiplos fornecedores) -> 100%
+    assert by_ano[2023]["qt_multiplos_fornecedores"] == 1
+    assert by_ano[2023]["qt_fornecedor_unico"] == 0
+    assert float(by_ano[2023]["perc_multiplos"]) == 100.0
+

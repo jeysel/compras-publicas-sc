@@ -29,3 +29,12 @@ class DiversidadeVencedores(BaseModel):
     rank_por_diversidade: int | None = Field(
         None, description="Ranking do processo por quantidade de fornecedores distintos (1 = mais diverso)"
     )
+
+
+class DiversidadeVencedoresResumo(BaseModel):
+    ano_abertura: int = Field(..., description="Ano de abertura do processo")
+    qt_fornecedor_unico: int = Field(..., description="Processos vencidos por um único fornecedor")
+    qt_multiplos_fornecedores: int = Field(..., description="Processos vencidos por múltiplos fornecedores")
+    qt_total: int = Field(..., description="Total de processos no ano")
+    perc_multiplos: Decimal = Field(..., description="Percentual de processos com múltiplos fornecedores")
+

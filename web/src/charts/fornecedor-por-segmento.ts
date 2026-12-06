@@ -1,5 +1,6 @@
 import * as echarts from "echarts";
 import type { components } from "../api-types";
+import { exportarCSV } from "./csv";
 import { setLegendaExclusao } from "./legend";
 import { formatarMoedaBRL, formatarMoedaCompactaBRL, formatarPeriodo, truncarTexto } from "./format";
 import { isMobileViewport, tituloResponsivo } from "./theme";
@@ -19,7 +20,7 @@ const NOTA_POPULACAO =
   "contrato, e 28,47% dos contratos caem em \"Outros\" por não casar com nenhuma palavra-chave. " +
   "Também já exclui contratos com valor implausível (vl_original ou vl_atual, spec 021) antes " +
   "da agregação — filtro aplicado na camada de dado, não no cliente " +
-  "(ver <a href=\"/metodologia\">metodologia</a>).";
+  "(ver <a href=\"/qualidade#metodologia\">metodologia</a>).";
 
 export interface FiltroSegmento {
   ramo_atividade?: string;
@@ -83,8 +84,9 @@ export async function renderFornecedorPorSegmentoGrafico(
       },
       series: [
         {
-          name: "vl_total",
+          name: "Valor contratado",
           type: "bar",
+          itemStyle: { color: "#2c5f7c" },
           data: [...valores].reverse(),
         },
       ],
@@ -109,10 +111,12 @@ export async function renderFornecedorPorSegmentoRelatorio(
   botaoId: string,
   legendaId: string,
   filtros: FiltroSegmentoBusca = {},
+  exportBtnId?: string,
 ): Promise<void> {
   const table = document.getElementById(tableId);
   const tbody = table?.querySelector("tbody");
   const botao = document.getElementById(botaoId) as HTMLButtonElement | null;
+  const exportBtn = exportBtnId ? (document.getElementById(exportBtnId) as HTMLButtonElement | null) : null;
   if (table === null || tbody == null) return;
 
   const params = new URLSearchParams();
@@ -150,4 +154,21 @@ export async function renderFornecedorPorSegmentoRelatorio(
   );
 
   setLegendaExclusao(legendaId, NOTA_POPULACAO);
+
+  if (exportBtn !== null) {
+    exportBtn.onclick = () => {
+      exportarCSV(
+        "contratos-por-segmento-sc.csv",
+        ["Fornecedor", "Contrato", "Ramo de Atividade", "Valor Atual (R$)", "Início", "Fim Atual"],
+        linhas.map((linha) => [
+          linha.nm_contratado ?? "",
+          linha.nu_contrato,
+          linha.ramo_atividade,
+          linha.vl_atual,
+          linha.dt_inicio ?? "",
+          linha.dt_fim_atual ?? "",
+        ]),
+      );
+    };
+  }
 }

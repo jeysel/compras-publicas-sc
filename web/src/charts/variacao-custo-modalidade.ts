@@ -100,7 +100,16 @@ export async function renderVariacaoCustoModalidade(
       },
       series: [
         {
+          name: "Variação média de custo",
           type: "bar",
+          itemStyle: { color: "#2c5f7c" },
+          markLine: {
+            silent: true,
+            symbol: "none",
+            lineStyle: { type: "dashed", color: "#c2410c" },
+            label: { formatter: "Ref. legal 25%", position: "insideEndTop" },
+            data: [{ xAxis: 25 }],
+          },
           data: porVariacao.map((l) => Number(l.perc_variacao_media)).reverse(),
         },
       ],

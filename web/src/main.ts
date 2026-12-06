@@ -5,16 +5,16 @@ import { renderConcentracaoFornecedor } from "./charts/concentracao-fornecedor";
 import {
   renderFornecedorPorSegmentoGrafico,
   renderFornecedorPorSegmentoRelatorio,
-  type FiltroSegmento,
   type FiltroSegmentoBusca,
 } from "./charts/fornecedor-por-segmento";
 import { renderQualidadeDadoOrgao } from "./charts/qualidade-dado-orgao";
 import { renderVariacaoCustoModalidade } from "./charts/variacao-custo-modalidade";
-import { renderVariacaoPrazoModalidade } from "./charts/variacao-prazo-modalidade";
 import { renderAchadosHome } from "./charts/achados-home";
+import { renderHomeEvolucao } from "./charts/home-evolucao";
 import { renderKpisResumo } from "./charts/kpis-resumo";
 import { renderPerfilFornecedores } from "./charts/perfil-fornecedores";
 import { renderPerfilOrgaos } from "./charts/perfil-orgaos";
+import { renderTopAditivos } from "./charts/top-aditivos";
 import {
   initFiltrosGrafico,
   initFiltroAnoIntervalo,
@@ -35,44 +35,9 @@ const page = document.body.dataset.page;
 
 if (page === "home") {
   void renderKpisResumo();
+  void renderHomeEvolucao("chart-home-evolucao");
   void renderAchadosHome();
-} else if (page === "relatorio-perfil-fornecedores") {
-  const rerenderPerfilFornecedores = (filtros: FiltroAnoIntervalo): void =>
-    void renderPerfilFornecedores("chart-perfil-fornecedores", filtros);
-  rerenderPerfilFornecedores({});
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", rerenderPerfilFornecedores);
-} else if (page === "relatorio-perfil-orgaos") {
-  const rerenderPerfilOrgaos = (filtros: FiltroAnoIntervalo): void =>
-    void renderPerfilOrgaos("chart-perfil-orgaos", "tabela-ranking-quantidade", "tabela-ranking-valor", filtros);
-  rerenderPerfilOrgaos({});
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", rerenderPerfilOrgaos);
-} else if (page === "grafico-escalada-custo") {
-  let filtrosAtuais: FiltrosGrafico = {};
-  const rerenderEscaladaCusto = (): void =>
-    void renderEscaladaCusto("chart-escalada-custo", "legenda-escalada-custo", filtrosAtuais);
-  rerenderEscaladaCusto();
-  initFiltrosGrafico("filtro-orgao", "filtro-modalidade", (filtros) => {
-    filtrosAtuais = { ...filtrosAtuais, ...filtros };
-    rerenderEscaladaCusto();
-  });
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", (anoFiltro) => {
-    filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
-    rerenderEscaladaCusto();
-  });
-} else if (page === "grafico-diversidade-vencedores") {
-  let filtrosAtuais: FiltrosGrafico = {};
-  const rerenderDiversidadeVencedores = (): void =>
-    void renderDiversidadeVencedores("chart-diversidade-vencedores", filtrosAtuais);
-  rerenderDiversidadeVencedores();
-  initFiltrosGrafico("filtro-orgao", null, (filtros) => {
-    filtrosAtuais = { ...filtrosAtuais, ...filtros };
-    rerenderDiversidadeVencedores();
-  });
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", (anoFiltro) => {
-    filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
-    rerenderDiversidadeVencedores();
-  });
-} else if (page === "grafico-serie-temporal") {
+} else if (page === "serie-temporal") {
   let filtrosAtuais: FiltrosGrafico = {};
   const rerenderContratosTemporal = (): void =>
     void renderContratosTemporal(
@@ -95,82 +60,107 @@ if (page === "home") {
     filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
     rerenderContratosTemporal();
   });
-} else if (page === "grafico-concentracao-fornecedor") {
+} else if (page === "aditivos") {
   let filtrosAtuais: FiltrosGrafico = {};
-  const rerenderConcentracaoFornecedor = (): void =>
-    void renderConcentracaoFornecedor("chart-concentracao-fornecedor", "legenda-concentracao-fornecedor", filtrosAtuais);
-  rerenderConcentracaoFornecedor();
-  initFiltrosGrafico("filtro-orgao", null, (filtros) => {
-    filtrosAtuais = { ...filtrosAtuais, ...filtros };
-    rerenderConcentracaoFornecedor();
-  });
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", (anoFiltro) => {
-    filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
-    rerenderConcentracaoFornecedor();
-  });
-} else if (page === "grafico-fornecedor-por-segmento") {
-  let filtrosAtuais: FiltroSegmento = {};
-  const rerenderFornecedorPorSegmento = (): void =>
-    void renderFornecedorPorSegmentoGrafico(
-      "chart-fornecedor-por-segmento",
-      "legenda-fornecedor-por-segmento",
-      filtrosAtuais,
-    );
-  rerenderFornecedorPorSegmento();
-  initFiltroSegmento("filtro-ramo", (ramo_atividade) => {
-    filtrosAtuais = { ...filtrosAtuais, ramo_atividade };
-    rerenderFornecedorPorSegmento();
-  });
-  initFiltroPeriodo("filtro-periodo-de", "filtro-periodo-ate", (periodo) => {
-    filtrosAtuais = { ...filtrosAtuais, ...periodo };
-    rerenderFornecedorPorSegmento();
-  });
-} else if (page === "relatorio-fornecedor-por-segmento") {
-  let filtrosAtuais: FiltroSegmentoBusca = {};
-  const rerenderFornecedorPorSegmentoRelatorio = (): void =>
-    void renderFornecedorPorSegmentoRelatorio(
-      "tabela-fornecedor-por-segmento",
-      "btn-ver-mais-fornecedor-por-segmento",
-      "legenda-fornecedor-por-segmento",
-      filtrosAtuais,
-    );
-  rerenderFornecedorPorSegmentoRelatorio();
-  initFiltroSegmento("filtro-ramo", (ramo_atividade) => {
-    filtrosAtuais = { ...filtrosAtuais, ramo_atividade };
-    rerenderFornecedorPorSegmentoRelatorio();
-  });
-  initFiltroBuscaTexto("filtro-nome-fornecedor", (nm_contratado) => {
-    filtrosAtuais = { ...filtrosAtuais, nm_contratado };
-    rerenderFornecedorPorSegmentoRelatorio();
-  });
-  initFiltroPeriodo("filtro-periodo-de", "filtro-periodo-ate", (periodo) => {
-    filtrosAtuais = { ...filtrosAtuais, ...periodo };
-    rerenderFornecedorPorSegmentoRelatorio();
-  });
-} else if (page === "relatorio-qualidade-orgao") {
-  const rerenderQualidadeDadoOrgao = (filtros: FiltroAnoIntervalo): void =>
-    void renderQualidadeDadoOrgao("tabela-qualidade-dado-orgao", "btn-ver-mais-qualidade-dado-orgao", filtros);
-  rerenderQualidadeDadoOrgao({});
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", rerenderQualidadeDadoOrgao);
-} else if (page === "relatorio-variacao-custo") {
-  const rerenderVariacaoCustoModalidade = (filtros: FiltroAnoIntervalo): void =>
+  const rerenderAditivos = (): void => {
+    void renderEscaladaCusto("chart-escalada-custo", "legenda-escalada-custo", filtrosAtuais);
     void renderVariacaoCustoModalidade(
       "chart-variacao-custo-modalidade",
       "tabela-variacao-custo-modalidade",
       "btn-ver-mais-variacao-custo-modalidade",
       "insight-variacao-custo-modalidade",
-      filtros,
+      { ano_inicio: filtrosAtuais.ano_inicio, ano_fim: filtrosAtuais.ano_fim },
     );
-  rerenderVariacaoCustoModalidade({});
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", rerenderVariacaoCustoModalidade);
-} else if (page === "relatorio-variacao-prazo") {
-  const rerenderVariacaoPrazoModalidade = (filtros: FiltroAnoIntervalo): void =>
-    void renderVariacaoPrazoModalidade(
-      "chart-variacao-prazo-modalidade",
-      "tabela-variacao-prazo-modalidade",
-      "btn-ver-mais-variacao-prazo-modalidade",
-      filtros,
+  };
+  rerenderAditivos();
+  void renderTopAditivos("tabela-top-aditivos", "btn-export-top-aditivos");
+  initFiltrosGrafico("filtro-orgao", "filtro-modalidade", (filtros) => {
+    filtrosAtuais = { ...filtrosAtuais, ...filtros };
+    void renderEscaladaCusto("chart-escalada-custo", "legenda-escalada-custo", filtrosAtuais);
+  });
+  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", (anoFiltro) => {
+    filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
+    rerenderAditivos();
+  });
+} else if (page === "fornecedores") {
+  let filtrosAtuais: FiltrosGrafico = {};
+  const rerenderFornecedores = (): void => {
+    void renderConcentracaoFornecedor("chart-concentracao-fornecedor", "legenda-concentracao-fornecedor", filtrosAtuais);
+    void renderPerfilFornecedores("chart-perfil-fornecedores", {
+      ano_inicio: filtrosAtuais.ano_inicio,
+      ano_fim: filtrosAtuais.ano_fim,
+    });
+  };
+  rerenderFornecedores();
+  initFiltrosGrafico("filtro-orgao", null, (filtros) => {
+    filtrosAtuais = { ...filtrosAtuais, ...filtros };
+    void renderConcentracaoFornecedor("chart-concentracao-fornecedor", "legenda-concentracao-fornecedor", filtrosAtuais);
+  });
+  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", (anoFiltro) => {
+    filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
+    rerenderFornecedores();
+  });
+} else if (page === "segmentos") {
+  let filtrosAtuais: FiltroSegmentoBusca = {};
+  const rerenderSegmentos = (): void => {
+    void renderFornecedorPorSegmentoGrafico("chart-fornecedor-por-segmento", "legenda-fornecedor-por-segmento", {
+      ramo_atividade: filtrosAtuais.ramo_atividade,
+      dt_inicio_de: filtrosAtuais.dt_inicio_de,
+      dt_inicio_ate: filtrosAtuais.dt_inicio_ate,
+    });
+    void renderFornecedorPorSegmentoRelatorio(
+      "tabela-fornecedor-por-segmento",
+      "btn-ver-mais-fornecedor-por-segmento",
+      "legenda-fornecedor-por-segmento",
+      filtrosAtuais,
+      "btn-export-segmentos",
     );
-  rerenderVariacaoPrazoModalidade({});
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", rerenderVariacaoPrazoModalidade);
+  };
+  rerenderSegmentos();
+  initFiltroSegmento("filtro-ramo", (ramo_atividade) => {
+    filtrosAtuais = { ...filtrosAtuais, ramo_atividade };
+    rerenderSegmentos();
+  });
+  initFiltroBuscaTexto("filtro-nome-fornecedor", (nm_contratado) => {
+    filtrosAtuais = { ...filtrosAtuais, nm_contratado };
+    void renderFornecedorPorSegmentoRelatorio(
+      "tabela-fornecedor-por-segmento",
+      "btn-ver-mais-fornecedor-por-segmento",
+      "legenda-fornecedor-por-segmento",
+      filtrosAtuais,
+      "btn-export-segmentos",
+    );
+  });
+  initFiltroPeriodo("filtro-periodo-de", "filtro-periodo-ate", (periodo) => {
+    filtrosAtuais = { ...filtrosAtuais, ...periodo };
+    rerenderSegmentos();
+  });
+} else if (page === "orgaos") {
+  let filtrosAtuais: FiltrosGrafico = {};
+  const rerenderOrgaos = (): void => {
+    void renderDiversidadeVencedores("chart-diversidade-vencedores", filtrosAtuais);
+    void renderPerfilOrgaos("chart-perfil-orgaos", "tabela-ranking-quantidade", "tabela-ranking-valor", {
+      ano_inicio: filtrosAtuais.ano_inicio,
+      ano_fim: filtrosAtuais.ano_fim,
+    });
+  };
+  rerenderOrgaos();
+  initFiltrosGrafico("filtro-orgao", null, (filtros) => {
+    filtrosAtuais = { ...filtrosAtuais, ...filtros };
+    void renderDiversidadeVencedores("chart-diversidade-vencedores", filtrosAtuais);
+  });
+  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", (anoFiltro) => {
+    filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
+    rerenderOrgaos();
+  });
+} else if (page === "qualidade") {
+  const rerenderQualidade = (filtros: FiltroAnoIntervalo): void =>
+    void renderQualidadeDadoOrgao(
+      "tabela-qualidade-dado-orgao",
+      "btn-ver-mais-qualidade-dado-orgao",
+      filtros,
+      "btn-export-qualidade",
+    );
+  rerenderQualidade({});
+  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", rerenderQualidade);
 }
