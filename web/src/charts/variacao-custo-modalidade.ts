@@ -19,29 +19,32 @@ function ehModalidadeReal(nm_modalidade: string): boolean {
 }
 
 function montarInsight(linhas: VariacaoCustoModalidade[]): string {
+  const reais = linhas.filter((l) => ehModalidadeReal(l.nm_modalidade));
+  if (reais.length === 0) return "";
   const totalContratos = linhas.reduce((soma, l) => soma + l.qt_contratos_com_aditivo, 0);
-  const maisFrequente = linhas
-    .filter((l) => ehModalidadeReal(l.nm_modalidade))
-    .reduce((max, l) => (l.qt_contratos_com_aditivo > max.qt_contratos_com_aditivo ? l : max));
+  const maisFrequente = reais.reduce((max, l) =>
+    l.qt_contratos_com_aditivo > max.qt_contratos_com_aditivo ? l : max,
+  );
   const percFrequente = formatarPercentual((maisFrequente.qt_contratos_com_aditivo / totalContratos) * 100);
 
   let texto =
     `${maisFrequente.nm_modalidade} concentra a maior parte dos contratos com aditivo de valor: ` +
     `${maisFrequente.qt_contratos_com_aditivo.toLocaleString("pt-BR")} contratos (${percFrequente} do total), ` +
-    `com variação média de custo de ${formatarPercentual(Number(maisFrequente.perc_variacao_media))}.`;
+    `com variação ponderada de custo de ${formatarPercentual(Number(maisFrequente.perc_variacao_ponderada))} ` +
+    `(mediana de ${formatarPercentual(Number(maisFrequente.perc_variacao_mediana))}).`;
 
-  const comVolumeRelevante = linhas.filter(
-    (l) => ehModalidadeReal(l.nm_modalidade) && l.qt_contratos_com_aditivo >= LIMIAR_VOLUME_INSIGHT,
-  );
-  const maiorVariacao = comVolumeRelevante.reduce((max, l) =>
-    Number(l.perc_variacao_media) > Number(max.perc_variacao_media) ? l : max,
-  );
-  if (maiorVariacao.nm_modalidade !== maisFrequente.nm_modalidade) {
-    texto +=
-      ` Entre modalidades com pelo menos ${LIMIAR_VOLUME_INSIGHT} contratos com aditivo, ${maiorVariacao.nm_modalidade} ` +
-      `tem a maior variação média de custo, ${formatarPercentual(Number(maiorVariacao.perc_variacao_media))} — ` +
-      `bem acima do ${formatarPercentual(Number(maisFrequente.perc_variacao_media))} de ${maisFrequente.nm_modalidade}, ` +
-      `apesar de ter só ${maiorVariacao.qt_contratos_com_aditivo.toLocaleString("pt-BR")} contratos com aditivo.`;
+  const comVolumeRelevante = reais.filter((l) => l.qt_contratos_com_aditivo >= LIMIAR_VOLUME_INSIGHT);
+  if (comVolumeRelevante.length > 0) {
+    const maiorVariacao = comVolumeRelevante.reduce((max, l) =>
+      Number(l.perc_variacao_ponderada) > Number(max.perc_variacao_ponderada) ? l : max,
+    );
+    if (maiorVariacao.nm_modalidade !== maisFrequente.nm_modalidade) {
+      texto +=
+        ` Entre modalidades com pelo menos ${LIMIAR_VOLUME_INSIGHT} contratos com aditivo, ${maiorVariacao.nm_modalidade} ` +
+        `tem a maior variação ponderada de custo, ${formatarPercentual(Number(maiorVariacao.perc_variacao_ponderada))} — ` +
+        `acima do ${formatarPercentual(Number(maisFrequente.perc_variacao_ponderada))} de ${maisFrequente.nm_modalidade}, ` +
+        `com ${maiorVariacao.qt_contratos_com_aditivo.toLocaleString("pt-BR")} contratos com aditivo.`;
+    }
   }
   return texto;
 }
@@ -72,13 +75,19 @@ export async function renderVariacaoCustoModalidade(
   }
 
   // A API já retorna as linhas ordenadas por qt_contratos_com_aditivo (tabela); o gráfico
-  // precisa de uma ordem própria por perc_variacao_media para as barras saírem maior-primeiro.
+  // precisa de uma ordem própria por perc_variacao_ponderada para as barras saírem maior-primeiro.
   const linhas = (await resposta.json()) as VariacaoCustoModalidade[];
-  const porVariacao = [...linhas].sort((a, b) => Number(b.perc_variacao_media) - Number(a.perc_variacao_media));
+  const porVariacao = [...linhas].sort(
+    (a, b) => Number(b.perc_variacao_ponderada) - Number(a.perc_variacao_ponderada),
+  );
+  const ordenadoInvertido = [...porVariacao].reverse();
 
   if (insight !== null) insight.textContent = montarInsight(linhas);
 
   const mobile = isMobileViewport();
+  const alturaBarras = Math.max(380, ordenadoInvertido.length * (mobile ? 28 : 30) + 60);
+  container.style.height = `${alturaBarras}px`;
+  const maxChars = mobile ? 18 : 34;
 
   // notMerge: true evita que categorias/série de uma chamada anterior (outro filtro)
   // sobrevivam misturadas ao trocar o filtro e re-renderizar na mesma instância.
@@ -88,21 +97,35 @@ export async function renderVariacaoCustoModalidade(
     {
       tooltip: {
         trigger: "axis",
-        valueFormatter: (value: number | string) => formatarPercentual(Number(value)),
+        axisPointer: { type: "shadow" },
+        formatter: (params: unknown) => {
+          const lista = Array.isArray(params) ? params : [params];
+          const primeiro = lista[0] as { dataIndex?: number } | undefined;
+          const idx = primeiro?.dataIndex ?? -1;
+          const item = ordenadoInvertido[idx];
+          if (!item) return "";
+          return [
+            `<strong>${item.nm_modalidade}</strong>`,
+            `Variação ponderada: <strong>${formatarPercentual(Number(item.perc_variacao_ponderada))}</strong>`,
+            `Mediana: ${formatarPercentual(Number(item.perc_variacao_mediana))}`,
+            `Média aritmética: ${formatarPercentual(Number(item.perc_variacao_media))}`,
+            `Contratos com aditivo: ${item.qt_contratos_com_aditivo.toLocaleString("pt-BR")}`,
+          ].join("<br/>");
+        },
       },
-      // containLabel: true evita que o nome da modalidade seja cortado pela borda do
-      // grid (left fixo de 260px não cabe em tela mobile estreita).
-      grid: { left: mobile ? 8 : 260, right: 30, bottom: 30, containLabel: true },
+      grid: { left: mobile ? 8 : 16, right: mobile ? 24 : 48, top: 12, bottom: 32, containLabel: true },
       xAxis: { type: "value", axisLabel: { formatter: (value: number) => formatarPercentual(value) } },
       yAxis: {
         type: "category",
-        data: porVariacao.map((l) => (mobile ? truncarTexto(l.nm_modalidade, 18) : l.nm_modalidade)).reverse(),
+        axisLabel: { fontSize: mobile ? 11 : 12 },
+        data: ordenadoInvertido.map((l) => truncarTexto(l.nm_modalidade, maxChars)),
       },
       series: [
         {
-          name: "Variação média de custo",
+          name: "Variação ponderada de custo",
           type: "bar",
-          itemStyle: { color: "#1d4ed8" },
+          barMaxWidth: 20,
+          itemStyle: { color: "#1d4ed8", borderRadius: [0, 4, 4, 0] },
           markLine: {
             silent: true,
             symbol: "none",
@@ -110,7 +133,7 @@ export async function renderVariacaoCustoModalidade(
             label: { formatter: "Ref. legal 25%", position: "insideEndTop" },
             data: [{ xAxis: 25 }],
           },
-          data: porVariacao.map((l) => Number(l.perc_variacao_media)).reverse(),
+          data: ordenadoInvertido.map((l) => Number(l.perc_variacao_ponderada)),
         },
       ],
     },
@@ -136,7 +159,8 @@ export async function renderVariacaoCustoModalidade(
     (linha, row) => {
       row.insertCell().textContent = linha.nm_modalidade;
       row.insertCell().textContent = String(linha.qt_contratos_com_aditivo);
-      row.insertCell().textContent = formatarPercentual(Number(linha.perc_variacao_media));
+      row.insertCell().textContent = formatarPercentual(Number(linha.perc_variacao_ponderada));
+      row.insertCell().textContent = formatarPercentual(Number(linha.perc_variacao_mediana));
       for (const cell of Array.from(row.cells).slice(1)) cell.classList.add("num");
     },
     botao,

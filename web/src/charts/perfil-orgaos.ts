@@ -1,19 +1,20 @@
 import * as echarts from "echarts";
 import type { components } from "../api-types";
 import type { FiltroAnoIntervalo } from "./filtros";
-import { formatarMoedaBRL } from "./format";
+import { formatarMoedaBRL, formatarPercentual } from "./format";
 import { isMobileViewport } from "./theme";
 
 type Orgao = components["schemas"]["Orgao"];
 
-// Mesma ordem de leitura do menor pro maior volume, igual ao critério do
-// CASE em dim_orgaos.sql (>=1000 / >=100 / >=10 / resto).
 const ORDEM_PERFIL = ["Esporádico", "Baixo volume", "Médio volume", "Alto volume"];
 
 function renderRanking(tbody: HTMLTableSectionElement, linhas: Orgao[], valorCol: (o: Orgao) => string): void {
   tbody.textContent = "";
-  for (const orgao of linhas) {
+  for (const [idx, orgao] of linhas.entries()) {
     const row = tbody.insertRow();
+    const posCell = row.insertCell();
+    posCell.textContent = String(idx + 1);
+    posCell.classList.add("num");
     row.insertCell().textContent = orgao.nm_unidade_gestora;
     const valorCell = row.insertCell();
     valorCell.textContent = valorCol(orgao);
@@ -43,28 +44,71 @@ export async function renderPerfilOrgaos(
     return;
   }
 
-  // Resposta já é o agregado por órgão (187 linhas, marts.dim_orgaos) — contar
-  // por categoria e ordenar top-10 aqui é O(187), não repete o antipadrão de
-  // buscar o grão de contrato pra agregar no cliente (spec 026).
   const orgaos = (await resposta.json()) as Orgao[];
 
   const contagemPorPerfil = new Map<string, number>();
+  const contratosPorPerfil = new Map<string, number>();
   for (const orgao of orgaos) {
     if (orgao.ds_perfil_contratacao == null) continue;
-    contagemPorPerfil.set(orgao.ds_perfil_contratacao, (contagemPorPerfil.get(orgao.ds_perfil_contratacao) ?? 0) + 1);
+    const perfil = orgao.ds_perfil_contratacao;
+    contagemPorPerfil.set(perfil, (contagemPorPerfil.get(perfil) ?? 0) + 1);
+    contratosPorPerfil.set(perfil, (contratosPorPerfil.get(perfil) ?? 0) + orgao.qt_contratos);
   }
   const perfis = ORDEM_PERFIL.filter((p) => contagemPorPerfil.has(p));
+  const totalOrgaos = perfis.reduce((acc, p) => acc + (contagemPorPerfil.get(p) ?? 0), 0);
 
   const mobile = isMobileViewport();
   const instanciaExistente = echarts.getInstanceByDom(container);
   const chart = instanciaExistente ?? echarts.init(container);
   chart.setOption(
     {
-      tooltip: { trigger: "axis" },
-      grid: { left: mobile ? 8 : 120, right: 30, bottom: 30, containLabel: true },
-      xAxis: { type: "value" },
+      tooltip: {
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+        formatter: (params: unknown) => {
+          const lista = Array.isArray(params) ? params : [params];
+          const primeiro = lista[0] as { dataIndex?: number } | undefined;
+          const perfil = perfis[primeiro?.dataIndex ?? -1];
+          if (!perfil) return "";
+          const qt = contagemPorPerfil.get(perfil) ?? 0;
+          const qtContratos = contratosPorPerfil.get(perfil) ?? 0;
+          const perc = totalOrgaos > 0 ? (qt / totalOrgaos) * 100 : 0;
+          return [
+            `<strong>${perfil}</strong>`,
+            `Órgãos: <strong>${qt.toLocaleString("pt-BR")}</strong> (${formatarPercentual(perc)})`,
+            `Contratos acumulados: ${qtContratos.toLocaleString("pt-BR")}`,
+          ].join("<br/>");
+        },
+      },
+      grid: { left: 8, right: mobile ? 84 : 130, top: 12, bottom: 32, containLabel: true },
+      xAxis: {
+        type: "value",
+        name: mobile ? undefined : "Órgãos",
+      },
       yAxis: { type: "category", data: perfis },
-      series: [{ type: "bar", data: perfis.map((p) => contagemPorPerfil.get(p) ?? 0) }],
+      series: [
+        {
+          name: "Quantidade de órgãos",
+          type: "bar",
+          barMaxWidth: 28,
+          itemStyle: { color: "#1d4ed8", borderRadius: [0, 4, 4, 0] },
+          label: {
+            show: true,
+            position: "right",
+            fontSize: mobile ? 11 : 12,
+            color: "#334155",
+            formatter: (params: unknown) => {
+              const p = params as { dataIndex?: number };
+              const perfil = perfis[p.dataIndex ?? -1];
+              if (!perfil) return "";
+              const qt = contagemPorPerfil.get(perfil) ?? 0;
+              const perc = totalOrgaos > 0 ? (qt / totalOrgaos) * 100 : 0;
+              return mobile ? String(qt) : `${qt} (${formatarPercentual(perc)})`;
+            },
+          },
+          data: perfis.map((p) => contagemPorPerfil.get(p) ?? 0),
+        },
+      ],
     },
     true,
   );

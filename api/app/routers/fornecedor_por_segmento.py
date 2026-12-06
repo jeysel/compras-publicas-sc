@@ -25,12 +25,16 @@ _adapter = TypeAdapter(list[FornecedorPorSegmentoContrato])
 )
 async def get_fornecedor_por_segmento(
     ramo_atividade: str | None = Query(None, description="Ramo de atividade (18 ramos + 'Outros')"),
-    top_n: int = Query(10, ge=1, le=100, description="Quantidade máxima de fornecedores retornados"),
+    nm_contratado: str | None = Query(None, description="Busca por nome do fornecedor (parcial, case-insensitive)"),
+    top_n: int = Query(15, ge=1, le=100, description="Quantidade máxima de fornecedores retornados"),
     dt_inicio_de: date | None = Query(
         None, description="Filtra contratos com dt_inicio a partir desta data (inclusive)"
     ),
     dt_inicio_ate: date | None = Query(
-        None, description="Filtra contratos com dt_inicio até esta data (inclusive)"
+        None, description="Filtra contratos com dt_inicio até esta data (inclusive, retrocompatibilidade)"
+    ),
+    dt_fim_ate: date | None = Query(
+        None, description="Filtra contratos com dt_fim_atual até esta data (inclusive)"
     ),
 ) -> list[dict]:
     conditions = ["fl_valor_suspeito IS NOT TRUE"]
@@ -38,14 +42,18 @@ async def get_fornecedor_por_segmento(
     if ramo_atividade is not None:
         conditions.append("ramo_atividade = %(ramo_atividade)s")
         params["ramo_atividade"] = ramo_atividade
-    # Mesma semântica do endpoint /contratos (spec 031): filtra só por dt_inicio, registros
-    # com dt_inicio NULL sempre aparecem, independente do filtro estar ativo.
+    if nm_contratado is not None:
+        conditions.append("nm_contratado ILIKE %(nm_contratado)s")
+        params["nm_contratado"] = f"%{nm_contratado}%"
     if dt_inicio_de is not None:
         conditions.append("(dt_inicio IS NULL OR dt_inicio >= %(dt_inicio_de)s)")
         params["dt_inicio_de"] = dt_inicio_de
     if dt_inicio_ate is not None:
         conditions.append("(dt_inicio IS NULL OR dt_inicio <= %(dt_inicio_ate)s)")
         params["dt_inicio_ate"] = dt_inicio_ate
+    if dt_fim_ate is not None:
+        conditions.append("(dt_fim_atual IS NULL OR dt_fim_atual <= %(dt_fim_ate)s)")
+        params["dt_fim_ate"] = dt_fim_ate
 
     where = f"WHERE {' AND '.join(conditions)}"
     sql = f"""
@@ -86,7 +94,10 @@ async def get_fornecedor_por_segmento_contratos(
         None, description="Filtra contratos com dt_inicio a partir desta data (inclusive)"
     ),
     dt_inicio_ate: date | None = Query(
-        None, description="Filtra contratos com dt_inicio até esta data (inclusive)"
+        None, description="Filtra contratos com dt_inicio até esta data (inclusive, retrocompatibilidade)"
+    ),
+    dt_fim_ate: date | None = Query(
+        None, description="Filtra contratos com dt_fim_atual até esta data (inclusive)"
     ),
     limit: int = Query(
         150_000,
@@ -116,13 +127,16 @@ async def get_fornecedor_por_segmento_contratos(
     if dt_inicio_ate is not None:
         conditions.append("(dt_inicio IS NULL OR dt_inicio <= %(dt_inicio_ate)s)")
         params["dt_inicio_ate"] = dt_inicio_ate
+    if dt_fim_ate is not None:
+        conditions.append("(dt_fim_atual IS NULL OR dt_fim_atual <= %(dt_fim_ate)s)")
+        params["dt_fim_ate"] = dt_fim_ate
 
     where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
     sql = f"""
         SELECT nu_contrato, nm_contratado, vl_atual, dt_inicio, dt_fim_atual, ramo_atividade
         FROM marts.fct_contratos_ramo
         {where}
-        ORDER BY nu_contrato DESC
+        ORDER BY vl_atual DESC NULLS LAST, nu_contrato DESC
         LIMIT %(limit)s
     """
 

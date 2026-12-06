@@ -1,50 +1,59 @@
 {% extends "layout.html" %}
-{% block title %}Série temporal — Compras Públicas SC{% endblock %}
+{% block title %}Evolução Temporal — Compras Públicas SC{% endblock %}
 {% block content %}
-<div class="breadcrumb"><a href="/">Início</a> / Gráficos / Série temporal</div>
-<h1>Valor contratado por mês de assinatura</h1>
+<div class="breadcrumb"><a href="/">Início</a> / Evolução Temporal</div>
+<h1>Evolução Temporal das Contratações</h1>
 <p class="page-intro">
-  Valor atual total dos contratos, agrupado por ano e mês de assinatura. Esta série já chega pré-agregada dos
-  modelos analíticos, no grão ano/mês.
+  Valor atual total dos contratos por mês de assinatura e distribuição sazonal ao longo do ano.
 </p>
-<div class="filter-bar">
-  <div class="filter-field">
-    <label for="filtro-orgao">Órgão</label>
+
+<form id="form-filtros-temporal" class="filter-bar">
+  <label class="filter-field">
+    Órgão
     <select id="filtro-orgao">
       <option value="">Todos os órgãos</option>
     </select>
-  </div>
-  <div class="filter-field">
-    <label for="filtro-modalidade">Modalidade</label>
+  </label>
+  <label class="filter-field">
+    Modalidade
     <select id="filtro-modalidade">
       <option value="">Todas as modalidades</option>
     </select>
-  </div>
-  <div class="filter-field">
-    <label for="filtro-ano-inicio">A partir de</label>
+  </label>
+  <label class="filter-field">
+    A partir de
     <select id="filtro-ano-inicio">
-      <option value="">Desde o início</option>
+      <option value="">Todos os anos</option>
     </select>
-  </div>
-  <div class="filter-field">
-    <label for="filtro-ano-fim">Até</label>
+  </label>
+  <label class="filter-field">
+    Até
     <select id="filtro-ano-fim">
-      <option value="">Até o mais recente</option>
+      <option value="">Todos os anos</option>
     </select>
+  </label>
+  <div class="filter-actions">
+    <button type="submit" class="btn-primary">Pesquisar</button>
+    <button type="button" id="btn-limpar-temporal" class="btn-secondary">Limpar</button>
   </div>
-</div>
+</form>
 <p class="filter-hint">Órgão e modalidade não combinam nesta série (recorte pré-agregado) — escolher um limpa o outro.</p>
-<div class="chart-card">
-  <div id="chart-contratos-temporal" class="chart"></div>
-</div>
-<p id="legenda-contratos-temporal" class="chart-legend"></p>
 
-<h2>Sazonalidade mensal de contratações</h2>
-<p class="page-intro">
-  Quantidade de contratos assinados por mês, somada entre todos os anos do período — mostra em quais meses do
-  ano as contratações se concentram, independente de ano.
-</p>
-<div class="chart-card">
-  <div id="chart-sazonalidade-mensal" class="chart"></div>
-</div>
+<section>
+  <h2>Valor contratado por mês de assinatura</h2>
+  <div class="chart-card">
+    <div id="chart-contratos-temporal" class="chart"></div>
+    <p id="legenda-contratos-temporal" class="chart-legend"></p>
+  </div>
+</section>
+
+<section>
+  <h2>Sazonalidade mensal de contratações</h2>
+  <p class="section-desc">
+    Quantidade de contratos assinados por mês, somada entre todos os anos do período selecionado.
+  </p>
+  <div class="chart-card">
+    <div id="chart-sazonalidade-mensal" class="chart chart--compact"></div>
+  </div>
+</section>
 {% endblock %}
