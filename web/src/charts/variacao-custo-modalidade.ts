@@ -102,7 +102,7 @@ export async function renderVariacaoCustoModalidade(
         {
           name: "Variação média de custo",
           type: "bar",
-          itemStyle: { color: "#2c5f7c" },
+          itemStyle: { color: "#1d4ed8" },
           markLine: {
             silent: true,
             symbol: "none",

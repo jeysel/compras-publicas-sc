@@ -80,7 +80,7 @@ export async function renderEscaladaCusto(
           name: "Variação total (R$)",
           type: "bar",
           yAxisIndex: 0,
-          itemStyle: { color: "#2c5f7c", borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: "#1d4ed8", borderRadius: [4, 4, 0, 0] },
           tooltip: {
             valueFormatter: (value: number | string) => formatarMoedaBRL(Number(value)),
           },
@@ -91,7 +91,7 @@ export async function renderEscaladaCusto(
           type: "line",
           yAxisIndex: 1,
           smooth: true,
-          itemStyle: { color: "#8a4a2f" },
+          itemStyle: { color: "#c2410c" },
           tooltip: {
             valueFormatter: (value: number | string) => formatarPercentual(Number(value)),
           },
