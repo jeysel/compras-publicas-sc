@@ -76,6 +76,7 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 | **Fronteira de cobertura temporal (2016+)** | Corta a cauda pré-2016 (esparsa e não auditada) em um ponto único em `stg_contratos`, preservando `raw.contratos` intacta | [Spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md) |
 | **Suíte de integração contra Postgres real no CI** | Garante que dbt (`seed` + `build` + testes) e API (`pytest`) validam o contrato completo sem mocks | [Spec 033](docs/specs/033-suite-testes-automatizada/spec.md) |
 | **Consolidação 13 → 7 páginas + agregação SQL server-side** | Unifica gráficos/tabelas por domínio (com redirects `308`), reduz payload de ~15 MB para ~1 KB, troca pizza por barra empilhada 100% e adiciona exportação CSV | [ADR-001](docs/adr/001-consolidacao-dashboard-dataviz-e-agregacao-sql.md) |
+| **Atualização incremental via upsert do Portal (`upsert_csv.py`)** | Substitui o antigo endpoint CKAN (descontinuado em 404) por upsert idempotente `(cdunidadegestora, nucontrato)` sobre export CSV de `transparencia.sc.gov.br/contratos` | [Spec 039](docs/specs/039-estrategia-atualizacao-dados-portal/spec.md) |
 
 ---
 
