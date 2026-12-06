@@ -128,7 +128,13 @@ if (page === "home") {
   });
 
   rerenderAditivos();
-  void renderTopAditivos("tabela-top-aditivos", "btn-export-top-aditivos");
+  const selectTopAditivos = document.getElementById("filtro-top-n-aditivos") as HTMLSelectElement | null;
+  const rerenderTopAditivos = (): void => {
+    const topN = Number(selectTopAditivos?.value) || 20;
+    void renderTopAditivos("tabela-top-aditivos", "btn-export-top-aditivos", topN, "titulo-top-aditivos");
+  };
+  selectTopAditivos?.addEventListener("change", rerenderTopAditivos);
+  rerenderTopAditivos();
 } else if (page === "fornecedores") {
   let filtrosAtuais: FiltroConcentracao = {
     top_n: 15,
@@ -344,12 +350,22 @@ if (page === "home") {
   void popularAnosPorId("filtro-ano-inicio");
   void popularAnosPorId("filtro-ano-fim");
 
+  const selectTopOrgaos = document.getElementById("filtro-top-n-orgaos") as HTMLSelectElement | null;
+  const rerenderPerfilOrgaos = (): void => {
+    const topN = Number(selectTopOrgaos?.value) || 10;
+    void renderPerfilOrgaos(
+      "chart-perfil-orgaos",
+      "tabela-ranking-quantidade",
+      "tabela-ranking-valor",
+      { ano_inicio: filtrosAtuais.ano_inicio, ano_fim: filtrosAtuais.ano_fim },
+      topN,
+    );
+  };
+  selectTopOrgaos?.addEventListener("change", rerenderPerfilOrgaos);
+
   const rerenderOrgaos = (): void => {
     void renderDiversidadeVencedores("chart-diversidade-vencedores", filtrosAtuais);
-    void renderPerfilOrgaos("chart-perfil-orgaos", "tabela-ranking-quantidade", "tabela-ranking-valor", {
-      ano_inicio: filtrosAtuais.ano_inicio,
-      ano_fim: filtrosAtuais.ano_fim,
-    });
+    rerenderPerfilOrgaos();
   };
 
   document.getElementById("form-filtros-orgaos")?.addEventListener("submit", (e) => {
