@@ -45,14 +45,19 @@ async def get_fornecedor_por_segmento(
     if nm_contratado is not None:
         conditions.append("nm_contratado ILIKE %(nm_contratado)s")
         params["nm_contratado"] = f"%{nm_contratado}%"
+    # Sobreposição de vigência ("vigente no período"): contrato entra se sua
+    # vigência [dt_inicio, dt_fim_atual] intersecta [dt_inicio_de, dt_fim_ate].
+    # Contratos com datas nulas permanecem inclusos.
     if dt_inicio_de is not None:
-        conditions.append("(dt_inicio IS NULL OR dt_inicio >= %(dt_inicio_de)s)")
+        conditions.append(
+            "(coalesce(dt_fim_atual, dt_inicio) IS NULL OR coalesce(dt_fim_atual, dt_inicio) >= %(dt_inicio_de)s)"
+        )
         params["dt_inicio_de"] = dt_inicio_de
     if dt_inicio_ate is not None:
         conditions.append("(dt_inicio IS NULL OR dt_inicio <= %(dt_inicio_ate)s)")
         params["dt_inicio_ate"] = dt_inicio_ate
     if dt_fim_ate is not None:
-        conditions.append("(dt_fim_atual IS NULL OR dt_fim_atual <= %(dt_fim_ate)s)")
+        conditions.append("(dt_inicio IS NULL OR dt_inicio <= %(dt_fim_ate)s)")
         params["dt_fim_ate"] = dt_fim_ate
 
     where = f"WHERE {' AND '.join(conditions)}"
@@ -121,14 +126,19 @@ async def get_fornecedor_por_segmento_contratos(
     # Contratos com dt_inicio NULL sempre aparecem, independente do filtro estar ativo (REQ do
     # relatório) — validado manualmente contra o dado real antes de aplicar (118 nulos sempre
     # inclusos, contratos fora do intervalo corretamente excluídos).
+    # Sobreposição de vigência ("vigente no período"): contrato entra se sua
+    # vigência [dt_inicio, dt_fim_atual] intersecta [dt_inicio_de, dt_fim_ate].
+    # Contratos com datas nulas permanecem inclusos.
     if dt_inicio_de is not None:
-        conditions.append("(dt_inicio IS NULL OR dt_inicio >= %(dt_inicio_de)s)")
+        conditions.append(
+            "(coalesce(dt_fim_atual, dt_inicio) IS NULL OR coalesce(dt_fim_atual, dt_inicio) >= %(dt_inicio_de)s)"
+        )
         params["dt_inicio_de"] = dt_inicio_de
     if dt_inicio_ate is not None:
         conditions.append("(dt_inicio IS NULL OR dt_inicio <= %(dt_inicio_ate)s)")
         params["dt_inicio_ate"] = dt_inicio_ate
     if dt_fim_ate is not None:
-        conditions.append("(dt_fim_atual IS NULL OR dt_fim_atual <= %(dt_fim_ate)s)")
+        conditions.append("(dt_inicio IS NULL OR dt_inicio <= %(dt_fim_ate)s)")
         params["dt_fim_ate"] = dt_fim_ate
 
     where = f"WHERE {' AND '.join(conditions)}" if conditions else ""

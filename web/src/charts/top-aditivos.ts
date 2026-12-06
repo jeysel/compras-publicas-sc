@@ -4,13 +4,23 @@ import { formatarMoedaBRL, formatarPercentual } from "./format";
 
 type EscaladaCusto = components["schemas"]["EscaladaCusto"];
 
-export async function renderTopAditivos(tableId: string, exportBtnId: string): Promise<void> {
+export async function renderTopAditivos(
+  tableId: string,
+  exportBtnId: string,
+  topN = 20,
+  tituloElId?: string,
+): Promise<void> {
   const table = document.getElementById(tableId);
   const tbody = table?.querySelector("tbody");
   const exportBtn = document.getElementById(exportBtnId) as HTMLButtonElement | null;
   if (table === null || tbody == null) return;
 
-  const resposta = await fetch("/api/v1/top-aditivos?top_n=20");
+  const tituloEl = tituloElId ? document.getElementById(tituloElId) : null;
+  if (tituloEl !== null) {
+    tituloEl.textContent = `Top ${topN} maiores aditivos de acréscimo`;
+  }
+
+  const resposta = await fetch(`/api/v1/top-aditivos?top_n=${topN}`);
   if (!resposta.ok) {
     tbody.textContent = "";
     const row = tbody.insertRow();

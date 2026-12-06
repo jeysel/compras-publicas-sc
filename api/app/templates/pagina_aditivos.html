@@ -77,10 +77,20 @@
 <section id="top-aditivos">
   <div class="section-header">
     <div>
-      <h2>Top 20 maiores aditivos de acréscimo</h2>
+      <h2 id="titulo-top-aditivos">Top 20 maiores aditivos de acréscimo</h2>
       <p class="section-desc">Contratos com maior variação absoluta positiva, excluindo inconsistências e valores suspeitos.</p>
     </div>
-    <button type="button" id="btn-export-top-aditivos" class="btn-export">Exportar CSV</button>
+    <div class="chart-controls">
+      <label class="inline-control">
+        Exibir
+        <select id="filtro-top-n-aditivos">
+          <option value="20" selected>Top 20</option>
+          <option value="30">Top 30</option>
+          <option value="50">Top 50</option>
+        </select>
+      </label>
+      <button type="button" id="btn-export-top-aditivos" class="btn-export">Exportar CSV</button>
+    </div>
   </div>
   <div class="table-card">
     <table id="tabela-top-aditivos" class="data-table">
