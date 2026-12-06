@@ -9,22 +9,30 @@ case
       or lower({{ column_name }}) like '%manutencao de software%'
       or (lower({{ column_name }}) like '%sustentação%'
           and lower({{ column_name }}) like '%software%')
-      or lower({{ column_name }}) like '%suporte técnico%'
-      or lower({{ column_name }}) like '%suporte tecnico%'
+      or ((lower({{ column_name }}) like '%suporte técnico%'
+           or lower({{ column_name }}) like '%suporte tecnico%'
+           or lower({{ column_name }}) like '%manutenção corretiva%'
+           or lower({{ column_name }}) like '%manutencao corretiva%')
+          and (lower({{ column_name }}) like '%software%'
+               or lower({{ column_name }}) like '%sistema%'
+               or lower({{ column_name }}) like '%informát%'
+               or lower({{ column_name }}) like '%informat%'
+               or lower({{ column_name }}) like '%tecnologia%'))
       or lower({{ column_name }}) like '%sigrh%'
       or lower({{ column_name }}) like '%sigef%'
       or lower({{ column_name }}) like '%sistema integrado%'
-      or lower({{ column_name }}) like '%manutenção corretiva%'
-      or lower({{ column_name }}) like '%manutencao corretiva%'
       or lower({{ column_name }}) like '%manutenção evolutiva%'
       or lower({{ column_name }}) like '%manutencao evolutiva%'
       or lower({{ column_name }}) like '%manutenção adaptativa%'
       or lower({{ column_name }}) like '%manutencao adaptativa%'
         then 'TI - Manutenção e Suporte'
 
-    when lower({{ column_name }}) like '%licenciamento%'
-      or lower({{ column_name }}) like '%licença%'
-      or lower({{ column_name }}) like '%licenca%'
+    when (lower({{ column_name }}) like '%licenciamento%'
+          or lower({{ column_name }}) like '%licença%'
+          or lower({{ column_name }}) like '%licenca%')
+      and not (lower({{ column_name }}) like '%ambient%'
+               or lower({{ column_name }}) like '%veíc%'
+               or lower({{ column_name }}) like '%veic%')
         then 'TI - Licenciamento de Software'
 
     when lower({{ column_name }}) like '%software%'
@@ -63,8 +71,7 @@ case
       or lower({{ column_name }}) like '%pnae%'
       or lower({{ column_name }}) like '%agua mineral%'
       or lower({{ column_name }}) like '%água mineral%'
-      or lower({{ column_name }}) like '%ração%'
-      or lower({{ column_name }}) like '%racao%'
+      or lower({{ column_name }}) ~ '\mra[cç][aã]o\M'
         then 'Alimentação'
 
     -- ── Limpeza e Higiene ────────────────────────────────────────────────
@@ -78,8 +85,17 @@ case
       or lower({{ column_name }}) like '%veiculo%'
       or lower({{ column_name }}) like '%viatura%'
       or lower({{ column_name }}) like '%pneu%'
-      or lower({{ column_name }}) like '%peça%'
-      or lower({{ column_name }}) like '%revisão%'
+      or ((lower({{ column_name }}) like '%peça%'
+           or lower({{ column_name }}) like '%revisão%')
+          and (lower({{ column_name }}) like '%veíc%'
+               or lower({{ column_name }}) like '%veic%'
+               or lower({{ column_name }}) like '%viatura%'
+               or lower({{ column_name }}) like '%frota%'
+               or lower({{ column_name }}) like '%automot%'
+               or lower({{ column_name }}) like '%caminh%'
+               or lower({{ column_name }}) like '%ônibus%'
+               or lower({{ column_name }}) like '%onibus%'
+               or lower({{ column_name }}) like '%motocicl%'))
       or lower({{ column_name }}) like '%aferição%'
       or lower({{ column_name }}) like '%afericao%'
       or lower({{ column_name }}) like '%etilômetro%'
@@ -87,7 +103,7 @@ case
         then 'Veículos e Manutenção'
 
     -- ── Obras e Construção ───────────────────────────────────────────────
-    when lower({{ column_name }}) like '%obra%'
+    when lower({{ column_name }}) ~ '\mobras?\M'
       or lower({{ column_name }}) like '%construção%'
       or lower({{ column_name }}) like '%construcao%'
       or lower({{ column_name }}) like '%pavimentação%'
@@ -100,8 +116,7 @@ case
         then 'Obras e Construção'
 
     -- ── Água e Saneamento ────────────────────────────────────────────────
-    when lower({{ column_name }}) like '%água%'
-      or lower({{ column_name }}) like '%agua%'
+    when lower({{ column_name }}) ~ '\m[aá]guas?\M'
       or lower({{ column_name }}) like '%esgoto%'
       or lower({{ column_name }}) like '%saneamento%'
         then 'Água e Saneamento'
@@ -141,7 +156,7 @@ case
       or lower({{ column_name }}) like '%vigilancia%'
       or lower({{ column_name }}) like '%fardamento%'
       or lower({{ column_name }}) like '%espingarda%'
-      or lower({{ column_name }}) like '%epi%'
+      or lower({{ column_name }}) ~ '\mepis?\M'
       or lower({{ column_name }}) like '%equipamento de proteção%'
       or lower({{ column_name }}) like '%equipamento de protecao%'
         then 'Segurança Pública'

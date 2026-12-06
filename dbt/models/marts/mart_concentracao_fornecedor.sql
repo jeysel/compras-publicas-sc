@@ -45,7 +45,13 @@ fornecedores as (
 
 orgaos as (
 
-    select cod_unidade_gestora, nm_unidade_gestora from {{ ref('dim_orgaos') }}
+    -- Deduplica explicitamente por cod_unidade_gestora para proteger o join
+    -- contra fan-out caso uma UG passe a ter múltiplas gestões em dim_orgaos.
+    select
+        cod_unidade_gestora,
+        mode() within group (order by nm_unidade_gestora) as nm_unidade_gestora
+    from {{ ref('dim_orgaos') }}
+    group by cod_unidade_gestora
 
 )
 
