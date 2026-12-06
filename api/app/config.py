@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     postgres_db: str = "compras_publicas"
     postgres_user: str = "cp_user"
     postgres_password: str = ""
+    cache_ttl_seconds: float = 300.0
 
     @property
     def dsn(self) -> str:

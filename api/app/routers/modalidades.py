@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
+from app.cache import TTLCache
+from app.config import settings
 from app.db import get_connection
 from app.schemas.modalidades import Modalidade
 
 router = APIRouter(tags=["modalidades"])
+_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
 
 
 @router.get(
@@ -15,9 +18,15 @@ router = APIRouter(tags=["modalidades"])
     ),
 )
 async def get_modalidades() -> list[dict]:
+    hit, cached = _cache.get("modalidades")
+    if hit:
+        return cached
+
     sql = "SELECT * FROM marts.dim_modalidades ORDER BY nm_modalidade"
 
     async with get_connection() as conn:
         async with conn.cursor() as cur:
             await cur.execute(sql)
-            return await cur.fetchall()
+            rows = await cur.fetchall()
+    _cache.set("modalidades", rows)
+    return rows

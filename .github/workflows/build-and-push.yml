@@ -19,6 +19,13 @@ on:
       - "api/**"
       - "web/**"
       - ".github/workflows/build-and-push.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "dbt/**"
+      - "api/**"
+      - "web/**"
+      - ".github/workflows/build-and-push.yml"
 
 jobs:
   test:
@@ -28,7 +35,7 @@ jobs:
     # (não mockado, Requirement funcional 3 da spec 033).
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: cp_test
           POSTGRES_PASSWORD: cp_test
@@ -79,13 +86,29 @@ jobs:
           dbt seed --select contratos --full-refresh
           dbt build
 
-      - name: Executa a suíte de testes (pytest -m integration + testes rápidos)
+      - name: Executa testes unitários do pipeline (process_csv.py)
+        run: pytest -v dbt/scripts/tests
+
+      - name: Executa a suíte de testes da API (pytest -m integration + testes rápidos)
         working-directory: api
         run: pytest -v
+
+      - name: Valida build TypeScript/Vite do frontend
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Build do frontend (tsc + vite)
+        working-directory: web
+        run: |
+          npm ci --legacy-peer-deps
+          npm run build
 
   build-pipeline:
     name: Imagem de ingestão
     runs-on: ubuntu-latest
+    needs: test
+    if: github.event_name == 'push'
     permissions:
       contents: read
       packages: write
@@ -118,11 +141,8 @@ jobs:
   build-api:
     name: Imagem da API+frontend
     runs-on: ubuntu-latest
-    # Requirement funcional 1/2 da spec 033: suíte de testes roda antes do
-    # build e bloqueia publicação no GHCR/promoção pro overlay de staging
-    # se falhar. build-pipeline (imagem dbt) não depende de test — a suíte
-    # cobre só a API, pipeline de ingestão é fora do escopo (spec 033).
     needs: test
+    if: github.event_name == 'push'
     permissions:
       contents: write
       packages: write
@@ -132,7 +152,7 @@ jobs:
     # alcançável, o container nem termina de subir.
     services:
       postgres:
-        image: postgres:16-alpine
+        image: postgres:17-alpine
         env:
           POSTGRES_USER: smoke
           POSTGRES_PASSWORD: smoke
