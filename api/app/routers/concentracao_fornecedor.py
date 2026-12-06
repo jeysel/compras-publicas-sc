@@ -57,7 +57,7 @@ async def get_concentracao_fornecedor(
                 cod_unidade_gestora, nm_unidade_gestora, id_contratado, nm_contratado,
                 vl_total_fornecedor_orgao,
                 sum(vl_total_fornecedor_orgao) OVER ()                       AS vl_total_orgao,
-                rank() OVER (ORDER BY vl_total_fornecedor_orgao DESC)        AS rank_no_orgao,
+                rank() OVER (ORDER BY vl_total_fornecedor_orgao DESC NULLS LAST) AS rank_no_orgao,
                 round(
                     vl_total_fornecedor_orgao * 100.0
                     / nullif(sum(vl_total_fornecedor_orgao) OVER (), 0), 2
@@ -92,8 +92,8 @@ async def get_concentracao_fornecedor(
                     sum(vl_total_fornecedor_orgao)                                         AS vl_total_fornecedor_estado,
                     -- Órgão de maior gasto do fornecedor no intervalo, só para exibição —
                     -- substitui o DISTINCT ON arbitrário do grão antigo (pré-spec-029).
-                    (array_agg(cod_unidade_gestora ORDER BY vl_total_fornecedor_orgao DESC))[1] AS cod_unidade_gestora,
-                    (array_agg(nm_unidade_gestora ORDER BY vl_total_fornecedor_orgao DESC))[1]  AS nm_unidade_gestora
+                    (array_agg(cod_unidade_gestora ORDER BY vl_total_fornecedor_orgao DESC NULLS LAST))[1] AS cod_unidade_gestora,
+                    (array_agg(nm_unidade_gestora ORDER BY vl_total_fornecedor_orgao DESC NULLS LAST))[1]  AS nm_unidade_gestora
                 FROM por_orgao
                 GROUP BY id_contratado
             )
@@ -101,7 +101,7 @@ async def get_concentracao_fornecedor(
                 cod_unidade_gestora, nm_unidade_gestora, id_contratado, nm_contratado,
                 vl_total_fornecedor_estado,
                 sum(vl_total_fornecedor_estado) OVER ()                      AS vl_total_estado,
-                rank() OVER (ORDER BY vl_total_fornecedor_estado DESC)       AS rank_estado,
+                rank() OVER (ORDER BY vl_total_fornecedor_estado DESC NULLS LAST) AS rank_estado,
                 round(
                     vl_total_fornecedor_estado * 100.0
                     / nullif(sum(vl_total_fornecedor_estado) OVER (), 0), 2

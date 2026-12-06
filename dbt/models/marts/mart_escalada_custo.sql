@@ -4,6 +4,7 @@
             {'columns': ['ano_assinatura']},
             {'columns': ['cod_unidade_gestora', 'nu_contrato']},
             {'columns': ['nm_modalidade_norm']},
+            {'columns': ['vl_variacao']},
         ]
     )
 }}

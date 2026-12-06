@@ -1,3 +1,12 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['cod_unidade_gestora', 'ano_abertura']},
+            {'columns': ['ano_abertura']},
+        ]
+    )
+}}
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- mart_diversidade_vencedores.sql
 -- Diversidade de vencedores por processo licitatório (spec 007). Mede

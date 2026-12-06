@@ -76,7 +76,7 @@ async def get_escalada_custo(
         conditions.append("cod_unidade_gestora = %(cod_unidade_gestora)s")
         params["cod_unidade_gestora"] = cod_unidade_gestora
     if nm_modalidade is not None:
-        conditions.append("nm_modalidade = %(nm_modalidade)s")
+        conditions.append("(nm_modalidade_norm = %(nm_modalidade)s OR nm_modalidade = %(nm_modalidade)s)")
         params["nm_modalidade"] = nm_modalidade
     if ano_inicio is not None:
         conditions.append("ano_assinatura >= %(ano_inicio)s")
@@ -155,7 +155,25 @@ async def get_escalada_custo_resumo(
             coalesce(
                 round(avg(perc_variacao) FILTER (WHERE vl_variacao <> 0), 2),
                 0
-            ) AS perc_variacao_media
+            ) AS perc_variacao_media,
+            coalesce(
+                round(
+                    (
+                        percentile_cont(0.5) WITHIN GROUP (ORDER BY perc_variacao)
+                        FILTER (WHERE vl_variacao <> 0)
+                    )::numeric,
+                    2
+                ),
+                0
+            ) AS perc_variacao_mediana,
+            coalesce(
+                round(
+                    sum(vl_variacao) FILTER (WHERE vl_variacao <> 0) * 100.0
+                    / nullif(sum(vl_original) FILTER (WHERE vl_variacao <> 0), 0),
+                    2
+                ),
+                0
+            ) AS perc_variacao_ponderada
         FROM marts.mart_escalada_custo
         {where_valid}
         GROUP BY ano_assinatura
