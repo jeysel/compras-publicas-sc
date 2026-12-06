@@ -24,3 +24,23 @@ def test_ramo_sem_contrato_retorna_lista_vazia(client):
 
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_filtro_por_nome_fornecedor_e_data_fim_no_grafico_e_contratos(client):
+    resp_grafico = client.get(
+        "/api/v1/fornecedor-por-segmento",
+        params={"nm_contratado": "Gamma", "dt_fim_ate": "2026-12-31"},
+    )
+    assert resp_grafico.status_code == 200
+    body_grafico = resp_grafico.json()
+    assert len(body_grafico) > 0
+    assert all("Gamma" in item["nm_contratado"] for item in body_grafico)
+
+    resp_contratos = client.get(
+        "/api/v1/fornecedor-por-segmento/contratos",
+        params={"nm_contratado": "Gamma", "dt_fim_ate": "2026-12-31"},
+    )
+    assert resp_contratos.status_code == 200
+    body_contratos = resp_contratos.json()
+    assert len(body_contratos) > 0
+    assert all("Gamma" in item["nm_contratado"] for item in body_contratos)

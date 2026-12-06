@@ -1,16 +1,18 @@
 import * as echarts from "echarts";
 import type { components } from "../api-types";
 import type { FiltroAnoIntervalo } from "./filtros";
-import { formatarMoedaCompactaBRL } from "./format";
+import { formatarMoedaBRL, formatarMoedaCompactaBRL, formatarPercentual } from "./format";
+import { isMobileViewport } from "./theme";
 
 type PerfilFornecedores = components["schemas"]["PerfilFornecedores"];
 
-// Mesma ordem de porte em todas as visualizações, do menor pro maior — a API
-// retorna ordenado por valor_total desc, que não é a ordem de leitura natural
-// de uma escala de porte (Micro < Pequeno < Médio < Grande).
 const ORDEM_PORTE = ["Micro", "Pequeno", "Médio", "Grande"];
 
-export async function renderPerfilFornecedores(containerId: string, filtros: FiltroAnoIntervalo = {}): Promise<void> {
+export async function renderPerfilFornecedores(
+  containerId: string,
+  filtros: FiltroAnoIntervalo = {},
+  insightId?: string,
+): Promise<void> {
   const container = document.getElementById(containerId);
   if (container === null) return;
 
@@ -30,28 +32,82 @@ export async function renderPerfilFornecedores(containerId: string, filtros: Fil
     (a, b) => ORDEM_PORTE.indexOf(a.porte_fornecedor) - ORDEM_PORTE.indexOf(b.porte_fornecedor),
   );
 
+  const totalFornecedores = porOrdem.reduce((acc, l) => acc + l.qt_fornecedores, 0);
+  const totalValor = porOrdem.reduce((acc, l) => acc + (l.valor_total == null ? 0 : Number(l.valor_total)), 0);
+
+  const insightEl = insightId ? document.getElementById(insightId) : null;
+  if (insightEl !== null) {
+    const grande = porOrdem.find((l) => l.porte_fornecedor === "Grande");
+    if (grande && totalFornecedores > 0 && totalValor > 0) {
+      const percForn = (grande.qt_fornecedores / totalFornecedores) * 100;
+      const percVal = ((grande.valor_total == null ? 0 : Number(grande.valor_total)) / totalValor) * 100;
+      insightEl.textContent =
+        `Fornecedores de Grande porte (≥ R$ 10 mi) representam ${formatarPercentual(percForn)} da base ` +
+        `(${grande.qt_fornecedores.toLocaleString("pt-BR")} de ${totalFornecedores.toLocaleString("pt-BR")}), ` +
+        `mas concentram ${formatarPercentual(percVal)} do valor total contratado ` +
+        `(${formatarMoedaBRL(Number(grande.valor_total ?? 0))}).`;
+    } else {
+      insightEl.textContent = "";
+    }
+  }
+
+  const mobile = isMobileViewport();
   const instanciaExistente = echarts.getInstanceByDom(container);
   const chart = instanciaExistente ?? echarts.init(container);
   chart.setOption(
     {
       tooltip: {
         trigger: "axis",
-        valueFormatter: (value: number | string) => Number(value).toLocaleString("pt-BR"),
+        axisPointer: { type: "shadow" },
+        formatter: (params: unknown) => {
+          const lista = Array.isArray(params) ? params : [params];
+          const primeiro = lista[0] as { dataIndex?: number } | undefined;
+          const item = porOrdem[primeiro?.dataIndex ?? -1];
+          if (!item) return "";
+          const val = item.valor_total == null ? 0 : Number(item.valor_total);
+          const percForn = totalFornecedores > 0 ? (item.qt_fornecedores / totalFornecedores) * 100 : 0;
+          const percVal = totalValor > 0 ? (val / totalValor) * 100 : 0;
+          return [
+            `<strong>Porte ${item.porte_fornecedor}</strong>`,
+            `Fornecedores: <strong>${item.qt_fornecedores.toLocaleString("pt-BR")}</strong> (${formatarPercentual(percForn)})`,
+            `Valor contratado: <strong>${formatarMoedaBRL(val)}</strong> (${formatarPercentual(percVal)})`,
+          ].join("<br/>");
+        },
       },
-      grid: { left: 8, right: 30, bottom: 30, containLabel: true },
-      xAxis: { type: "value" },
-      yAxis: { type: "category", data: porOrdem.map((l) => l.porte_fornecedor) },
+      grid: { left: 8, right: mobile ? 115 : 195, top: 12, bottom: 36, containLabel: true },
+      xAxis: {
+        type: "value",
+        name: mobile ? undefined : "Fornecedores",
+        splitNumber: mobile ? 3 : 5,
+        axisLabel: {
+          formatter: (value: number) => value.toLocaleString("pt-BR"),
+        },
+      },
+      yAxis: {
+        type: "category",
+        data: porOrdem.map((l) => l.porte_fornecedor),
+      },
       series: [
         {
+          name: "Quantidade de fornecedores",
           type: "bar",
+          barMaxWidth: 28,
+          itemStyle: { color: "#1d4ed8", borderRadius: [0, 4, 4, 0] },
           data: porOrdem.map((l) => l.qt_fornecedores),
           label: {
             show: true,
             position: "right",
-            formatter: (params: { dataIndex: number }) =>
-              porOrdem[params.dataIndex].valor_total == null
-                ? ""
-                : formatarMoedaCompactaBRL(Number(porOrdem[params.dataIndex].valor_total)),
+            fontSize: mobile ? 11 : 12,
+            color: "#334155",
+            formatter: (params: unknown) => {
+              const p = params as { dataIndex?: number };
+              const item = porOrdem[p.dataIndex ?? -1];
+              if (!item) return "";
+              const valStr = item.valor_total == null ? "" : formatarMoedaCompactaBRL(Number(item.valor_total));
+              return mobile
+                ? valStr
+                : `${item.qt_fornecedores.toLocaleString("pt-BR")} · ${valStr}`;
+            },
           },
         },
       ],

@@ -8,7 +8,7 @@
   das unidades gestoras do Estado.
 </p>
 
-<div class="filter-bar">
+<form id="form-filtros-orgaos" class="filter-bar">
   <label class="filter-field">
     Órgão (para concorrência)
     <select id="filtro-orgao">
@@ -27,7 +27,11 @@
       <option value="">Todos os anos</option>
     </select>
   </label>
-</div>
+  <div class="filter-actions">
+    <button type="submit" class="btn-primary">Pesquisar</button>
+    <button type="button" id="btn-limpar-orgaos" class="btn-secondary">Limpar</button>
+  </div>
+</form>
 
 <section>
   <h2>Diversidade de vencedores por ano de abertura</h2>
@@ -43,7 +47,7 @@
 <section id="perfil">
   <h2>Perfil de contratação dos órgãos</h2>
   <div class="chart-card">
-    <div id="chart-perfil-orgaos" class="chart"></div>
+    <div id="chart-perfil-orgaos" class="chart chart--compact"></div>
   </div>
 
   <div class="ranking-grid">

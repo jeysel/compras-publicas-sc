@@ -980,6 +980,16 @@ export interface components {
              * @description Média de perc_variacao entre os contratos com aditivo de valor
              */
             perc_variacao_media: string;
+            /**
+             * Perc Variacao Mediana
+             * @description Mediana de perc_variacao entre os contratos com aditivo de valor (resiliente a outliers)
+             */
+            perc_variacao_mediana: string;
+            /**
+             * Perc Variacao Ponderada
+             * @description Variação percentual ponderada pelo valor: sum(vl_variacao) / sum(vl_original) * 100
+             */
+            perc_variacao_ponderada: string;
         };
         /** VariacaoPrazoModalidade */
         VariacaoPrazoModalidade: {
