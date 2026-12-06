@@ -1,3 +1,11 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['tp_recorte', 'ano_assinatura', 'mes_assinatura']},
+        ]
+    )
+}}
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- mart_contratos_temporal.sql
 -- Série temporal de valor contratado (spec 007) — estende

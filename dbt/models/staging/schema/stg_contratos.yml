@@ -62,9 +62,6 @@ models:
         tests:
           - not_null
  
-      - name: vl_aditado
-        description: "Valor total dos aditivos em R$"
- 
       - name: vl_variacao
         description: >
           Diferença entre valor atual e valor original (vl_atual - vl_original).

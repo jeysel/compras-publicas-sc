@@ -1,3 +1,12 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['cod_unidade_gestora', 'ano_assinatura']},
+            {'columns': ['ano_assinatura']},
+        ]
+    )
+}}
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- mart_concentracao_fornecedor.sql
 -- Concentração de gasto por fornecedor — visão por órgão e por estado (spec 007)

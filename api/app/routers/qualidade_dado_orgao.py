@@ -32,7 +32,7 @@ async def get_qualidade_dado_orgao(
     sql = f"""
         SELECT
             cod_unidade_gestora,
-            nm_unidade_gestora,
+            mode() WITHIN GROUP (ORDER BY nm_unidade_gestora) AS nm_unidade_gestora,
             count(*) AS qt_contratos,
             count(*) FILTER (WHERE fl_aditivo_inconsistente) AS qt_aditivo_inconsistente,
             round(
@@ -44,7 +44,7 @@ async def get_qualidade_dado_orgao(
             ) AS perc_valor_suspeito
         FROM marts.mart_escalada_custo
         {where}
-        GROUP BY cod_unidade_gestora, nm_unidade_gestora
+        GROUP BY cod_unidade_gestora
         ORDER BY qt_contratos DESC
     """
 

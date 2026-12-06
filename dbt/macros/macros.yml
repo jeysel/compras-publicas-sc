@@ -18,3 +18,24 @@ macros:
       - name: node
         type: node
         description: "Nó dbt atual sendo processado (modelo, seed, snapshot, etc.)"
+
+  - name: normalizar_modalidade
+    description: >
+      Unifica variantes legais da mesma modalidade de licitação (Leis 8.666/1993,
+      10.520/2002 e 14.133/2021) em uma única categoria canônica. Fonte única de
+      verdade compartilhada entre int_contratos_por_modalidade e mart_escalada_custo.
+    arguments:
+      - name: column_name
+        type: string
+        description: "Nome da coluna SQL contendo a modalidade bruta (ex.: nm_modalidade)."
+
+  - name: classificar_ramo_atividade
+    description: >
+      Classifica contratos em 18 ramos de atividade (mais 'Outros') a partir de
+      palavras-chave no objeto do contrato (ds_objeto), com suporte a grafias com e
+      sem acento. Fonte única de verdade compartilhada entre int_contratos_por_ramo
+      e fct_contratos_ramo.
+    arguments:
+      - name: column_name
+        type: string
+        description: "Nome da coluna SQL contendo o objeto do contrato (ex.: ds_objeto)."

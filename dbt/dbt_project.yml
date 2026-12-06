@@ -16,6 +16,17 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+# Limiares e exceções auditadas da flag fl_valor_suspeito (spec 021)
+vars:
+  valor_suspeito_razao_max: 100
+  valor_suspeito_teto_atual: 500000000
+  valor_suspeito_tolerancia_razao: 0.01
+  valor_suspeito_contratos_excecao:
+    - '2024CT010186'  # Piata Comercio de Pecas, R$10,50 bi
+    - '2022CT005403'  # VS Vida Saudavel Solucoes, R$6,48 bi
+    - '2020CT004866'  # Claro S A, R$6,27 bi
+    - '2025CT003501'  # Functional Technological Garment, R$4,47 bi
+
 models:
   compras_publicas:
     staging:

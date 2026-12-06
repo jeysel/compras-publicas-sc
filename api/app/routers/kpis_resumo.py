@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
+from app.cache import TTLCache
+from app.config import settings
 from app.db import get_connection
 from app.schemas.kpis_resumo import KpisResumo
 
 router = APIRouter(tags=["kpis-resumo"])
+_cache = TTLCache(ttl_seconds=settings.cache_ttl_seconds)
 
 
 @router.get(
@@ -19,6 +22,10 @@ router = APIRouter(tags=["kpis-resumo"])
     ),
 )
 async def get_kpis_resumo() -> dict:
+    hit, cached = _cache.get("kpis_resumo")
+    if hit:
+        return cached
+
     sql = """
         SELECT
             count(*) AS total_contratos,
@@ -31,4 +38,6 @@ async def get_kpis_resumo() -> dict:
     async with get_connection() as conn:
         async with conn.cursor() as cur:
             await cur.execute(sql)
-            return await cur.fetchone()
+            result = await cur.fetchone()
+    _cache.set("kpis_resumo", result)
+    return result

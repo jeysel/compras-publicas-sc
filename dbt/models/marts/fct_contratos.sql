@@ -1,3 +1,12 @@
+{{
+    config(
+        indexes=[
+            {'columns': ['cod_unidade_gestora', 'ano_assinatura']},
+            {'columns': ['ano_assinatura']},
+        ]
+    )
+}}
+
 -- ─────────────────────────────────────────────────────────────────────────────
 -- fct_contratos.sql
 -- Tabela fato principal — todos os contratos com métricas enriquecidas
