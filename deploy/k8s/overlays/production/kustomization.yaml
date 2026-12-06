@@ -150,7 +150,10 @@ replicas:
 # paleta institucional #1d4ed8 e tooltips limpos em /fornecedores,
 # /serie-temporal, /aditivos e /orgaos, e corrige desalinhamento das tabelas
 # de ranking em /orgaos.
+# deaf015 (PR #12): adota sobreposicao de vigencia nos filtros de /segmentos
+# e adiciona selecao ate Top 50 nos rankings de /segmentos, /fornecedores,
+# /aditivos e /orgaos.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: ae9931b
+    newTag: deaf015
