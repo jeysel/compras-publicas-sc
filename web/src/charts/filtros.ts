@@ -23,6 +23,11 @@ async function popularOrgaos(select: HTMLSelectElement): Promise<void> {
   }
 }
 
+export async function popularOrgaosPorId(selectId: string): Promise<void> {
+  const select = document.getElementById(selectId) as HTMLSelectElement | null;
+  if (select !== null) await popularOrgaos(select);
+}
+
 async function popularModalidades(select: HTMLSelectElement): Promise<void> {
   const resposta = await fetch("/api/v1/modalidades");
   if (!resposta.ok) return;
@@ -90,6 +95,11 @@ async function popularAnos(select: HTMLSelectElement): Promise<void> {
     option.textContent = String(ano);
     select.append(option);
   }
+}
+
+export async function popularAnosPorId(selectId: string): Promise<void> {
+  const select = document.getElementById(selectId) as HTMLSelectElement | null;
+  if (select !== null) await popularAnos(select);
 }
 
 interface RamoItem {

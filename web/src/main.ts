@@ -1,7 +1,11 @@
 import { renderEscaladaCusto } from "./charts/escalada-custo";
 import { renderDiversidadeVencedores } from "./charts/diversidade-vencedores";
 import { renderContratosTemporal } from "./charts/contratos-temporal";
-import { renderConcentracaoFornecedor } from "./charts/concentracao-fornecedor";
+import {
+  renderConcentracaoFornecedor,
+  type FiltroConcentracao,
+  type ModoGraficoConcentracao,
+} from "./charts/concentracao-fornecedor";
 import {
   alternarVisualizacaoContratos,
   renderFornecedorPorSegmentoGrafico,
@@ -21,6 +25,8 @@ import { renderTopAditivos } from "./charts/top-aditivos";
 import {
   initFiltrosGrafico,
   initFiltroAnoIntervalo,
+  popularAnosPorId,
+  popularOrgaosPorId,
   popularRamos,
   type FiltrosGrafico,
   type FiltroAnoIntervalo,
@@ -84,23 +90,81 @@ if (page === "home") {
     rerenderAditivos();
   });
 } else if (page === "fornecedores") {
-  let filtrosAtuais: FiltrosGrafico = {};
-  const rerenderFornecedores = (): void => {
-    void renderConcentracaoFornecedor("chart-concentracao-fornecedor", "legenda-concentracao-fornecedor", filtrosAtuais);
-    void renderPerfilFornecedores("chart-perfil-fornecedores", {
-      ano_inicio: filtrosAtuais.ano_inicio,
-      ano_fim: filtrosAtuais.ano_fim,
-    });
+  let filtrosAtuais: FiltroConcentracao = {
+    top_n: 15,
+    modo_grafico: "barras",
   };
-  rerenderFornecedores();
-  initFiltrosGrafico("filtro-orgao", null, (filtros) => {
-    filtrosAtuais = { ...filtrosAtuais, ...filtros };
-    void renderConcentracaoFornecedor("chart-concentracao-fornecedor", "legenda-concentracao-fornecedor", filtrosAtuais);
-  });
-  initFiltroAnoIntervalo("filtro-ano-inicio", "filtro-ano-fim", (anoFiltro) => {
-    filtrosAtuais = { ...filtrosAtuais, ...anoFiltro };
+
+  void popularOrgaosPorId("filtro-orgao");
+  void popularAnosPorId("filtro-ano-inicio");
+  void popularAnosPorId("filtro-ano-fim");
+
+  const rerenderConcentracao = (): void => {
+    void renderConcentracaoFornecedor(
+      "chart-concentracao-fornecedor",
+      "legenda-concentracao-fornecedor",
+      filtrosAtuais,
+      "titulo-concentracao-fornecedor",
+    );
+  };
+
+  const rerenderFornecedores = (): void => {
+    rerenderConcentracao();
+    void renderPerfilFornecedores(
+      "chart-perfil-fornecedores",
+      { ano_inicio: filtrosAtuais.ano_inicio, ano_fim: filtrosAtuais.ano_fim },
+      "insight-perfil-fornecedores",
+    );
+  };
+
+  document.getElementById("form-filtros-fornecedores")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const orgao = (document.getElementById("filtro-orgao") as HTMLSelectElement | null)?.value || undefined;
+    const anoInicio = (document.getElementById("filtro-ano-inicio") as HTMLSelectElement | null)?.value || undefined;
+    const anoFim = (document.getElementById("filtro-ano-fim") as HTMLSelectElement | null)?.value || undefined;
+    filtrosAtuais = {
+      ...filtrosAtuais,
+      cod_unidade_gestora: orgao,
+      ano_inicio: anoInicio,
+      ano_fim: anoFim,
+    };
     rerenderFornecedores();
   });
+
+  document.getElementById("btn-limpar-fornecedores")?.addEventListener("click", () => {
+    for (const id of ["filtro-orgao", "filtro-ano-inicio", "filtro-ano-fim"]) {
+      const el = document.getElementById(id) as HTMLSelectElement | null;
+      if (el) el.value = "";
+    }
+    filtrosAtuais = {
+      ...filtrosAtuais,
+      cod_unidade_gestora: undefined,
+      ano_inicio: undefined,
+      ano_fim: undefined,
+    };
+    rerenderFornecedores();
+  });
+
+  const selectTopN = document.getElementById("filtro-top-n-fornecedores") as HTMLSelectElement | null;
+  selectTopN?.addEventListener("change", () => {
+    filtrosAtuais = { ...filtrosAtuais, top_n: Number(selectTopN.value) || 15 };
+    rerenderConcentracao();
+  });
+
+  const btnBarras = document.getElementById("btn-forn-barras");
+  const btnTreemap = document.getElementById("btn-forn-treemap");
+  const setModoGrafico = (modo: ModoGraficoConcentracao): void => {
+    filtrosAtuais = { ...filtrosAtuais, modo_grafico: modo };
+    btnBarras?.classList.toggle("active", modo === "barras");
+    btnBarras?.setAttribute("aria-pressed", String(modo === "barras"));
+    btnTreemap?.classList.toggle("active", modo === "treemap");
+    btnTreemap?.setAttribute("aria-pressed", String(modo === "treemap"));
+    rerenderConcentracao();
+  };
+  btnBarras?.addEventListener("click", () => setModoGrafico("barras"));
+  btnTreemap?.addEventListener("click", () => setModoGrafico("treemap"));
+
+  rerenderFornecedores();
 } else if (page === "segmentos") {
   let filtrosAtuais: FiltroSegmentoBusca = {
     top_n: 15,
