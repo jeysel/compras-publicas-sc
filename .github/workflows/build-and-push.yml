@@ -35,7 +35,7 @@ jobs:
     # (não mockado, Requirement funcional 3 da spec 033).
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:16-alpine
         env:
           POSTGRES_USER: cp_test
           POSTGRES_PASSWORD: cp_test
@@ -57,16 +57,16 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Instala Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Instala dbt e dependências de teste da API
+      - name: Instala dbt, sqlfluff e dependências de teste da API
         run: |
-          pip install dbt-core==1.9.* dbt-postgres==1.9.*
+          pip install dbt-core==1.9.* dbt-postgres==1.9.* sqlfluff sqlfluff-templater-dbt
           pip install -r api/requirements-dev.txt
 
       - name: Resolve dependências dbt (dbt_utils)
@@ -86,6 +86,9 @@ jobs:
           dbt seed --select contratos --full-refresh
           dbt build
 
+      - name: Lint SQL com sqlfluff (dbt-postgres)
+        run: sqlfluff lint dbt/models dbt/tests --processes 2
+
       - name: Executa testes unitários do pipeline (process_csv.py)
         run: pytest -v dbt/scripts/tests
 
@@ -94,7 +97,7 @@ jobs:
         run: pytest -v
 
       - name: Valida build TypeScript/Vite do frontend
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: "22"
 
@@ -115,7 +118,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Login no GHCR
         uses: docker/login-action@v3
@@ -152,7 +155,7 @@ jobs:
     # alcançável, o container nem termina de subir.
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:16-alpine
         env:
           POSTGRES_USER: smoke
           POSTGRES_PASSWORD: smoke
@@ -167,7 +170,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Login no GHCR
         uses: docker/login-action@v3
