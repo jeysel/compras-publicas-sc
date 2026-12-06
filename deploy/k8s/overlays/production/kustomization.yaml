@@ -136,7 +136,15 @@ replicas:
 # revisao da secao Metodologia em /qualidade.
 # 0e6dc01 (PR #9): trava fallback de ultima_atualizacao em <= CURRENT_DATE e le
 # MAX(atualizado_em)::date de control.pipeline_metadata.
+# 828293b (PR #10 — auditoria de dados e SQL P0-P2): corrige falsos positivos de
+# LIKE em classificar_ramo_atividade (~R$9,37 bi em Alimentacao), alinha
+# normalizar_modalidade em mart_contratos_temporal e /escalada-custo, endurece
+# fl_valor_suspeito (valores negativos + 3 excecoes auditadas), adiciona mediana
+# e variacao ponderada em /escalada-custo/resumo e /variacao-custo-modalidade,
+# desfragmenta fornecedores por grafia em /fornecedor-por-segmento, blinda join
+# de mart_concentracao_fornecedor e adiciona indices em 3 marts. Validado com
+# dbt run (24/24) && dbt test (110/110) em producao.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: 0e6dc01
+    newTag: 828293b
