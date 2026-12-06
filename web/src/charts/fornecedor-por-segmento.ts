@@ -100,23 +100,6 @@ export async function renderFornecedorPorSegmentoGrafico(
   }
 
   setLegendaExclusao(legendaId, NOTA_POPULACAO);
-
-  if (exportBtn !== null) {
-    exportBtn.onclick = () => {
-      exportarCSV(
-        "contratos-por-segmento-sc.csv",
-        ["Fornecedor", "Contrato", "Ramo de Atividade", "Valor Atual (R$)", "Início", "Fim Atual"],
-        linhas.map((linha) => [
-          linha.nm_contratado ?? "",
-          linha.nu_contrato,
-          linha.ramo_atividade,
-          linha.vl_atual,
-          linha.dt_inicio ?? "",
-          linha.dt_fim_atual ?? "",
-        ]),
-      );
-    };
-  }
 }
 
 export interface FiltroSegmentoBusca extends FiltroSegmento {
