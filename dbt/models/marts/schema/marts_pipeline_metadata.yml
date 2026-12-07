@@ -1,0 +1,16 @@
+version: 2
+
+models:
+  - name: mart_pipeline_metadata
+    description: >
+      Metadado de última carga/insert espelhado de control.pipeline_metadata
+      para o schema marts (1 linha). Permite que a API (role somente-leitura
+      em marts, spec 022) exiba a data real do último insert no card
+      "Última atualização" da Home sem depender de GRANT em control.
+
+    columns:
+      - name: ultimo_insert_em
+        description: "Timestamp do último insert/upsert registrado em control.pipeline_metadata"
+
+      - name: dt_ultima_atualizacao
+        description: "Data (date) do último insert/upsert registrado em control.pipeline_metadata"

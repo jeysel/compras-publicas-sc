@@ -1,4 +1,5 @@
 from collections.abc import AsyncIterator
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Query
@@ -111,6 +112,13 @@ async def get_escalada_custo_resumo(
     nm_modalidade: str | None = Query(None, description="Modalidade de licitação (normalizada ou bruta)"),
     ano_inicio: int | None = Query(None, description="Ano inicial de assinatura do contrato (inclusive)"),
     ano_fim: int | None = Query(None, description="Ano final de assinatura do contrato (inclusive)"),
+    tipo_variacao: Literal["acrescimo", "reducao", "todos"] = Query(
+        "todos",
+        description=(
+            "Sentido da variação de valor: 'acrescimo' (vl_variacao > 0), "
+            "'reducao' (vl_variacao < 0) ou 'todos' (saldo líquido, vl_variacao <> 0)."
+        ),
+    ),
 ) -> dict:
     conditions = []
     params: dict = {}
@@ -146,6 +154,15 @@ async def get_escalada_custo_resumo(
         "fl_aditivo_inconsistente IS NOT TRUE",
         "fl_valor_suspeito IS NOT TRUE",
     ]
+    if tipo_variacao == "acrescimo":
+        valid_conditions.append("vl_variacao > 0")
+        perc_filter = "vl_variacao > 0"
+    elif tipo_variacao == "reducao":
+        valid_conditions.append("vl_variacao < 0")
+        perc_filter = "vl_variacao < 0"
+    else:
+        perc_filter = "vl_variacao <> 0"
+
     where_valid = f"WHERE {' AND '.join(valid_conditions)}"
     sql_series = f"""
         SELECT
@@ -153,14 +170,14 @@ async def get_escalada_custo_resumo(
             count(*) AS qt_contratos,
             coalesce(sum(vl_variacao), 0) AS vl_variacao_total,
             coalesce(
-                round(avg(perc_variacao) FILTER (WHERE vl_variacao <> 0), 2),
+                round(avg(perc_variacao) FILTER (WHERE {perc_filter}), 2),
                 0
             ) AS perc_variacao_media,
             coalesce(
                 round(
                     (
                         percentile_cont(0.5) WITHIN GROUP (ORDER BY perc_variacao)
-                        FILTER (WHERE vl_variacao <> 0)
+                        FILTER (WHERE {perc_filter})
                     )::numeric,
                     2
                 ),
@@ -168,8 +185,8 @@ async def get_escalada_custo_resumo(
             ) AS perc_variacao_mediana,
             coalesce(
                 round(
-                    sum(vl_variacao) FILTER (WHERE vl_variacao <> 0) * 100.0
-                    / nullif(sum(vl_original) FILTER (WHERE vl_variacao <> 0), 0),
+                    sum(vl_variacao) FILTER (WHERE {perc_filter}) * 100.0
+                    / nullif(sum(vl_original) FILTER (WHERE {perc_filter}), 0),
                     2
                 ),
                 0

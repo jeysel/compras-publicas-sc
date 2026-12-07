@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Query
 
 from app.db import get_connection
@@ -11,8 +13,8 @@ router = APIRouter(tags=["variacao-custo-modalidade"])
     response_model=list[VariacaoCustoModalidade],
     description=(
         "Variação de custo por modalidade (spec 025) — agrega perc_variacao por nm_modalidade_norm "
-        "direto no SQL sobre marts.mart_escalada_custo. Considera só contratos com vl_variacao <> 0 "
-        "(proxy de 'teve aditivo que mudou valor' — vl_aditado não é exposto pela mart, spec 013/014). "
+        "direto no SQL sobre marts.mart_escalada_custo. Permite filtrar por sentido da variação "
+        "('acrescimo': vl_variacao > 0, 'reducao': vl_variacao < 0, 'todos': vl_variacao <> 0). "
         "Exclui contratos com fl_aditivo_inconsistente ou fl_valor_suspeito, mesmo critério do gráfico "
         "escalada-custo."
     ),
@@ -20,8 +22,20 @@ router = APIRouter(tags=["variacao-custo-modalidade"])
 async def get_variacao_custo_modalidade(
     ano_inicio: int | None = Query(None, description="Ano inicial do período (inclusive)"),
     ano_fim: int | None = Query(None, description="Ano final do período (inclusive)"),
+    tipo_variacao: Literal["acrescimo", "reducao", "todos"] = Query(
+        "todos",
+        description=(
+            "Sentido da variação de valor: 'acrescimo' (vl_variacao > 0), "
+            "'reducao' (vl_variacao < 0) ou 'todos' (saldo líquido, vl_variacao <> 0)."
+        ),
+    ),
 ) -> list[dict]:
-    conditions = ["vl_variacao <> 0", "fl_aditivo_inconsistente IS NOT TRUE", "fl_valor_suspeito IS NOT TRUE"]
+    variacao_clause = {
+        "acrescimo": "vl_variacao > 0",
+        "reducao": "vl_variacao < 0",
+        "todos": "vl_variacao <> 0",
+    }[tipo_variacao]
+    conditions = [variacao_clause, "fl_aditivo_inconsistente IS NOT TRUE", "fl_valor_suspeito IS NOT TRUE"]
     params: dict = {}
     if ano_inicio is not None:
         conditions.append("ano_assinatura >= %(ano_inicio)s")

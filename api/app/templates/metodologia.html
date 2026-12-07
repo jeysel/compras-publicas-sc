@@ -36,11 +36,22 @@
   <h2>Valor suspeito</h2>
   <p>
     Contratos com <code>fl_valor_suspeito = true</code> têm valor (<code>vl_original</code> ou
-    <code>vl_atual</code>) implausível para o objeto contratado — por exemplo, um contrato registrado com valor
-    milhares de vezes maior que o valor atual do mesmo contrato. A investigação confirmou que se trata de erro de
-    dado da fonte, não deste sistema. Por padrão, contratos com essa flag são excluídos das agregações de valor
-    exibidas nos gráficos e relatórios (ver spec 021 para o detalhe técnico completo, incluindo os padrões de
-    corrupção identificados e a magnitude do problema no dataset).
+    <code>vl_atual</code>) implausível para o objeto contratado — por exemplo, valores negativos no contrato ou
+    um contrato registrado com valor milhares de vezes maior que o valor atual do mesmo contrato. A investigação
+    confirmou que se trata de erro de dado da fonte, não deste sistema. Por padrão, contratos com essa flag são
+    excluídos das agregações de valor exibidas nos gráficos e relatórios (ver spec 021 para o detalhe técnico
+    completo, incluindo os padrões de corrupção identificados e a magnitude do problema no dataset).
+  </p>
+
+  <h2>Variações negativas: supressões vs. saldos não executados</h2>
+  <p>
+    Variações negativas (<code>vl_atual - vl_original &lt; 0</code> com <code>vl_atual &ge; 0</code>) não são
+    tratadas como erro de dado, mas misturam <strong>aditivos de supressão formais</strong> (identificáveis via
+    <code>vl_aditado &lt; 0</code> apenas no sistema SICOP) e <strong>saldos não executados no encerramento</strong>
+    de contratos, atas e autorizações de fornecimento no sistema SIGEF (onde <code>vl_aditado</code> não é
+    preenchido). No painel <a href="/aditivos">Aditivos e Escalada de Custo</a>, o seletor permite analisar
+    <strong>Acréscimos</strong>, <strong>Reduções</strong> e <strong>Saldo líquido</strong> separadamente,
+    usando variação ponderada e mediana para evitar distorções da média aritmética.
   </p>
 
   <h2>Cobertura de prazo (dias originais/atuais)</h2>

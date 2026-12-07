@@ -1,4 +1,4 @@
-import { renderEscaladaCusto } from "./charts/escalada-custo";
+import { renderEscaladaCusto, type TipoVariacao } from "./charts/escalada-custo";
 import { renderDiversidadeVencedores } from "./charts/diversidade-vencedores";
 import { renderContratosTemporal } from "./charts/contratos-temporal";
 import {
@@ -91,21 +91,82 @@ if (page === "home") {
   rerenderContratosTemporal();
 } else if (page === "aditivos") {
   let filtrosAtuais: FiltrosGrafico = {};
+  let tipoVariacaoAtual: TipoVariacao = "acrescimo";
   void popularOrgaosPorId("filtro-orgao");
   void popularModalidadesPorId("filtro-modalidade");
   void popularAnosPorId("filtro-ano-inicio");
   void popularAnosPorId("filtro-ano-fim");
 
+  const descEscalada = document.getElementById("desc-escalada-custo");
+  const descModalidade = document.getElementById("desc-variacao-modalidade");
+
+  const atualizarDescricoesAditivos = (): void => {
+    if (descEscalada !== null) {
+      if (tipoVariacaoAtual === "acrescimo") {
+        descEscalada.innerHTML =
+          'Contratos com acréscimo de valor (<code>vl_variacao &gt; 0</code>): valor total acrescido (barras) e variação percentual ponderada (linha).';
+      } else if (tipoVariacaoAtual === "reducao") {
+        descEscalada.innerHTML =
+          'Contratos com valor atual menor que o original (<code>vl_variacao &lt; 0</code>) — inclui majoritariamente saldos não executados no encerramento (SIGEF) e aditivos de supressão (ver <a href="/qualidade#metodologia">metodologia</a>).';
+      } else {
+        descEscalada.innerHTML =
+          'Saldo líquido de todos os contratos com variação de valor (<code>vl_variacao &lt;&gt; 0</code>), somando acréscimos e reduções/encerramentos.';
+      }
+    }
+    if (descModalidade !== null) {
+      const rotulo =
+        tipoVariacaoAtual === "acrescimo"
+          ? "<strong>acréscimos</strong> (<code>vl_variacao &gt; 0</code>)"
+          : tipoVariacaoAtual === "reducao"
+            ? "<strong>reduções e encerramentos</strong> (<code>vl_variacao &lt; 0</code>)"
+            : "<strong>saldo líquido</strong> (<code>vl_variacao &lt;&gt; 0</code>)";
+      descModalidade.innerHTML = `Recorte ativo: ${rotulo}. Altere no seletor acima para comparar os sentidos de variação.`;
+    }
+  };
+
+  const botoesVariacao: Array<{ id: string; modo: TipoVariacao }> = [
+    { id: "btn-var-acrescimo", modo: "acrescimo" },
+    { id: "btn-var-reducao", modo: "reducao" },
+    { id: "btn-var-todos", modo: "todos" },
+  ];
+
+  const atualizarBotoesVariacao = (): void => {
+    for (const { id, modo } of botoesVariacao) {
+      const btn = document.getElementById(id);
+      if (btn === null) continue;
+      const ativo = modo === tipoVariacaoAtual;
+      btn.classList.toggle("active", ativo);
+      btn.setAttribute("aria-pressed", String(ativo));
+    }
+  };
+
   const rerenderAditivos = (): void => {
-    void renderEscaladaCusto("chart-escalada-custo", "legenda-escalada-custo", filtrosAtuais);
+    atualizarBotoesVariacao();
+    atualizarDescricoesAditivos();
+    void renderEscaladaCusto("chart-escalada-custo", "legenda-escalada-custo", {
+      ...filtrosAtuais,
+      tipo_variacao: tipoVariacaoAtual,
+    });
     void renderVariacaoCustoModalidade(
       "chart-variacao-custo-modalidade",
       "tabela-variacao-custo-modalidade",
       "btn-ver-mais-variacao-custo-modalidade",
       "insight-variacao-custo-modalidade",
-      { ano_inicio: filtrosAtuais.ano_inicio, ano_fim: filtrosAtuais.ano_fim },
+      {
+        ano_inicio: filtrosAtuais.ano_inicio,
+        ano_fim: filtrosAtuais.ano_fim,
+        tipo_variacao: tipoVariacaoAtual,
+      },
     );
   };
+
+  for (const { id, modo } of botoesVariacao) {
+    document.getElementById(id)?.addEventListener("click", () => {
+      if (tipoVariacaoAtual === modo) return;
+      tipoVariacaoAtual = modo;
+      rerenderAditivos();
+    });
+  }
 
   document.getElementById("form-filtros-aditivos")?.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -124,6 +185,7 @@ if (page === "home") {
       if (el) el.value = "";
     }
     filtrosAtuais = {};
+    tipoVariacaoAtual = "acrescimo";
     rerenderAditivos();
   });
 
