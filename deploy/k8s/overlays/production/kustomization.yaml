@@ -156,7 +156,10 @@ replicas:
 # 524c883: separa acrescimos/reducoes/saldo liquido em /aditivos, documenta
 # variacoes negativas em /qualidade#metodologia e cria marts.mart_pipeline_metadata
 # para o card Ultima atualizacao exibir a data real do ultimo insert.
+# 02e33ec: hardening de seguranca (escape HTML nos tooltips ECharts, protecao
+# CSV Formula Injection, teto de limit/offset nos endpoints brutos, USER 1000
+# no Dockerfile e limpeza de comentarios internos nos manifestos).
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: 524c883
+    newTag: 02e33ec
