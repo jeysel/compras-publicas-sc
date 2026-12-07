@@ -61,18 +61,18 @@ async def get_escalada_custo(
     ano_inicio: int | None = Query(None, description="Ano inicial de assinatura do contrato (inclusive)"),
     ano_fim: int | None = Query(None, description="Ano final de assinatura do contrato (inclusive)"),
     limit: int = Query(
-        150_000,
+        500,
         ge=1,
-        le=150_000,
+        le=5_000,
         description=(
-            "Teto de segurança — não é paginação. O frontend consome o dataset completo "
-            "(grão é contrato, 1:1 com raw.contratos); volume real em dev é ~76041 linhas, "
-            "teto de raw.contratos confirmado em 95508 linhas (spec 019, 2026-08-21)."
+            "Quantidade máxima de contratos retornados por página (teto de 5.000 para "
+            "proteger memória/banda; o painel consome /escalada-custo/resumo)."
         ),
     ),
+    offset: int = Query(0, ge=0, description="Deslocamento para paginação"),
 ) -> StreamingResponse:
     conditions = []
-    params: dict = {"limit": limit}
+    params: dict = {"limit": limit, "offset": offset}
     if cod_unidade_gestora is not None:
         conditions.append("cod_unidade_gestora = %(cod_unidade_gestora)s")
         params["cod_unidade_gestora"] = cod_unidade_gestora
@@ -91,7 +91,7 @@ async def get_escalada_custo(
         SELECT * FROM marts.mart_escalada_custo
         {where}
         ORDER BY cod_unidade_gestora, nu_contrato
-        LIMIT %(limit)s
+        LIMIT %(limit)s OFFSET %(offset)s
     """
 
     return StreamingResponse(_stream_rows(sql, params), media_type="application/json")

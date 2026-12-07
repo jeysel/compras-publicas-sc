@@ -2,7 +2,13 @@ import * as echarts from "echarts";
 import type { components } from "../api-types";
 import type { FiltrosGrafico } from "./filtros";
 import { setLegendaExclusao } from "./legend";
-import { formatarMoedaBRL, formatarMoedaCompactaBRL, formatarPercentual, truncarTexto } from "./format";
+import {
+  escaparHtml,
+  formatarMoedaBRL,
+  formatarMoedaCompactaBRL,
+  formatarPercentual,
+  truncarTexto,
+} from "./format";
 import { isMobileViewport } from "./theme";
 
 type ConcentracaoFornecedor = components["schemas"]["ConcentracaoFornecedor"];
@@ -113,9 +119,9 @@ export async function renderConcentracaoFornecedor(
           formatter: (info: unknown) => {
             const p = info as { name?: string; value?: number; data?: { perc?: number; orgao?: string } };
             const rotuloOrgao = filtradoPorOrgao ? "Órgão" : "Principal órgão";
-            const linhaOrgao = p.data?.orgao ? `<br/>${rotuloOrgao}: ${p.data.orgao}` : "";
+            const linhaOrgao = p.data?.orgao ? `<br/>${rotuloOrgao}: ${escaparHtml(p.data.orgao)}` : "";
             return [
-              `<strong>${p.name ?? ""}</strong>${linhaOrgao}`,
+              `<strong>${escaparHtml(p.name)}</strong>${linhaOrgao}`,
               `Valor contratado: <strong>${formatarMoedaBRL(Number(p.value ?? 0))}</strong>`,
               `Participação: <strong>${formatarPercentual(Number(p.data?.perc ?? 0))}</strong>`,
             ].join("<br/>");
@@ -159,8 +165,8 @@ export async function renderConcentracaoFornecedor(
             if (!item) return "";
             const rotuloOrgao = filtradoPorOrgao ? "Órgão" : "Principal órgão";
             const linhas = [
-              `<strong>${item.nm_contratado ?? item.id_contratado}</strong>`,
-              ...(item.nm_unidade_gestora ? [`${rotuloOrgao}: ${item.nm_unidade_gestora}`] : []),
+              `<strong>${escaparHtml(item.nm_contratado ?? item.id_contratado)}</strong>`,
+              ...(item.nm_unidade_gestora ? [`${rotuloOrgao}: ${escaparHtml(item.nm_unidade_gestora)}`] : []),
               `Valor contratado: <strong>${formatarMoedaBRL(extrairValor(item))}</strong>`,
               `Participação: <strong>${formatarPercentual(extrairPerc(item))}</strong>`,
             ];

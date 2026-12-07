@@ -96,11 +96,8 @@ HEALTH_CHECK_TIMEOUT_SECONDS = 3.0
 
 @app.get("/health", include_in_schema=False)
 async def health() -> JSONResponse:
-    """Testa o banco via SELECT 1.
-
-    Usa o pool de produção real (não uma conexão avulsa), pra que um pool
-    travado (ex: incidente 27/08, ver pendencias.md do repo infra) apareça
-    como falha do probe em vez de passar despercebido.
+    """Testa o banco via SELECT 1 usando o pool de produção real, para que
+    um pool degradado ou travado apareça imediatamente como falha do probe.
     """
     try:
         async with asyncio.timeout(HEALTH_CHECK_TIMEOUT_SECONDS):

@@ -1,9 +1,17 @@
 /**
  * Exporta dados tabulares para CSV UTF-8 com BOM (compatível com Excel pt-BR,
- * separador ';'). Mesmo padrão adotado no weather-analytics (ADR-002).
+ * separador ';'), neutralizando prefixos de fórmula (CWE-1236).
  */
+const FORMULA_PREFIX_RE = /^[=+\-@\t\r]/;
+const NUMERIC_STRING_RE = /^[+-]?\d+([.,]\d+)?$/;
+
 function escaparCampoCSV(valor: string | number | null | undefined): string {
-  const texto = valor == null ? "" : String(valor);
+  if (valor == null) return "";
+  let texto = String(valor);
+  // Evita CSV Formula Injection em planilhas (Excel/LibreOffice) preservando números puros.
+  if (typeof valor !== "number" && FORMULA_PREFIX_RE.test(texto) && !NUMERIC_STRING_RE.test(texto.trim())) {
+    texto = `'${texto}`;
+  }
   if (texto.includes(";") || texto.includes('"') || texto.includes("\n") || texto.includes("\r")) {
     return `"${texto.replaceAll('"', '""')}"`;
   }

@@ -1,5 +1,4 @@
-# Ver comentário em overlays/staging/ingress.yaml (spec 088) -- mesmo
-# histórico e motivação, host de production.
+# Ingress interno (production) — consumido pelo proxy reverso do ambiente.
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:

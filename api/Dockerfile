@@ -55,6 +55,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY api/ .
 COPY --from=frontend-build /api/app/static/ ./app/static/
 
+# Roda como usuário não-root (UID 1000, mesmo de deploy/k8s/base/deployment.yaml)
+# também fora do Kubernetes (ex.: docker run / smoke test).
+USER 1000:1000
+
 EXPOSE 8000
 
 ENTRYPOINT ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
