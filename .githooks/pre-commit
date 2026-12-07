@@ -4,7 +4,7 @@
 
 set -euo pipefail
 
-STAGED=$(git diff --cached --name-only --diff-filter=ACM -- '*.md' 'CLAUDE.md' || true)
+STAGED=$(git diff --cached --name-only --diff-filter=ACM -- '*.md' 'CLAUDE.md' 'deploy/**/*.yaml' 'deploy/**/*.yml' || true)
 
 if [ -z "$STAGED" ]; then
   exit 0
