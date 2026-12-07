@@ -4,6 +4,12 @@ import { setLegendaExclusao } from "./legend";
 import { formatarMoedaBRL, formatarMoedaCompactaBRL, formatarPercentual } from "./format";
 import { isMobileViewport, tituloResponsivo } from "./theme";
 
+export type TipoVariacao = "acrescimo" | "reducao" | "todos";
+
+export interface FiltrosEscalada extends FiltrosGrafico {
+  tipo_variacao?: TipoVariacao;
+}
+
 interface EscaladaCustoSerieAnual {
   ano_assinatura: number;
   qt_contratos: number;
@@ -21,19 +27,56 @@ interface EscaladaCustoResumo {
   series: EscaladaCustoSerieAnual[];
 }
 
+const CONFIG_MODO: Record<
+  TipoVariacao,
+  {
+    titulo: string;
+    serieBarra: string;
+    corBarra: string;
+    labelContagem: string;
+    mostrarRefLegal: boolean;
+  }
+> = {
+  acrescimo: {
+    titulo: "Escalada de custo por ano de assinatura (acréscimos)",
+    serieBarra: "Acréscimo total (R$)",
+    corBarra: "#1d4ed8",
+    labelContagem: "Contratos com acréscimo",
+    mostrarRefLegal: true,
+  },
+  reducao: {
+    titulo: "Reduções e encerramentos por ano de assinatura",
+    serieBarra: "Redução total (R$)",
+    corBarra: "#0f766e",
+    labelContagem: "Contratos com redução/encerramento",
+    mostrarRefLegal: false,
+  },
+  todos: {
+    titulo: "Saldo líquido de variação por ano de assinatura",
+    serieBarra: "Variação líquida (R$)",
+    corBarra: "#1d4ed8",
+    labelContagem: "Contratos válidos",
+    mostrarRefLegal: true,
+  },
+};
+
 export async function renderEscaladaCusto(
   containerId: string,
   legendaId: string,
-  filtros: FiltrosGrafico = {},
+  filtros: FiltrosEscalada = {},
 ): Promise<void> {
   const container = document.getElementById(containerId);
   if (container === null) return;
+
+  const modo: TipoVariacao = filtros.tipo_variacao ?? "todos";
+  const cfg = CONFIG_MODO[modo];
 
   const params = new URLSearchParams();
   if (filtros.cod_unidade_gestora) params.set("cod_unidade_gestora", filtros.cod_unidade_gestora);
   if (filtros.nm_modalidade) params.set("nm_modalidade", filtros.nm_modalidade);
   if (filtros.ano_inicio) params.set("ano_inicio", filtros.ano_inicio);
   if (filtros.ano_fim) params.set("ano_fim", filtros.ano_fim);
+  if (filtros.tipo_variacao) params.set("tipo_variacao", filtros.tipo_variacao);
   const query = params.toString();
 
   // Agregação server-side no PostgreSQL (~1 KB em vez de ~15 MB de linhas brutas)
@@ -50,7 +93,7 @@ export async function renderEscaladaCusto(
   const chart = instanciaExistente ?? echarts.init(container);
   chart.setOption(
     {
-      title: tituloResponsivo("Escalada de custo por ano de assinatura"),
+      title: tituloResponsivo(cfg.titulo),
       tooltip: {
         trigger: "axis",
         axisPointer: { type: "cross" },
@@ -62,11 +105,11 @@ export async function renderEscaladaCusto(
           if (!item) return "";
           return [
             `<strong>${item.ano_assinatura}</strong>`,
-            `Variação total: <strong>${formatarMoedaBRL(Number(item.vl_variacao_total))}</strong>`,
+            `${cfg.serieBarra}: <strong>${formatarMoedaBRL(Number(item.vl_variacao_total))}</strong>`,
             `Variação ponderada: <strong>${formatarPercentual(Number(item.perc_variacao_ponderada))}</strong>`,
             `Mediana: ${formatarPercentual(Number(item.perc_variacao_mediana))}`,
             `Média aritmética: ${formatarPercentual(Number(item.perc_variacao_media))}`,
-            `Contratos válidos: ${item.qt_contratos.toLocaleString("pt-BR")}`,
+            `${cfg.labelContagem}: ${item.qt_contratos.toLocaleString("pt-BR")}`,
           ].join("<br/>");
         },
       },
@@ -79,7 +122,7 @@ export async function renderEscaladaCusto(
       yAxis: [
         {
           type: "value",
-          name: mobile ? undefined : "Variação total (R$)",
+          name: mobile ? undefined : cfg.serieBarra,
           axisLabel: {
             formatter: (value: number) => formatarMoedaCompactaBRL(value),
           },
@@ -94,10 +137,10 @@ export async function renderEscaladaCusto(
       ],
       series: [
         {
-          name: "Variação total (R$)",
+          name: cfg.serieBarra,
           type: "bar",
           yAxisIndex: 0,
-          itemStyle: { color: "#1d4ed8", borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: cfg.corBarra, borderRadius: modo === "reducao" ? [0, 0, 4, 4] : [4, 4, 0, 0] },
           tooltip: {
             valueFormatter: (value: number | string) => formatarMoedaBRL(Number(value)),
           },
@@ -109,13 +152,17 @@ export async function renderEscaladaCusto(
           yAxisIndex: 1,
           smooth: true,
           itemStyle: { color: "#c2410c" },
-          markLine: {
-            silent: true,
-            symbol: "none",
-            lineStyle: { type: "dashed", color: "#c2410c" },
-            label: { formatter: "Ref. legal 25%", position: "insideEndTop" },
-            data: [{ yAxis: 25 }],
-          },
+          ...(cfg.mostrarRefLegal
+            ? {
+                markLine: {
+                  silent: true,
+                  symbol: "none",
+                  lineStyle: { type: "dashed", color: "#c2410c" },
+                  label: { formatter: "Ref. legal 25%", position: "insideEndTop" },
+                  data: [{ yAxis: 25 }],
+                },
+              }
+            : {}),
           data: resumo.series.map((item) => Number(item.perc_variacao_ponderada)),
         },
       ],

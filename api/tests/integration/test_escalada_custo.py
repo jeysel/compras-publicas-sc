@@ -52,3 +52,22 @@ def test_escalada_custo_aceita_modalidade_normalizada(client):
     body = response.json()
     assert len(body) == 5
 
+
+def test_escalada_custo_resumo_filtra_por_tipo_variacao(client):
+    res_acrescimo = client.get("/api/v1/escalada-custo/resumo", params={"tipo_variacao": "acrescimo"})
+    assert res_acrescimo.status_code == 200
+    body_acrescimo = res_acrescimo.json()
+    assert len(body_acrescimo["series"]) == 1
+    assert body_acrescimo["series"][0]["ano_assinatura"] == 2024
+    assert body_acrescimo["series"][0]["qt_contratos"] == 1
+    assert float(body_acrescimo["series"][0]["vl_variacao_total"]) == 5000.0
+    assert float(body_acrescimo["series"][0]["perc_variacao_ponderada"]) == 12.5
+
+    res_reducao = client.get("/api/v1/escalada-custo/resumo", params={"tipo_variacao": "reducao"})
+    assert res_reducao.status_code == 200
+    assert res_reducao.json()["series"] == []
+
+    res_invalido = client.get("/api/v1/escalada-custo/resumo", params={"tipo_variacao": "invalido"})
+    assert res_invalido.status_code == 422
+
+

@@ -78,10 +78,42 @@
 
   <h2>Valor suspeito (<code>fl_valor_suspeito</code>)</h2>
   <p>
-    Sinaliza valores implausíveis por erro de digitação na origem: razão <code>vl_original / vl_atual &gt; 100</code>
+    Sinaliza valores implausíveis por erro de digitação ou lançamento invertido na origem: valores negativos
+    (<code>vl_original &lt; 0</code> ou <code>vl_atual &lt; 0</code>), razão <code>vl_original / vl_atual &gt; 100</code>
     ou inversa, contratos zerados com valor original acima de R$ 100 milhões, saltos acima de R$ 500 milhões e
     exceções auditadas em <code>dbt_project.yml</code> (<code>vars</code>). Contratos sinalizados são excluídos
     das somas monetárias em todos os marts, sem alteração da tabela <code>raw.contratos</code>.
+  </p>
+
+  <h2>Variações negativas: supressões vs. saldos não executados</h2>
+  <p>
+    Contratos com variação negativa (<code>vl_variacao = vl_atual - vl_original &lt; 0</code>, mantendo
+    <code>vl_atual &ge; 0</code>) <strong>não</strong> são descartados como erro, mas reúnem dois fenômenos
+    distintos na fonte oficial:
+  </p>
+  <ul>
+    <li>
+      <strong>Aditivos de supressão confirmados (SICOP):</strong> apenas o sistema SICOP preenche a coluna
+      <code>vl_aditado</code>; nele é possível identificar aditivos de supressão explícitos
+      (<code>vl_aditado &lt; 0</code> consistente com <code>vl_variacao</code>, em sua maioria dentro do limite
+      unilateral de 25%).
+    </li>
+    <li>
+      <strong>Saldos não executados no encerramento (SIGEF):</strong> o sistema SIGEF (~93% da base) não informa
+      <code>vl_aditado</code>. Ao encerrar contratos, Atas de Registro de Preço ou Autorizações de Fornecimento
+      (situação <code>Encerrado</code>), o campo <code>vl_atual</code> passa a refletir o valor efetivamente
+      executado — fazendo com que mais da metade dos contratos encerrados apresente <code>vl_atual &lt; vl_original</code>
+      (inclusive zerados a −100%). Como o CSV oficial não traz eventos individuais de aditivo, não é possível
+      separar na origem o que foi supressão formal do que foi saldo não utilizado no SIGEF.
+    </li>
+  </ul>
+  <p>
+    Por essa razão, o painel <a href="/aditivos">Aditivos e Escalada de Custo</a> oferece o seletor
+    <strong>Acréscimos</strong> (<code>vl_variacao &gt; 0</code>, visão padrão comparável à referência legal de
+    25%), <strong>Reduções</strong> (<code>vl_variacao &lt; 0</code>) e <strong>Saldo líquido</strong>
+    (<code>vl_variacao &lt;&gt; 0</code>), priorizando a <strong>variação ponderada pelo valor</strong> e a
+    <strong>mediana</strong> para evitar distorções da média aritmética causada por contratos de valor pequeno com
+    grandes saltos percentuais.
   </p>
 
   <h2>Normalização de modalidade</h2>

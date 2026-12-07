@@ -365,14 +365,19 @@ def execute_upsert(rows: list[tuple], dry_run: bool, auto_confirm: bool) -> int:
                     valor varchar,
                     atualizado_em timestamp
                 );
-                INSERT INTO control.pipeline_metadata (chave, valor, atualizado_em)
-                VALUES ('contratos_manual_upsert', %s, now())
-                ON CONFLICT (chave) DO UPDATE
-                    SET valor = EXCLUDED.valor,
-                        atualizado_em = EXCLUDED.atualizado_em;
-                """,
-                (f"inserted={real_ins},updated={real_upd}",),
+                """
             )
+            if real_ins > 0 or real_upd > 0:
+                cur.execute(
+                    """
+                    INSERT INTO control.pipeline_metadata (chave, valor, atualizado_em)
+                    VALUES ('contratos_manual_upsert', %s, now())
+                    ON CONFLICT (chave) DO UPDATE
+                        SET valor = EXCLUDED.valor,
+                            atualizado_em = EXCLUDED.atualizado_em;
+                    """,
+                    (f"inserted={real_ins},updated={real_upd}",),
+                )
 
             cur.execute("SELECT count(*) FROM raw.contratos")
             total_final = cur.fetchone()[0]

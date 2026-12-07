@@ -30,3 +30,20 @@ def test_parametro_ano_invalido_retorna_422(client):
     response = client.get("/api/v1/variacao-custo-modalidade", params={"ano_inicio": "abc"})
 
     assert response.status_code == 422
+
+
+def test_filtra_por_tipo_variacao(client):
+    res_acrescimo = client.get("/api/v1/variacao-custo-modalidade", params={"tipo_variacao": "acrescimo"})
+    assert res_acrescimo.status_code == 200
+    body = res_acrescimo.json()
+    assert len(body) == 1
+    assert body[0]["nm_modalidade"] == _MOD_PE_NORM
+    assert body[0]["qt_contratos_com_aditivo"] == 1
+    assert float(body[0]["perc_variacao_ponderada"]) == 12.5
+
+    res_reducao = client.get("/api/v1/variacao-custo-modalidade", params={"tipo_variacao": "reducao"})
+    assert res_reducao.status_code == 200
+    assert res_reducao.json() == []
+
+    res_invalido = client.get("/api/v1/variacao-custo-modalidade", params={"tipo_variacao": "invalido"})
+    assert res_invalido.status_code == 422

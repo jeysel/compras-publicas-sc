@@ -15,5 +15,5 @@ class KpisResumo(BaseModel):
     )
     ultima_atualizacao: date | None = Field(
         None,
-        description="Data da última atualização dos dados (pipeline_metadata ou maior dt_assinatura)",
+        description="Data do último insert/carga (mart_pipeline_metadata / pipeline_metadata, fallback para MAX(dt_assinatura))",
     )
