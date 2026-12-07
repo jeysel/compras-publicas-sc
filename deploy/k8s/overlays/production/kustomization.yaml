@@ -153,7 +153,10 @@ replicas:
 # deaf015 (PR #12): adota sobreposicao de vigencia nos filtros de /segmentos
 # e adiciona selecao ate Top 50 nos rankings de /segmentos, /fornecedores,
 # /aditivos e /orgaos.
+# 524c883: separa acrescimos/reducoes/saldo liquido em /aditivos, documenta
+# variacoes negativas em /qualidade#metodologia e cria marts.mart_pipeline_metadata
+# para o card Ultima atualizacao exibir a data real do ultimo insert.
 images:
   - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
     newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-    newTag: deaf015
+    newTag: 524c883
