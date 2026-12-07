@@ -20,7 +20,7 @@ Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de cont
 
 ```mermaid
 flowchart LR
-    PORTAL["Portal da Transparência SC<br/>(CSV de contratos)"] -->|HEAD ETag + retry/timeout<br/>process_csv.py + quarentena| RAW[("PostgreSQL 17<br/>raw.contratos")]
+    PORTAL["Portal da Transparência SC<br/>(CSV de contratos)"] -->|HEAD ETag + retry/timeout<br/>process_csv.py + quarentena| RAW[("PostgreSQL<br/>raw.contratos")]
     RAW --> STG["dbt: staging<br/>stg_contratos (corte 2016+, flags)<br/>stg_dim_datas (date_spine)"]
     STG --> INT["dbt: intermediate<br/>regras de negócio, macros<br/>e agregações por dimensão"]
     INT --> DIMS[("marts: dims & facts<br/>dim_orgaos · dim_fornecedores<br/>dim_modalidades · dim_ramos<br/>dim_datas · fct_contratos<br/>fct_aditivos · fct_contratos_ramo")]
@@ -36,7 +36,7 @@ flowchart LR
 | **Ingestão** | Bash (`ingest.sh`) + Python (`process_csv.py`) | Verificação por `ETag` com retry/timeout, validação tolerante de schema, reparo de aspas fora de RFC 4180 e quarentena cumulativa |
 | **Warehouse** | PostgreSQL 16 (prod/CI) · 17 (dev local) | Schemas isolados (`raw`, `staging`, `intermediate`, `marts`, `control`) com índices nos marts |
 | **Transformação & Qualidade** | dbt-core 1.9 (`dbt-postgres`) + `sqlfluff` | Modelagem em camadas, macros reutilizáveis (`normalizar_modalidade`, `classificar_ramo_atividade`), `vars` de outliers e testes genéricos/singulares |
-| **Serving & Frontend** | FastAPI + Jinja2 + `psycopg` 3 + Vite/TS/ECharts 6 | 13 páginas analíticas e endpoints `/api/v1/*` com streaming server-side para datasets grandes, observabilidade de atualização e cache TTL |
+| **Serving & Frontend** | FastAPI + Jinja2 + `psycopg` 3 + Vite/TS/ECharts 6 | 7 páginas analíticas e endpoints `/api/v1/*` com streaming server-side para datasets grandes, observabilidade de atualização e cache TTL |
 | **CI/CD & Deploy** | GitHub Actions + GHCR + GitHub Pages + k3s + Argo CD | `dbt build`, `sqlfluff`, testes de integração em PostgreSQL 16 real, testes unitários, build TS/Vite, smoke test e publicação de `dbt docs` |
 
 ---
@@ -84,10 +84,10 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 
 - **Início (`/`):** 6 KPIs executivos (incluindo *Valor contratado* sem outliers e *Última atualização*), gráfico anual de evolução (2016–2026) e principais achados de concentração.
 - **Série Temporal (`/serie-temporal`):** valor contratado mês a mês, variação ano a ano (YoY) e média móvel de 3 anos.
-- **Aditivos (`/aditivos`):** escalada de custo anual (R$ + % médio com linha legal de 25%), variação por modalidade e **Top 20 maiores aditivos** com **exportação CSV**.
-- **Fornecedores (`/fornecedores`):** Top 10 concentração de gasto (estado e por órgão) + distribuição por porte.
-- **Segmentos (`/segmentos`):** Top 10 fornecedores por ramo de atividade + tabela pesquisável de contratos com **exportação CSV**.
-- **Órgãos (`/orgaos`):** diversidade de vencedores em barra empilhada 100% por ano (marcação da Lei 14.133/2021) + perfil e rankings de órgãos.
+- **Aditivos (`/aditivos`):** escalada de custo anual (R$ + % médio com linha legal de 25%), com acréscimos e reduções exibidos separadamente, variação por modalidade e ranking dos **maiores aditivos de acréscimo** (Top 20 por padrão, até Top 50) com **exportação CSV**.
+- **Fornecedores (`/fornecedores`):** concentração de gasto por fornecedor, estado e por órgão (Top 15 por padrão, até Top 50) + distribuição por porte.
+- **Segmentos (`/segmentos`):** ranking de fornecedores por ramo de atividade (Top 15 por padrão, até Top 50) + tabela pesquisável de contratos com **exportação CSV**.
+- **Órgãos (`/orgaos`):** diversidade de vencedores em barra empilhada 100% por ano (marcação da Lei 14.133/2021) + perfil e rankings de órgãos (Top 10 por padrão, até Top 50).
 - **Qualidade (`/qualidade`):** ranking de órgãos por qualidade de dado (com **exportação CSV**) e metodologia completa de tratamento.
 
 ---

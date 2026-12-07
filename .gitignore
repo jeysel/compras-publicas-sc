@@ -82,5 +82,6 @@ pipeline/logs/
 
 # ── Arquivos locais ───────────────────────────────────────────────────────────
 Claude.md
+CLAUDE.md
 PENDENCIA.txt
 Weather-Analytics/postgresql/secrets/
