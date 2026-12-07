@@ -2,7 +2,13 @@ import * as echarts from "echarts";
 import type { components } from "../api-types";
 import { exportarCSV } from "./csv";
 import { setLegendaExclusao } from "./legend";
-import { formatarMoedaBRL, formatarMoedaCompactaBRL, formatarPeriodo, truncarTexto } from "./format";
+import {
+  escaparHtml,
+  formatarMoedaBRL,
+  formatarMoedaCompactaBRL,
+  formatarPeriodo,
+  truncarTexto,
+} from "./format";
 import { isMobileViewport } from "./theme";
 import { criarPaginador } from "./pagination";
 
@@ -137,8 +143,8 @@ export async function renderFornecedorPorSegmentoGrafico(
         tooltip: {
           formatter: (info: unknown) => {
             const p = info as { name?: string; value?: number; data?: { ramo?: string } };
-            const ramoLinha = p.data?.ramo ? `<br/>Ramo: ${p.data.ramo}` : "";
-            return `<strong>${p.name ?? ""}</strong>${ramoLinha}<br/>Valor contratado: <strong>${formatarMoedaBRL(Number(p.value ?? 0))}</strong>`;
+            const ramoLinha = p.data?.ramo ? `<br/>Ramo: ${escaparHtml(p.data.ramo)}` : "";
+            return `<strong>${escaparHtml(p.name)}</strong>${ramoLinha}<br/>Valor contratado: <strong>${formatarMoedaBRL(Number(p.value ?? 0))}</strong>`;
           },
         },
         series: [
@@ -185,8 +191,8 @@ export async function renderFornecedorPorSegmentoGrafico(
             const item = invertido[primeiro?.dataIndex ?? -1];
             if (!item) return "";
             return [
-              `<strong>${item.nm_contratado ?? item.id_contratado}</strong>`,
-              `Ramo: ${item.ramo_atividade}`,
+              `<strong>${escaparHtml(item.nm_contratado ?? item.id_contratado)}</strong>`,
+              `Ramo: ${escaparHtml(item.ramo_atividade)}`,
               `Valor contratado: <strong>${formatarMoedaBRL(Number(item.vl_total ?? 0))}</strong>`,
             ].join("<br/>");
           },

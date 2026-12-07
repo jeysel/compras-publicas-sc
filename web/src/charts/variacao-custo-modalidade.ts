@@ -2,7 +2,7 @@ import * as echarts from "echarts";
 import type { components } from "../api-types";
 import type { TipoVariacao } from "./escalada-custo";
 import type { FiltroAnoIntervalo } from "./filtros";
-import { formatarPercentual, truncarTexto } from "./format";
+import { escaparHtml, formatarPercentual, truncarTexto } from "./format";
 import { criarPaginador } from "./pagination";
 import { isMobileViewport } from "./theme";
 
@@ -139,7 +139,7 @@ export async function renderVariacaoCustoModalidade(
           const item = ordenadoInvertido[idx];
           if (!item) return "";
           return [
-            `<strong>${item.nm_modalidade}</strong>`,
+            `<strong>${escaparHtml(item.nm_modalidade)}</strong>`,
             `Variação ponderada: <strong>${formatarPercentual(Number(item.perc_variacao_ponderada))}</strong>`,
             `Mediana: ${formatarPercentual(Number(item.perc_variacao_mediana))}`,
             `Média aritmética: ${formatarPercentual(Number(item.perc_variacao_media))}`,

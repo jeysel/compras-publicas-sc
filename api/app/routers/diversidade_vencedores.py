@@ -23,17 +23,18 @@ async def get_diversidade_vencedores(
     ano_inicio: int | None = Query(None, description="Ano inicial de ano_abertura (inclusive)"),
     ano_fim: int | None = Query(None, description="Ano final de ano_abertura (inclusive)"),
     limit: int = Query(
-        200_000,
+        500,
         ge=1,
-        le=200_000,
+        le=5_000,
         description=(
-            "Teto de segurança — não é paginação. O frontend consome o dataset completo "
-            "(grão é processo, não é 'top N'); volume real em staging é ~51812 linhas (2026-08-21)."
+            "Quantidade máxima de processos retornados por página (teto de 5.000 para "
+            "proteger memória/banda; o painel consome /diversidade-vencedores/resumo)."
         ),
     ),
+    offset: int = Query(0, ge=0, description="Deslocamento para paginação"),
 ) -> Response:
     conditions = []
-    params: dict = {"limit": limit}
+    params: dict = {"limit": limit, "offset": offset}
     if cod_unidade_gestora is not None:
         conditions.append("cod_unidade_gestora = %(cod_unidade_gestora)s")
         params["cod_unidade_gestora"] = cod_unidade_gestora
@@ -45,12 +46,14 @@ async def get_diversidade_vencedores(
         params["ano_fim"] = ano_fim
 
     where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-    sql = f"SELECT * FROM marts.mart_diversidade_vencedores {where} ORDER BY cod_unidade_gestora, nu_processo LIMIT %(limit)s"
+    sql = (
+        f"SELECT * FROM marts.mart_diversidade_vencedores {where} "
+        "ORDER BY cod_unidade_gestora, nu_processo LIMIT %(limit)s OFFSET %(offset)s"
+    )
 
-    async with get_connection() as conn:
-        async with conn.cursor() as cur:
-            await cur.execute(sql, params)
-            rows = await cur.fetchall()
+    async with get_connection() as conn, conn.cursor() as cur:
+        await cur.execute(sql, params)
+        rows = await cur.fetchall()
 
     # Retorna Response já serializado (bypassa a revalidação/jsonable_encoder
     # do response_model, que duplicava toda a lista em memória — causa do
