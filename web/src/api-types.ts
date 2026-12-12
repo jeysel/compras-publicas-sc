@@ -1119,6 +1119,8 @@ export interface operations {
     get_contratos_temporal_api_v1_contratos_temporal_get: {
         parameters: {
             query?: {
+                /** @description Recorte da série. Os três cobrem os mesmos contratos: sem este filtro todos são devolvidos e não devem ser somados entre si (spec 045). */
+                tp_recorte?: ("Geral" | "Órgão" | "Modalidade") | null;
                 /** @description Código da unidade gestora */
                 cod_unidade_gestora?: string | null;
                 /** @description Modalidade de licitação */
