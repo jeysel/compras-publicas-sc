@@ -1,5 +1,6 @@
 import * as echarts from "echarts";
 import type { components } from "../api-types";
+import { somarValorPorAno } from "./evolucao-anual";
 import { formatarMoedaBRL, formatarMoedaCompactaBRL } from "./format";
 import { isMobileViewport } from "./theme";
 
@@ -16,11 +17,7 @@ export async function renderHomeEvolucao(containerId: string): Promise<void> {
   }
 
   const linhas = (await resposta.json()) as ContratosTemporal[];
-  const porAno = new Map<number, number>();
-  for (const item of linhas) {
-    const atual = porAno.get(item.ano_assinatura) ?? 0;
-    porAno.set(item.ano_assinatura, atual + Number(item.vl_total_atual ?? 0));
-  }
+  const porAno = somarValorPorAno(linhas);
 
   const anos = Array.from(porAno.keys()).sort((a, b) => a - b);
   const valores = anos.map((ano) => porAno.get(ano) ?? 0);

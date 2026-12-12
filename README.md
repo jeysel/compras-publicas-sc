@@ -163,6 +163,7 @@ cd api && pytest -v
 cd web
 npm ci --legacy-peer-deps
 npm run dev        # Vite dev server consumindo a API em localhost:8000
+npm test           # testes unitários (node --test)
 npm run build      # tsc + vite build → api/app/static
 ```
 

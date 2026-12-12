@@ -1,3 +1,5 @@
+from typing import Literal
+
 from fastapi import APIRouter, Query, Response
 from pydantic import TypeAdapter
 
@@ -15,6 +17,13 @@ _adapter = TypeAdapter(list[ContratosTemporal])
     description="Série temporal de valor contratado (mart_contratos_temporal, spec 007/013).",
 )
 async def get_contratos_temporal(
+    tp_recorte: Literal["Geral", "Órgão", "Modalidade"] | None = Query(
+        None,
+        description=(
+            "Recorte da série. Os três cobrem os mesmos contratos: sem este filtro todos são "
+            "devolvidos e não devem ser somados entre si (spec 045)."
+        ),
+    ),
     cod_unidade_gestora: str | None = Query(None, description="Código da unidade gestora"),
     nm_modalidade: str | None = Query(None, description="Modalidade de licitação"),
     ano_inicio: int | None = Query(None, description="Ano inicial do período (inclusive)"),
@@ -31,6 +40,9 @@ async def get_contratos_temporal(
 ) -> Response:
     conditions = []
     params: dict = {"limit": limit}
+    if tp_recorte is not None:
+        conditions.append("tp_recorte = %(tp_recorte)s")
+        params["tp_recorte"] = tp_recorte
     if cod_unidade_gestora is not None:
         conditions.append("cod_unidade_gestora = %(cod_unidade_gestora)s")
         params["cod_unidade_gestora"] = cod_unidade_gestora
