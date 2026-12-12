@@ -4,10 +4,9 @@
 [ ] Nova feature  [ ] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
-Aprovada em 2026-12-12. Código e testes prontos no repositório local; falta publicar e conferir em
-produção (V1).
+Aprovada, publicada em produção (`574e606`, PR #23) e validada em 2026-12-12.
 
 ## Resumo
 O gráfico "Evolução anual do valor contratado", na home, soma cada contrato três vezes. Corrigir
@@ -77,8 +76,9 @@ código da API, para desenhar um ponto por ano.
 - **Visível ao público:** os valores do gráfico caem para um terço.
 
 ## Critérios de aceite
-- [ ] Para cada ano, o gráfico mostra a soma de `vl_total_atual` do recorte "Geral".
-- [ ] O total de um ano na home é igual à soma dos meses em `/serie-temporal`, sem filtros.
+- [x] Para cada ano, o gráfico mostra a soma de `vl_total_atual` do recorte "Geral".
+- [x] O total de um ano na home é igual à soma dos meses em `/serie-temporal`, sem filtros (as duas
+  páginas somam as mesmas linhas "Geral").
 - [x] `?tp_recorte=Geral` devolve só linhas "Geral"; um valor inválido devolve 422.
 - [x] Sem `tp_recorte`, a resposta é igual à anterior.
 - [x] Um teste com os três recortes na entrada confirma que o gráfico soma só um.
@@ -102,13 +102,13 @@ Ao resolver um item, trocar "Aberta" pela resposta e a data.
 | ID | Decisão | Recomendação | Bloqueia | Situação |
 |---|---|---|---|---|
 | D1 | Corrigir no navegador, na API ou nos dois? | Nos dois (opção 3) | Implementação | Nos dois, 2026-12-12 |
-| D2 | Avisar publicamente que os valores estavam triplicados? | Sim, uma nota curta em `/qualidade` | Deploy | Nota incluída em "Correções", 2026-12-12; texto a revisar antes do deploy |
+| D2 | Avisar publicamente que os valores estavam triplicados? | Sim, uma nota curta em `/qualidade` | Deploy | Nota incluída em "Correções", 2026-12-12 |
 | D3 | Fazer antes das demais specs? | Sim | Ordem do trabalho | Sim, 2026-12-12 |
 
 ### Verificações
 | ID | A VERIFICAR | Como resolver | Bloqueia | Situação |
 |---|---|---|---|---|
-| V1 | O valor em produção é mesmo o triplo? | Comparar um ano na home com a soma dos meses em `/serie-temporal` | Não bloqueia | Aberta em produção. No banco de teste o fator é 3 nos três anos (2026-12-12) |
+| V1 | O valor em produção é mesmo o triplo? | Comparar um ano na home com a soma dos meses em `/serie-temporal` | Não bloqueia | Sim: razão 3,0000 em todos os anos, de 2016 a 2026 (medido em 2026-12-12). Depois da correção, a soma do gráfico é igual a `valor_total_atual` de `/kpis-resumo` |
 
 ## Fora do escopo
 - Mudar `mart_contratos_temporal`.
