@@ -261,3 +261,26 @@ docker-compose local).
 - [[030-ingestao-manual-upsert]] e [[039-estrategia-atualizacao-dados-portal]] —
   decisão vigente de ingestão.
 - [[034-fronteira-cobertura-temporal-2016]] — decisão do piso de 2016.
+
+## Conferência em produção (qualquer agente ou script)
+
+Pedido automático aos sites em produção (`curl`, Python, script solto) segue três regras:
+
+- **User-agent `AceiteProducao/1.0`**, sempre. `python-requests`, `curl/7` e user-agent vazio são recusados pelo nginx com 444.
+- **Um pedido por vez, com pelo menos 2 s entre eles.**
+- **Recebeu 403, 429 ou 444: parar e avisar o dono.** Não insistir nem trocar para user-agent de navegador: o bloqueio vale para a rede inteira do dono, inclusive o painel.
+
+```python
+import time, requests
+s = requests.Session()
+s.headers["User-Agent"] = "AceiteProducao/1.0"
+for url in urls:
+    r = s.get(url, timeout=15)
+    if r.status_code in (403, 429, 444):
+        break
+    time.sleep(2)
+```
+
+Com `curl`: `curl -s -A 'AceiteProducao/1.0' --max-time 15 https://contratos-sc.jeysel.dev/` e `sleep 2` entre pedidos.
+
+Motivo: em 26/12/2026, 10 pedidos seguidos com `python-requests` bloquearam o IP do dono no fail2ban (`~/dev/infra/docs/audits/2026-12-26-fail2ban-visitantes.md`).
