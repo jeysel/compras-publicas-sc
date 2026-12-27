@@ -231,26 +231,17 @@ func LoadAndPrepareCSV(csvPath, encoding string) ([]Row, ParseStats, error) {
 	nExpected := len(ExpectedColumns)
 	for i := 1; i < len(lines); {
 		lineNum := i + 1
-		raw := lines[i]
 		stats.TotalLidas++
 
-		rec, parseErr := csvproc.ParseSingleRecord(raw)
+		rec, repaired, next, parseErr := csvproc.NextRecord(lines, i, nExpected)
 		if parseErr != nil || len(rec) != nExpected {
-			repaired := csvproc.RepairEscapedQuotes(raw)
-			repRec, repErr := csvproc.ParseSingleRecord(repaired)
-			if repErr == nil && len(repRec) == nExpected {
-				rec = repRec
-				stats.Reparadas++
-			} else {
-				got := 0
-				if parseErr == nil {
-					got = len(rec)
-				}
-				return nil, ParseStats{}, fmt.Errorf(
-					"linha %d: contagem de campos inválida (esperado %d, obtido %d)",
-					lineNum, nExpected, got,
-				)
-			}
+			return nil, ParseStats{}, fmt.Errorf(
+				"linha %d: contagem de campos inválida (esperado %d, obtido %d)",
+				lineNum, nExpected, len(rec),
+			)
+		}
+		if repaired {
+			stats.Reparadas++
 		}
 
 		converted, err := ConvertRow(rec, lineNum)
@@ -275,7 +266,7 @@ func LoadAndPrepareCSV(csvPath, encoding string) ([]Row, ParseStats, error) {
 		}
 		// Última ocorrência prevalece (spec 030 REQ-9)
 		dedup[k] = converted
-		i++
+		i = next
 	}
 
 	if stats.TotalLidas == 0 {

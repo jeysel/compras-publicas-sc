@@ -194,7 +194,7 @@ ORDER BY vl_variacao DESC LIMIT 10;
  nu_contrato   | nm_contratado                          | vl_original  |   vl_atual    | razao
 ----------------+----------------------------------------+--------------+---------------+--------
  2021CT003318  | CENTRO DE INFORMATICA E AUTOMACAO...    |     77774.74 |  327045892.68 | 4205.0
- 2025CT000867  | 51 113 977 GENI GUERREIRO VIEIRA        |    120000.00 |  108108000.00 |  900.9
+ 2025CT000867  | <microempreendedor A>                   |    120000.00 |  108108000.00 |  900.9
  2020CT004142  | CYCLO X SOLUCOES EM TI LTDA              |     54188.00 |  101909537.23 | 1880.7
  2021CT005537  | NOVA SC SERVICOS TECNICOS LTDA           |   5269653.84 |  212569682.75 |   40.3
  2018CT014810  | NUTRI SAUDE REFEICOES COLETIVAS LTDA     |   1373042.15 |   82333505.74 |   60.0
@@ -211,7 +211,7 @@ FROM marts.mart_escalada_custo WHERE vl_variacao < -100000000 ORDER BY vl_variac
 ----------------------+------------------------------------------+-----------------+----------------+--------------------+--------------------+---------------------------
  CT-00269/2022        | Fraga Construções e Engenharia LTDA       | 23602153155.36  |    5390370.02  | -23596762785.34    | t                  |
  2016CT006428         | WF5 SOLUCOES LTDA                         |  1172160000.00  |     566102.86  |  -1171593897.14    | t                  |
- 2021CT002172         | EDINO VENDRAMI                            |   352252209.59  |     276818.16  |   -351975391.43    | t                  |
+ 2021CT002172         | <fornecedor B>                            |   352252209.59  |     276818.16  |   -351975391.43    | t                  |
  CT-00079/2022/SED    | TOPCOM Construções Ltda.                  |   336546460.00  |    3939286.64  |   -332607173.36    | f                  | t
  2022CT002080         | CENTRO DE INFORMATICA E AUTOMACAO...      |   307934520.00  |          0.00  |   -307934520.00    | f                  |
  2018CT015481         | ORBENK ADMINISTRACAO E SERVICOS LTDA      |   390250209.42  |  112498300.42  |   -277751909.00    | f                  |

@@ -6,7 +6,12 @@
  
 with source as (
  
-    select * from {{ ref('contratos') }}
+    select
+        contratos.*,
+        pessoa_fisica.cod_pessoa_fisica
+    from {{ source('raw', 'contratos') }} as contratos
+    left join {{ ref('stg_codigo_pessoa_fisica') }} as pessoa_fisica
+        on contratos.idcontratado = pessoa_fisica.id_origem
  
 ),
  
@@ -29,12 +34,20 @@ renamed as (
         nuprazo                                     as nu_prazo,
  
         -- ── Contratado (Fornecedor) ──────────────────────────────────────
-        idcontratado                                as id_contratado,
-        contratado                                  as nm_contratado,
+        -- Pessoa física sai com código e nome genérico; nos demais nomes, sai
+        -- o número pessoal que a fonte acrescenta ao de microempreendedores.
+        case
+            when {{ eh_pessoa_fisica('idcontratado') }} then cod_pessoa_fisica
+            else idcontratado
+        end                                         as id_contratado,
+        case
+            when {{ eh_pessoa_fisica('idcontratado') }} then 'Pessoa física'
+            else {{ limpar_identificador_pessoal('contratado', nome=true) }}
+        end                                         as nm_contratado,
  
         -- ── Descrição do Contrato ────────────────────────────────────────
-        resumo                                      as ds_resumo,
-        objeto                                      as ds_objeto,
+        {{ limpar_identificador_pessoal('resumo') }} as ds_resumo,
+        {{ limpar_identificador_pessoal('objeto') }} as ds_objeto,
  
         -- ── Datas ────────────────────────────────────────────────────────
         cast(dtinicio       as date)                as dt_inicio,
@@ -72,15 +85,12 @@ renamed as (
         nmbempublico                                as nm_bem_publico,
         bempublico                                  as fl_bem_publico,
  
-        -- ── Representantes ───────────────────────────────────────────────
-        nmfiscal                                    as nm_fiscal,
-        nmrepcredor                                 as nm_rep_credor,
-        nmrepinterveniente                          as nm_rep_interveniente,
-        nmrepug                                     as nm_rep_ug,
+        -- ── Interveniente ────────────────────────────────────────────────
+        -- Os nomes de fiscais e representantes ficam só em raw.contratos.
         nminterveniente                             as nm_interveniente,
  
         -- ── Local de Execução ────────────────────────────────────────────
-        nmlocalexecucao                             as nm_local_execucao,
+        {{ limpar_identificador_pessoal('nmlocalexecucao') }} as nm_local_execucao,
  
         -- ── Fiscalizador ─────────────────────────────────────────────────
         cdugfiscalizador                            as cod_ug_fiscalizador,
