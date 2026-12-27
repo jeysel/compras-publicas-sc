@@ -153,3 +153,45 @@ func TestRejeitaValorNumericoMalformado(t *testing.T) {
 		t.Fatalf("expected valor numérico inválido error, got %v", err)
 	}
 }
+
+// O portal exporta quebras de linha dentro de campos entre aspas.
+func TestRegistroEmVariasLinhasFisicas(t *testing.T) {
+	longo := "Item 1; com separador" + strings.Repeat("\r\nItem seguinte", 80)
+	for nome, objeto := range map[string]string{
+		"duas linhas":       "Primeira linha\r\nSegunda linha",
+		"linha vazia":       "Primeira linha\r\n\r\nTerceira linha",
+		"mais de 50 linhas": longo,
+	} {
+		t.Run(nome, func(t *testing.T) {
+			csvFile := writeISO8859CSV(t, t.TempDir(), "multi.csv", nil, [][]string{
+				makeRow(map[string]string{"nucontrato": "2026CT0001", "objeto": `"` + objeto + `"`}),
+				makeRow(map[string]string{"nucontrato": "2026CT0002"}),
+			})
+			rows, stats, err := LoadAndPrepareCSV(csvFile, "iso-8859-1")
+			if err != nil {
+				t.Fatalf("erro inesperado: %v", err)
+			}
+			if stats.TotalLidas != 2 || stats.Prontas != 2 || stats.Reparadas != 0 {
+				t.Fatalf("stats = %+v", stats)
+			}
+			want := strings.ReplaceAll(objeto, "\r\n", "\n")
+			if got := rows[0][ColumnIndex("objeto")]; got != want {
+				t.Fatalf("objeto = %q, esperado %q", got, want)
+			}
+			if got := rows[1][ColumnIndex("nucontrato")]; got != "2026CT0002" {
+				t.Fatalf("segundo registro = %v", got)
+			}
+		})
+	}
+}
+
+func TestRejeitaAspaNuncaFechada(t *testing.T) {
+	csvFile := writeISO8859CSV(t, t.TempDir(), "aberta.csv", nil, [][]string{
+		makeRow(map[string]string{"nucontrato": "2026CT0001", "objeto": `"sem fechamento`}),
+		makeRow(map[string]string{"nucontrato": "2026CT0002"}),
+	})
+	_, _, err := LoadAndPrepareCSV(csvFile, "iso-8859-1")
+	if err == nil || !strings.Contains(err.Error(), "linha 2: contagem de campos inválida") {
+		t.Fatalf("esperava erro na linha 2, veio %v", err)
+	}
+}

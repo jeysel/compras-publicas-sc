@@ -15,7 +15,8 @@ import (
 
 const (
 	Delimiter      = ';'
-	maxMultiline   = 50
+	// Maior registro visto em um export real: 62 linhas físicas.
+	maxMultiline   = 500
 	utf8BOM        = "\xef\xbb\xbf"
 )
 
@@ -150,6 +151,36 @@ func ParseSingleRecord(raw string) ([]string, error) {
 	return rec, nil
 }
 
+// NextRecord lê o registro que começa em lines[start]. Um registro pode ocupar
+// várias linhas físicas, porque o portal exporta quebras de linha dentro de
+// campos entre aspas. Aspas escapadas fora da RFC 4180 são reparadas quando a
+// leitura direta falha (repaired = true). next é o índice da linha seguinte ao
+// registro. Se nada fechar com nExpected campos, devolve o resultado da
+// primeira linha isolada, com next = start+1.
+func NextRecord(lines []string, start, nExpected int) (rec []string, repaired bool, next int, err error) {
+	first, firstErr := ParseSingleRecord(lines[start])
+	if firstErr == nil && len(first) == nExpected {
+		return first, false, start + 1, nil
+	}
+	if r, rErr := ParseSingleRecord(RepairEscapedQuotes(lines[start])); rErr == nil && len(r) == nExpected {
+		return r, true, start + 1, nil
+	}
+	// Só uma aspa aberta justifica juntar a linha seguinte.
+	if firstErr != nil {
+		buf := lines[start]
+		for j := start + 1; j < len(lines) && j-start < maxMultiline; j++ {
+			buf += lines[j]
+			if r, rErr := ParseSingleRecord(buf); rErr == nil && len(r) == nExpected {
+				return r, false, j + 1, nil
+			}
+			if r, rErr := ParseSingleRecord(RepairEscapedQuotes(buf)); rErr == nil && len(r) == nExpected {
+				return r, true, j + 1, nil
+			}
+		}
+	}
+	return first, false, start + 1, firstErr
+}
+
 // Process executa a filtragem de colunas, reparo de aspas e isolamento em quarentena,
 // replicando o comportamento de dbt/scripts/process_csv.py (specs 017 e 019).
 func Process(seedFile, downloadedFile, encoding string) (*Result, error) {
@@ -199,47 +230,16 @@ func Process(seedFile, downloadedFile, encoding string) (*Result, error) {
 		raw := dlLines[i]
 		res.Stats.Total++
 
-		rec, parseErr := ParseSingleRecord(raw)
+		rec, repaired, next, parseErr := NextRecord(dlLines, i, nExpected)
 		if parseErr == nil && len(rec) == nExpected {
 			res.Rows = append(res.Rows, projectColumns(rec, indices))
-			res.Stats.OK++
-			i++
-			continue
-		}
-
-		// Tenta reparar aspas escapadas fora de RFC 4180 na linha atual primeiro.
-		repaired := RepairEscapedQuotes(raw)
-		if repRec, repErr := ParseSingleRecord(repaired); repErr == nil && len(repRec) == nExpected {
-			res.Rows = append(res.Rows, projectColumns(repRec, indices))
-			res.Stats.Reparadas++
-			i++
-			continue
-		}
-
-		// Se houve erro de aspa aberta, tenta acumular linhas físicas (quebra embutida em campo citado).
-		if parseErr != nil {
-			matched := false
-			buf := raw
-			for j := i + 1; j < len(dlLines) && j-i < maxMultiline; j++ {
-				buf += dlLines[j]
-				if mlRec, mlErr := ParseSingleRecord(buf); mlErr == nil && len(mlRec) == nExpected {
-					res.Rows = append(res.Rows, projectColumns(mlRec, indices))
-					res.Stats.OK++
-					i = j + 1
-					matched = true
-					break
-				}
-				if mlRep, mlRepErr := ParseSingleRecord(RepairEscapedQuotes(buf)); mlRepErr == nil && len(mlRep) == nExpected {
-					res.Rows = append(res.Rows, projectColumns(mlRep, indices))
-					res.Stats.Reparadas++
-					i = j + 1
-					matched = true
-					break
-				}
+			if repaired {
+				res.Stats.Reparadas++
+			} else {
+				res.Stats.OK++
 			}
-			if matched {
-				continue
-			}
+			i = next
+			continue
 		}
 
 		var reason string
