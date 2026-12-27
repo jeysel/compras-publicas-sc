@@ -115,7 +115,7 @@ const colunasContrato = `
     c.vl_limite_ata::float8,
     c.fl_inativo, c.fl_repetido_outro_sistema, c.fl_recadastrado, c.fl_valor_suspeito, c.fl_depois_do_corte,
     coalesce(outro.nu_contrato, ''), coalesce(outro.slug_contrato, ''),
-    coalesce(conf.texto, ''), ` + regraDeValor
+    coalesce(conf.texto, ''), ` + regraDeValor + `, c.fl_texto_omitido`
 
 // regraDeValor diz qual das regras da spec 021 pôs o valor em conferência.
 const regraDeValor = `
@@ -154,9 +154,10 @@ func hrefContrato(slugOrgao, slugContrato string) string {
 }
 
 // linkOficial aponta para a ficha no Portal da Transparência. O detalhe de obra
-// exige um número interno do SICOP que as tabelas do site não têm.
-func linkOficial(tipo, numero, ug, gestao string) (string, bool) {
-	if tipo == "obra" || numero == "" || ug == "" || gestao == "" {
+// exige um número interno do SICOP que as tabelas do site não têm. Contrato com
+// texto omitido também fica na consulta geral, para não levar a quem o texto protege.
+func linkOficial(omitido bool, tipo, numero, ug, gestao string) (string, bool) {
+	if omitido || tipo == "obra" || numero == "" || ug == "" || gestao == "" {
 		return consultaGeral, false
 	}
 	return consultaGeral + "/extratosigef?nucontratofiltro%5B%5D=" + url.QueryEscape(numero) +
@@ -232,7 +233,7 @@ func lerContratoCom(row pgx.CollectableRow, extras ...any) (Contrato, bool, erro
 		&c.Objeto, &c.Ramo, &c.RamoSlug, &c.Tipo, &c.Assinatura,
 		&c.ValorOriginal, &c.ValorAtual, &c.Diferenca, &c.LimiteAta,
 		&m.inativo, &m.repetido, &m.recadastrado, &m.valor, &m.depois,
-		&m.outroNumero, &m.outroSlug, &m.conferencia, &m.regra,
+		&m.outroNumero, &m.outroSlug, &m.conferencia, &m.regra, &c.TextoOmitido,
 	}
 	if err := row.Scan(append(dest, extras...)...); err != nil {
 		return c, false, err
@@ -246,7 +247,7 @@ func lerContratoCom(row pgx.CollectableRow, extras ...any) (Contrato, bool, erro
 	}
 	c.Fora = m.motivo(c.OrgaoSlug, c.Tipo)
 	var detalhe bool
-	c.LinkOficial, detalhe = linkOficial(c.Tipo, c.Numero, ug, gestao)
+	c.LinkOficial, detalhe = linkOficial(c.TextoOmitido, c.Tipo, c.Numero, ug, gestao)
 	return c, detalhe, nil
 }
 

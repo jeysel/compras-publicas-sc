@@ -96,9 +96,9 @@ func contratoTeste(numero, campos, valores string) string {
 	return fmt.Sprintf(`insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao,
     nm_contratado, raiz_cnpj, cod_fornecedor, fl_pessoa_fisica, ds_objeto, ramo, slug_ramo, tipo_instrumento, sistema_origem, ds_situacao,
     dt_assinatura, ano_assinatura, fl_conta_no_total, fl_depois_do_corte, fl_inativo, fl_repetido_outro_sistema, fl_recadastrado,
-    fl_valor_suspeito, texto_busca, %[2]s)
+    fl_valor_suspeito, fl_texto_omitido, texto_busca, %[2]s)
 select 'X1', '%[1]s', lower('%[1]s'), 'Órgão X', 'orgao-x', 'EMPRESA X LTDA', '99999999', '99999999', false, 'objeto xisto', 'Ramo X',
-    'ramo-x', 'contrato', 'SIGEF', 'Ativo', date '2024-02-01', 2024, true, false, false, false, false, false, lower('%[1]s') || ' empresa x xisto', %[3]s`,
+    'ramo-x', 'contrato', 'SIGEF', 'Ativo', date '2024-02-01', 2024, true, false, false, false, false, false, false, lower('%[1]s') || ' empresa x xisto', %[3]s`,
 		numero, campos, valores)
 }
 
@@ -410,12 +410,51 @@ func TestIntegrationPessoaFisicaEBusca(t *testing.T) {
 	}
 }
 
+// O texto fixo vem pronto da mart; a API não pode levar ao detalhe da fonte.
+func TestIntegrationTextoOmitido(t *testing.T) {
+	const fixo = "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela."
+	const geral = "https://www.transparencia.sc.gov.br/contratos"
+	preparo := []string{
+		contratoTeste("X-S", "cod_gestao, vl_original", "'1', 500"),
+		contratoTeste("X-N", "cod_gestao, vl_original", "'1', 500"),
+		`update marts.mart_contrato set fl_texto_omitido = true, ds_resumo = '` + fixo + `', ds_objeto = '` + fixo + `' where nu_contrato = 'X-S'`,
+	}
+	type ficha struct {
+		Objeto  string `json:"objeto_completo"`
+		Local   string `json:"local_execucao"`
+		Link    string `json:"link_oficial"`
+		Detalhe bool   `json:"detalhe_oficial"`
+		Omitido bool   `json:"texto_omitido"`
+	}
+	h, _ := servidor(t, preparo...)
+	if f := ler[ficha](t, h, "/api/v1/contratos/orgao-x/x-s"); f != (ficha{Objeto: fixo, Link: geral, Omitido: true}) {
+		t.Errorf("ficha com texto omitido = %+v", f)
+	}
+	if f := ler[ficha](t, h, "/api/v1/contratos/orgao-x/x-n"); !f.Detalhe || f.Omitido || f.Link == geral {
+		t.Errorf("ficha comum = %+v", f)
+	}
+	if pagina := pedir(t, h, "/contratos/orgao-x/x-s").Body.String(); strings.Contains(pagina, "extratosigef") {
+		t.Error("a página do contrato leva ao detalhe da fonte")
+	}
+	for _, linha := range strings.Split(pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String(), "\r\n") {
+		if strings.HasPrefix(linha, "X-S;") && (!strings.Contains(linha, fixo) || strings.Contains(linha, "extratosigef")) {
+			t.Errorf("linha do CSV com texto omitido = %s", linha)
+		}
+	}
+	antes := ler[struct {
+		Textos int `json:"textos_omitidos"`
+	}](t, h, "/api/v1/metodologia/resumo")
+	if antes.Textos < 1 {
+		t.Errorf("textos omitidos na metodologia = %d, quero ao menos 1", antes.Textos)
+	}
+}
+
 func TestIntegrationPaginacaoECSV(t *testing.T) {
 	h, _ := servidor(t, `insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao, nm_contratado, fl_pessoa_fisica,
     ds_objeto, ramo, slug_ramo, tipo_instrumento, sistema_origem, dt_assinatura, ano_assinatura, vl_original, fl_conta_no_total, fl_depois_do_corte,
-    fl_inativo, fl_repetido_outro_sistema, fl_recadastrado, fl_valor_suspeito, texto_busca)
+    fl_inativo, fl_repetido_outro_sistema, fl_recadastrado, fl_valor_suspeito, fl_texto_omitido, texto_busca)
 select 'X1', 'X-' || n, 'x-' || n, 'Órgão X', 'orgao-x', '=SOMA(A1)', false, 'objeto; com "aspas"', 'Ramo X', 'ramo-x', 'contrato', 'SIGEF',
-    date '2024-02-01', 2024, 10.50, true, false, false, false, false, false, 'x' from generate_series(1, 120) as n`)
+    date '2024-02-01', 2024, 10.50, true, false, false, false, false, false, false, 'x' from generate_series(1, 120) as n`)
 	um, tres := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x"), ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&pagina=3")
 	if len(um.Itens) != 50 || len(tres.Itens) != 20 || um.Total.Registros != 120 || um.Total.Valor != 1260 {
 		t.Errorf("páginas de %d e %d, total %+v", len(um.Itens), len(tres.Itens), um.Total)

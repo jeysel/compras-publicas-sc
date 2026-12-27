@@ -104,6 +104,7 @@ type Contrato struct {
 	LimiteAta     *float64 `json:"limite_ata"`
 	Fora          *Motivo  `json:"fora_das_somas,omitempty"`
 	LinkOficial   string   `json:"link_oficial"`
+	TextoOmitido  bool     `json:"texto_omitido" doc:"O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado"`
 }
 
 type Ficha struct {
@@ -288,12 +289,13 @@ type EmConferencia struct {
 }
 
 type Metodologia struct {
-	Corte         Corte           `json:"corte"`
-	Registros     int64           `json:"registros"`
-	NaSoma        int64           `json:"na_soma"`
-	DepoisDoCorte int64           `json:"depois_do_corte"`
-	Regras        []RegraFora     `json:"regras" nullable:"false" doc:"Cada registro conta em uma regra só"`
-	RegrasValor   []RegraFora     `json:"regras_de_valor" nullable:"false"`
-	EmConferencia []EmConferencia `json:"em_conferencia" nullable:"false"`
-	Destaques     []Destaque      `json:"destaques" nullable:"false"`
+	Corte          Corte           `json:"corte"`
+	Registros      int64           `json:"registros"`
+	NaSoma         int64           `json:"na_soma"`
+	DepoisDoCorte  int64           `json:"depois_do_corte"`
+	TextosOmitidos int64           `json:"textos_omitidos" doc:"Contratos de atendimento a uma pessoa, com o texto omitido"`
+	Regras         []RegraFora     `json:"regras" nullable:"false" doc:"Cada registro conta em uma regra só"`
+	RegrasValor    []RegraFora     `json:"regras_de_valor" nullable:"false"`
+	EmConferencia  []EmConferencia `json:"em_conferencia" nullable:"false"`
+	Destaques      []Destaque      `json:"destaques" nullable:"false"`
 }

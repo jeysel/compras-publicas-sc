@@ -137,7 +137,8 @@ export function contrato(): void {
       h("p", { class: "observacao", style: "margin-top:28px" },
         "Empenhos e pagamentos não estão neste site. ",
         h("a", { href: d.link_oficial }, d.detalhe_oficial ? "Ver este contrato no Portal da Transparência" : "Abrir a consulta de contratos do Portal da Transparência"),
-        d.detalhe_oficial ? "." : `. O link direto para obras não está disponível: procure pelo número ${d.numero}.`));
+        d.detalhe_oficial ? "." : d.texto_omitido ? ". O link não leva a este contrato, para proteger a identidade da pessoa atendida."
+          : `. O link direto para obras não está disponível: procure pelo número ${d.numero}.`));
   });
 }
 

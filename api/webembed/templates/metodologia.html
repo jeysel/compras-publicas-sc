@@ -34,7 +34,7 @@
 <section id="valores">
   <h2>2. Qual valor usamos</h2>
   <dl>
-    <dt>Valor original</dt><dd>O valor na assinatura. É a medida usada em todas as somas, médias e listas dos maiores, porque é a única que não muda com o tempo e permite comparar um ano com outro.</dd>
+    <dt>Valor original</dt><dd>O valor na assinatura. É a medida usada em todas as somas, médias e listas dos maiores, porque é a que menos muda com o tempo e permite comparar um ano com outro. A fonte às vezes registra ali um valor já com aditivos.</dd>
     <dt>Valor atual</dt><dd>O valor depois de prorrogações, reajustes, acréscimos e reduções. Aparece na ficha do contrato e nas abas Aumentos e Reduções.</dd>
     <dt>Limite da ata</dt><dd>O máximo que pode ser comprado com uma ata de registro de preço. Não é gasto nem compromisso, por isso nunca entra nas somas.</dd>
     <dt>Empenhado</dt><dd>O dinheiro reservado no orçamento para o contrato. Não está neste site.</dd>
@@ -67,19 +67,20 @@
 
 <section id="destaques">
   <h2>5. Como os destaques são conferidos</h2>
-  <p>A página inicial mostra o maior contrato, o maior fornecedor e o maior aumento. Antes de publicar, uma pessoa confere o primeiro colocado em outra fonte. Se ele ainda não foi conferido, o destaque some da página. O segundo colocado nunca é promovido a maior.</p>
+  <p>A página inicial mostra o maior contrato, o maior fornecedor e o maior aumento. O primeiro colocado é conferido na página do contrato no portal, no Diário Oficial ou em notícia da licitação. A fonte usada aparece na tabela. Se ele ainda não foi conferido, o destaque some da página. O segundo colocado nunca é promovido a maior.</p>
   <div id="tabela-destaques"></div>
 </section>
 
 <section id="ramo">
   <h2>6. Ramo de atividade</h2>
   <p>A fonte não informa o ramo. O site classifica cada contrato por palavras do texto do objeto, com regras escritas à mão. O que não casa com nenhuma regra fica em "Outros".</p>
-  <p>Na primeira medida, com uma amostra de contratos rotulados à mão, a regra acertou 84,2%. Depois as regras foram ajustadas com a mesma amostra, e o acerto nela subiu para 92,6%. Esse segundo número é otimista, porque a amostra que corrigiu as regras é a mesma que as avaliou.</p>
+  <p>Na primeira medida, com uma amostra de contratos lidos e rotulados por um agente de IA, sem ver a resposta da regra, o acerto foi de 84,2%. Depois as regras foram ajustadas com a mesma amostra, e o acerto nela subiu para 92,6%. Esse segundo número é otimista, porque a amostra que corrigiu as regras é a mesma que as avaliou.</p>
 </section>
 
 <section id="pessoas">
   <h2>7. Pessoas físicas</h2>
-  <p>Contratos com pessoas físicas, como aluguel de imóvel, entram nas somas, mas aparecem só como "Pessoa física". O interesse público está no gasto do Estado, não em montar o histórico de alguém. Elas não têm página, não entram em listas de maiores e não podem ser buscadas pelo nome. Uma busca com 11 dígitos não consulta nada.</p>
+  <p>Contratos com pessoas físicas, como aluguel de imóvel, entram nas somas, mas aparecem só como "Pessoa física". O interesse público está no gasto do Estado, não em montar o histórico de alguém. Elas não têm página, não entram em listas de maiores e não podem ser buscadas pelo nome. Uma busca com 11 dígitos não consulta nada. Quando o texto do próprio contrato traz o nome da pessoa contratada, o nome é trocado por "[removido]".</p>
+  <p>Alguns contratos pagam o atendimento de uma pessoa determinada: internação, acolhimento, tratamento por ordem judicial ou funeral. Na fonte, o texto pode trazer nome, iniciais, data de nascimento, diagnóstico ou número do processo judicial. Nesses contratos, o site troca o resumo e o objeto inteiros por um aviso, deixa o local em branco e leva à consulta geral do portal. Valor, órgão, empresa e data continuam visíveis, e o contrato entra nas somas como os outros. Hoje são <strong id="textos-omitidos">alguns</strong> contratos. A escolha é feita por regras automáticas e, na dúvida, o texto é omitido. Nos demais contratos, só o número de processo judicial é trocado por "[removido]".</p>
 </section>
 
 <section id="limites">

@@ -29,8 +29,8 @@ usasse.
    atual aparece só na ficha do contrato e nas abas de aumentos e reduções.
 4. **Barras e mapa em HTML e CSS**, sem biblioteca de gráficos.
 5. **Só fatos na tela.** Valor que sai da conta aparece como "valor em conferência",
-   com o motivo e o link da fonte. Os destaques só aparecem depois de conferidos em
-   outra fonte, e o segundo colocado nunca ocupa o lugar do primeiro.
+   com o motivo e o link da fonte. Os destaques só aparecem depois de conferidos na
+   página do contrato no portal, no Diário Oficial ou em notícia da licitação, e o segundo colocado nunca ocupa o lugar do primeiro.
 
 ## Alternativas descartadas
 

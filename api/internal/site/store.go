@@ -338,8 +338,8 @@ func (s *Store) Metodologia(ctx context.Context) (Metodologia, error) {
 			return m, err
 		}
 		err = s.pool.QueryRow(ctx, `select count(*), count(*) filter (where `+naSoma+`),
-    count(*) filter (where c.fl_conta_no_total and c.fl_depois_do_corte)
-from marts.mart_contrato as c`).Scan(&m.Registros, &m.NaSoma, &m.DepoisDoCorte)
+    count(*) filter (where c.fl_conta_no_total and c.fl_depois_do_corte), count(*) filter (where c.fl_texto_omitido)
+from marts.mart_contrato as c`).Scan(&m.Registros, &m.NaSoma, &m.DepoisDoCorte, &m.TextosOmitidos)
 		if err != nil {
 			return m, err
 		}
@@ -372,7 +372,7 @@ from marts.mart_contrato as c`).Scan(&m.Registros, &m.NaSoma, &m.DepoisDoCorte)
 		}
 		rows, err := s.pool.Query(ctx, `select c.nu_contrato, c.slug_orgao, c.slug_contrato, c.nm_orgao, c.tipo_instrumento,
     c.cod_unidade_gestora, coalesce(c.cod_gestao, ''), k.texto, coalesce(k.fonte, ''),
-    coalesce(to_char(k.dt_conferencia, 'YYYY-MM-DD'), '')
+    coalesce(to_char(k.dt_conferencia, 'YYYY-MM-DD'), ''), c.fl_texto_omitido
 from marts.mart_conferencia as k
 inner join marts.mart_contrato as c on k.chave = c.cod_unidade_gestora || '|' || c.nu_contrato
 where k.tipo = 'valor_excluido'
@@ -384,9 +384,10 @@ limit 100`)
 		if m.EmConferencia, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (EmConferencia, error) {
 			var e EmConferencia
 			var so, sc, tipo, ug, gestao string
-			err := row.Scan(&e.Numero, &so, &sc, &e.Orgao, &tipo, &ug, &gestao, &e.Motivo, &e.Fonte, &e.Data)
+			var omitido bool
+			err := row.Scan(&e.Numero, &so, &sc, &e.Orgao, &tipo, &ug, &gestao, &e.Motivo, &e.Fonte, &e.Data, &omitido)
 			e.Href = hrefContrato(so, sc)
-			e.LinkOficial, _ = linkOficial(tipo, e.Numero, ug, gestao)
+			e.LinkOficial, _ = linkOficial(omitido, tipo, e.Numero, ug, gestao)
 			return e, err
 		}); err != nil {
 			return m, err

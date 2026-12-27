@@ -68,6 +68,10 @@ visual em 390, 768 e 1280 px, nos dois temas.
   contratos, empresas ou órgãos. (int: `PessoaFisicaEBusca`)
 - R18: THE SYSTEM SHALL não gravar no log o texto buscado. (int: `PessoaFisicaEBusca`)
 
+- R26: WHEN o contrato tem `fl_texto_omitido`, THE SYSTEM SHALL mostrar só o texto fixo
+  em lista, ficha, título, busca e CSV, levar à consulta geral do portal e informar na
+  Metodologia quantos são. (int: `TextoOmitido`)
+
 ### Telas
 - R19: THE SYSTEM SHALL gerar os títulos a partir dos dados, com frase para alta,
   queda, estabilidade (variação menor que 2%) e texto neutro de reserva. (web: `frases`)

@@ -120,11 +120,14 @@ func TestCampoCSV(t *testing.T) {
 }
 
 func TestLinkOficial(t *testing.T) {
-	link, detalhe := linkOficial("contrato", "2020CT004883", "540096", "54096")
+	link, detalhe := linkOficial(false, "contrato", "2020CT004883", "540096", "54096")
 	if !detalhe || link != "https://www.transparencia.sc.gov.br/contratos/extratosigef?nucontratofiltro%5B%5D=2020CT004883&unidadegestorafiltro%5B%5D=540096&gestaofiltro%5B%5D=54096" {
 		t.Errorf("link SIGEF = %s", link)
 	}
-	if link, detalhe = linkOficial("obra", "CT-1/2026", "1", "1"); detalhe || link != consultaGeral {
+	if link, detalhe = linkOficial(false, "obra", "CT-1/2026", "1", "1"); detalhe || link != consultaGeral {
 		t.Errorf("link de obra = %s", link)
+	}
+	if link, detalhe = linkOficial(true, "contrato", "2020CT004883", "540096", "54096"); detalhe || link != consultaGeral {
+		t.Errorf("link de contrato com texto omitido = %s", link)
 	}
 }

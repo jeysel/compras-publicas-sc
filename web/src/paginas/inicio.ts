@@ -25,7 +25,7 @@ function destaques(home: Home): void {
         h("p", { class: "grande" }, `${d.tipo === "maior_aumento" ? "+\u00a0" : ""}${reais(d.valor)}`),
         h("p", { class: "nome" }, link(d.href, d.nome)),
         h("p", { class: "nota" }, d.texto))),
-    h("p", { class: "nota destaques-nota" }, `Conferidos em outra fonte em ${data(home.destaques[0]?.conferido_em ?? "")}. `, link("/metodologia#destaques", "Como conferimos")));
+    h("p", { class: "nota destaques-nota" }, `Conferidos na fonte indicada em ${data(home.destaques[0]?.conferido_em ?? "")}. `, link("/metodologia#destaques", "Como conferimos")));
 }
 
 function orgaos(home: Home): HTMLElement {

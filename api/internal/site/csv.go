@@ -270,11 +270,11 @@ func linhaContrato(rows pgx.Rows, e *escritorCSV) error {
 		slugO, slugC, numero, ug, gestao, orgao, fornecedor, raiz   string
 		objeto, ramo, slugRamo, tipo, assinatura, situacao, sistema string
 		original, atual, diferenca, limite                          *string
-		pessoa                                                      bool
+		pessoa, omitido                                             bool
 	)
 	if err := rows.Scan(&slugO, &slugC, &numero, &ug, &gestao, &orgao, &fornecedor, &raiz, &pessoa, &objeto, &ramo, &slugRamo,
 		&tipo, &assinatura, &original, &atual, &diferenca, &limite, &m.inativo, &m.repetido, &m.recadastrado, &m.valor, &m.depois,
-		&m.outroNumero, &m.outroSlug, &m.conferencia, &m.regra, &situacao, &sistema); err != nil {
+		&m.outroNumero, &m.outroSlug, &m.conferencia, &m.regra, &omitido, &situacao, &sistema); err != nil {
 		return err
 	}
 	if pessoa {
@@ -284,7 +284,7 @@ func linhaContrato(rows pgx.Rows, e *escritorCSV) error {
 	if fora := m.motivo(slugO, tipo); fora != nil {
 		entra, texto = "não", fora.Texto
 	}
-	link, _ := linkOficial(tipo, numero, ug, gestao)
+	link, _ := linkOficial(omitido, tipo, numero, ug, gestao)
 	e.linha(numero, orgao, ug, fornecedor, raiz, objeto, ramo, tipo, situacao, assinatura,
 		dinheiroCSV(original), dinheiroCSV(atual), dinheiroCSV(diferenca), dinheiroCSV(limite), entra, texto, sistema, link)
 	return nil

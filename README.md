@@ -100,7 +100,7 @@ API em Python/FastAPI → API em Go, medidas em 12/12/2026:
 
 | Página | Pergunta |
 |---|---|
-| **Início** (`/`) | Quanto o Estado contratou este ano? Comparação com o mesmo período do ano anterior, um bloco por contrato de R$ 10 milhões ou mais, três destaques conferidos em outra fonte, evolução anual e órgãos que mais contratam |
+| **Início** (`/`) | Quanto o Estado contratou este ano? Comparação com o mesmo período do ano anterior, um bloco por contrato de R$ 10 milhões ou mais, três destaques conferidos na fonte indicada, evolução anual e órgãos que mais contratam |
 | **Órgãos** (`/orgaos`, `/orgaos/{slug}`) | Quem compra? Total, contrato típico e maior contrato por ano, com a página de cada órgão |
 | **Fornecedores** (`/fornecedores`, `/fornecedores/{raiz}`) | Quem fornece? Empresas com matriz e filiais somadas pela raiz do CNPJ. Pessoas físicas não aparecem |
 | **Contratos** (`/contratos`, `/contratos/{ug}/{slug}`) | O que foi contratado e o que mudou? Busca, filtros na URL, aumentos, reduções e a ficha de cada contrato |

@@ -675,6 +675,8 @@ export interface components {
             raiz_cnpj?: string;
             ramo: string;
             ramo_slug: string;
+            /** @description O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado */
+            texto_omitido: boolean;
             /** @enum {string} */
             tipo: "contrato" | "autorizacao" | "obra" | "ata";
             /**
@@ -919,6 +921,8 @@ export interface components {
             /** @enum {string} */
             sistema: "SIGEF" | "SICOP";
             situacao: string;
+            /** @description O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado */
+            texto_omitido: boolean;
             /** @enum {string} */
             tipo: "contrato" | "autorizacao" | "obra" | "ata";
             /**
@@ -1158,6 +1162,11 @@ export interface components {
             /** @description Cada registro conta em uma regra só */
             regras: components["schemas"]["RegraFora"][];
             regras_de_valor: components["schemas"]["RegraFora"][];
+            /**
+             * Format: int64
+             * @description Contratos de atendimento a uma pessoa, com o texto omitido
+             */
+            textos_omitidos: number;
         };
         Modalidade: {
             nm_modalidade: string;
