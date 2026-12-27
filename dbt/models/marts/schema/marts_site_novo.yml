@@ -1,0 +1,257 @@
+version: 2
+
+# Tabelas do site novo (spec 051). As telas somam só o que tem fl_conta_no_total.
+models:
+  - name: mart_corte
+    description: >
+      Uma linha com a data de carga de cada sistema e o corte das comparações entre anos.
+    columns:
+      - name: dt_carga_sigef
+        description: "Última carga com registros do SIGEF; nula se a base não tem nenhum"
+      - name: dt_carga_sicop
+        description: "Última carga com registros do SICOP; nula se a base não tem nenhum"
+      - name: dt_corte
+        description: "A menor das duas; as somas do ano corrente param nela"
+        tests: [not_null]
+      - name: ano_corte
+        description: "Ano do corte, o que aparece como incompleto"
+        tests: [not_null]
+      - name: dt_corte_ano_anterior
+        description: "Mesmo dia no ano anterior"
+        tests: [not_null]
+
+  - name: mart_contrato
+    description: >
+      Um contrato por linha: ficha, lista e busca do site.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [slug_orgao, slug_contrato]
+    columns:
+      - name: slug_contrato
+        description: "Trecho de endereço, único dentro do órgão"
+        tests: [not_null]
+      - name: slug_orgao
+        description: "Trecho de endereço do órgão"
+        tests: [not_null]
+      - name: cod_fornecedor
+        description: "Raiz do CNPJ ou, sem CNPJ, o código da fonte; nulo para pessoa física"
+      - name: ramo
+        description: "Ramo de atividade"
+        tests: [not_null]
+      - name: vl_original
+        description: "Valor na assinatura: a medida oficial entre anos. Nulo em ata"
+      - name: vl_atual
+        description: "Valor com aditivos. Nulo em ata"
+      - name: vl_limite_ata
+        description: "Limite de compra da ata de registro de preços; nunca é somado a contrato"
+      - name: vl_atual_recente
+        description: "No recadastro, o valor atual do registro mais recente, quando comparável"
+      - name: vl_diferenca
+        description: "Quanto o valor mudou desde a assinatura; nulo em ata, valor suspeito e recadastro"
+      - name: fl_conta_no_total
+        description: "Entra nas somas: não é ata, inativo, repetido, recadastro nem valor suspeito"
+        tests: [not_null]
+      - name: fl_depois_do_corte
+        description: "Assinado depois do corte: aparece na lista e fica fora das somas do ano"
+        tests: [not_null]
+      - name: fl_repetido_outro_sistema
+        description: "Mesma obra já lançada no SICOP"
+        tests: [not_null]
+      - name: fl_recadastrado
+        description: "Recadastro do contrato em nu_contrato_principal"
+        tests: [not_null]
+      - name: fl_aditivo_inconsistente
+        description: "Só informativo: o valor aditado da fonte não fecha com a diferença"
+      - name: texto_busca
+        description: "Texto em minúsculas e sem acento, com índice de trigramas"
+
+  - name: mart_ano
+    description: >
+      Contratos por ano e tipo, com o mesmo período do corte para comparação.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ano, tipo_instrumento]
+    columns:
+      - name: ano
+        description: "Ano da assinatura"
+        tests: [not_null]
+      - name: tipo_instrumento
+        description: "ata, autorizacao, obra ou contrato"
+        tests: [not_null]
+      - name: vl_original
+        description: "Soma do valor original; nula nas atas"
+      - name: vl_limite_ata
+        description: "Soma do limite das atas; nula nos demais"
+      - name: vl_original_mesmo_periodo
+        description: "Soma de 1º de janeiro até o dia e o mês do corte"
+      - name: fl_incompleto
+        description: "Ano do corte"
+        tests: [not_null]
+
+  - name: mart_orgao
+    description: >
+      Um órgão por linha.
+    columns:
+      - name: cod_unidade_gestora
+        description: "Código da unidade gestora"
+        tests: [not_null, unique]
+      - name: slug_orgao
+        description: "Trecho de endereço"
+        tests: [not_null, unique]
+      - name: fl_ativo
+        description: "Assinou contrato nos 24 meses anteriores ao corte"
+        tests: [not_null]
+      - name: qt_registros
+        description: "Tudo o que está na base"
+      - name: qt_contratos
+        description: "O que entra nas somas"
+
+  - name: mart_orgao_ano
+    description: >
+      Totais de cada órgão por ano.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, ano]
+    columns:
+      - name: vl_original
+        description: "Soma do valor original"
+      - name: vl_mediana
+        description: "Mediana do valor original"
+      - name: vl_maior_contrato
+        description: "Maior valor original do ano"
+
+  - name: mart_fornecedor
+    description: >
+      Um fornecedor por linha, juntando matriz e filiais. Pessoa física fica fora.
+    columns:
+      - name: cod_fornecedor
+        description: "Raiz do CNPJ ou código da fonte"
+        tests: [not_null, unique]
+      - name: nm_fornecedor
+        description: "Nome no contrato mais recente"
+        tests: [not_null]
+
+  - name: mart_fornecedor_ano
+    description: >
+      Totais de cada fornecedor por ano.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_fornecedor, ano]
+    columns:
+      - name: qt_orgaos
+        description: "Órgãos distintos que contrataram no ano"
+      - name: dt_primeira_assinatura
+        description: "Primeira assinatura do ano"
+
+  - name: mart_home
+    description: >
+      Linhas prontas da página inicial: total, faixas, órgãos e destaques.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [bloco, ordem]
+    columns:
+      - name: bloco
+        description: "total, faixa, orgao ou destaque"
+        tests: [not_null]
+      - name: chave
+        description: "Identifica a linha dentro do bloco"
+        tests: [not_null]
+      - name: ds_conferencia
+        description: "Texto da conferência, só quando ela é do mesmo contrato em destaque"
+
+  - name: mart_conferencia
+    description: >
+      O que foi conferido fora da base, com fonte e data.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [tipo, chave]
+    columns:
+      - name: fonte
+        description: "Onde foi conferido"
+        tests: [not_null]
+      - name: dt_conferencia
+        description: "Data da conferência"
+        tests: [not_null]
+
+unit_tests:
+  - name: mart_contrato_valores_e_total
+    description: >
+      Ata só tem limite; suspeito, repetido, recadastro e inativo não contam; o
+      aumento do recadastro usa o registro recente; pessoa física não tem código.
+    model: mart_contrato
+    given:
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000001", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 150, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000002", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "ata", vl_original: 100, vl_atual: 20, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000003", id_contratado: "PF-000001", nm_contratado: "X", raiz_cnpj: null, fl_pessoa_fisica: true, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000004", id_contratado: "EX 123", nm_contratado: "X", raiz_cnpj: null, fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 900, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: true}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 150, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 130, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 400, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "CT 1", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "obra", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: true, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "CT-1", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "obra", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+      - input: ref('int_contratos_repetidos')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", nu_contrato_sicop: "CT-1"}
+      - input: ref('int_contratos_recadastro')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", nu_contrato_principal: "2020CT000006", fl_recadastrado: false, vl_atual_recente: 400}
+          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", nu_contrato_principal: "2020CT000006", fl_recadastrado: true, vl_atual_recente: 400}
+      - input: ref('int_orgaos')
+        rows:
+          - {cod_unidade_gestora: "1", nm_orgao: "Órgão", slug_orgao: "orgao"}
+      - input: ref('int_contratos_ramo')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000001", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000002", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000003", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000004", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CT 1", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CT-1", ramo: "Outros", slug_ramo: "outros"}
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06"}
+    expect:
+      rows:
+        - {nu_contrato: "2020CT000001", slug_contrato: "2020ct000001", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: true}
+        - {nu_contrato: "2020CT000002", slug_contrato: "2020ct000002", cod_fornecedor: "12345678", vl_original: null, vl_limite_ata: "100.00", vl_diferenca: null, fl_conta_no_total: false}
+        - {nu_contrato: "2020CT000003", slug_contrato: "2020ct000003", cod_fornecedor: null, vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true}
+        - {nu_contrato: "2020CT000004", slug_contrato: "2020ct000004", cod_fornecedor: "ex-123", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false}
+        - {nu_contrato: "2020CT000005", slug_contrato: "2020ct000005", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: false}
+        - {nu_contrato: "2020CT000006", slug_contrato: "2020ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "300.00", fl_conta_no_total: true}
+        - {nu_contrato: "2021CT000006", slug_contrato: "2021ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false}
+        - {nu_contrato: "CT 1", slug_contrato: "ct-1", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: false}
+        - {nu_contrato: "CT-1", slug_contrato: "ct-1-2", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true}
+
+  - name: mart_ano_respeita_o_corte
+    description: >
+      O ano do corte para nele; o mesmo período do ano anterior vai até o mesmo
+      dia; a ata fica em linha própria e fora da soma.
+    model: mart_ano
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06", ano_corte: 2026}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "A", tipo_instrumento: "contrato", ano_assinatura: 2025, dt_assinatura: "2025-03-01", vl_original: 100, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "B", tipo_instrumento: "contrato", ano_assinatura: 2025, dt_assinatura: "2025-12-20", vl_original: 50, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "C", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-12-06", vl_original: 30, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "D", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-12-07", vl_original: 999, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "E", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-01-01", vl_original: 999, vl_limite_ata: null, fl_conta_no_total: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "F", tipo_instrumento: "ata", ano_assinatura: 2026, dt_assinatura: "2026-02-01", vl_original: null, vl_limite_ata: 700, fl_conta_no_total: false, fl_inativo: false, fl_valor_suspeito: false}
+    expect:
+      rows:
+        - {ano: 2025, tipo_instrumento: "contrato", qt_contratos: 2, vl_original: "150", vl_limite_ata: null, qt_mesmo_periodo: 1, vl_original_mesmo_periodo: "100", fl_incompleto: false}
+        - {ano: 2026, tipo_instrumento: "contrato", qt_contratos: 1, vl_original: "30", vl_limite_ata: null, qt_mesmo_periodo: 1, vl_original_mesmo_periodo: "30", fl_incompleto: true}
+        - {ano: 2026, tipo_instrumento: "ata", qt_contratos: 1, vl_original: null, vl_limite_ata: "700", qt_mesmo_periodo: 1, vl_original_mesmo_periodo: null, fl_incompleto: true}

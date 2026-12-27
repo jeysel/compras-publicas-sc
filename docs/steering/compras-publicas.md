@@ -81,6 +81,22 @@ mart_diversidade_vencedores · mart_escalada_custo
 control.pipeline_metadata ──► mart_pipeline_metadata
 ```
 
+Tabelas do site novo ([[051-modelo-dados-site-novo]]), que o site atual não lê:
+
+```
+stg_excecao_valor ──► stg_contratos ──► int_contratos_repetidos ──► int_contratos_recadastro
+                            │                    │                          │
+                            ├─► int_orgaos       │                          │
+                            ├─► int_contratos_ramo                          │
+control.pipeline_metadata ──┴─► mart_corte       │                          │
+                                     │           │                          │
+                                     └──► mart_contrato ◄───────────────────┘
+                                               │
+     mart_ano · mart_orgao · mart_orgao_ano · mart_fornecedor · mart_fornecedor_ano
+                                               │
+                       mart_conferencia ──► mart_home
+```
+
 `mart_pipeline_metadata` espelha a data da última carga para o schema
 `marts`, para a API lê-la sem permissão no schema `control`.
 
@@ -91,15 +107,35 @@ calendário começa antes do piso de 2016 de propósito (spec 020 não é a
 mesma decisão que a spec 034 — a dimensão cobre o range, o corte de dado
 real é feito em `stg_contratos`).
 
+### O que entra nas somas do site novo
+
+`mart_contrato.fl_conta_no_total` é a única porta. Fica fora:
+
+| O que sai | Por quê | Onde aparece |
+|---|---|---|
+| Ata de registro de preços | É limite de compra; o valor está em `vl_limite_ata` | Lista e ficha |
+| Registro inativo | A fonte marca no próprio número | Lista e ficha |
+| Repetido entre sistemas | A mesma obra está no SICOP, que fica | "Já contado em …" (`nu_contrato_outro_sistema`) |
+| Recadastro | O contrato ganhou número novo em outro exercício; fica o mais antigo | "Recadastro do contrato …" (`nu_contrato_principal`) |
+| Valor suspeito | Limiares da spec 021 e a lista conferida em `stg_excecao_valor` | Lista e ficha |
+
+- A medida oficial entre anos é `vl_original`. `vl_diferenca` diz quanto mudou.
+- O ano corrente para em `mart_corte.dt_corte`, a menor data de carga entre SIGEF
+  e SICOP, e é comparado com o mesmo período do ano anterior. O contrato assinado
+  depois dela está na lista (`fl_depois_do_corte`) e não nas somas.
+- A regra do recadastro é uma aproximação: caso sem número de documento
+  comparável continua contando. O texto da metodologia do site novo tem de dizer
+  isso.
+
 ## Schemas Postgres em produção
 
 | Schema | Origem | Conteúdo |
 |--------|--------|----------|
 | `raw` | upsert manual (`ingest upsert`); no CI e no ambiente local, seed fictício | `contratos` — histórico completo recebido até hoje, incluindo a cauda pré-2016 não exposta |
 | `staging` | dbt (view) | `stg_contratos` (corta `ano_assinatura < 2016` e limpa identificador pessoal), `stg_dim_datas`; `stg_codigo_pessoa_fisica` é tabela |
-| `intermediate` | dbt (view) | agregações por órgão/fornecedor/modalidade/ramo, concentração de fornecedor, evolução anual — base para as marts, não consumido direto pela API |
-| `marts` | dbt (table) | dimensões (`dim_*`), fatos (`fct_*`), as 4 marts analíticas e `mart_pipeline_metadata`; é o único schema que a API consulta |
-| `control` | CLI `ingest` | `pipeline_metadata` — registro da última carga, fora do dbt |
+| `intermediate` | dbt (view) | agregações por órgão/fornecedor/modalidade/ramo, concentração de fornecedor, evolução anual; `int_contratos_ramo`, `int_contratos_repetidos`, `int_contratos_recadastro` e `int_orgaos` são tabelas — base para as marts, não consumido direto pela API |
+| `marts` | dbt (table) | dimensões (`dim_*`), fatos (`fct_*`), as 4 marts analíticas, `mart_pipeline_metadata` e as tabelas do site novo; é o único schema que a API consulta |
+| `control` | CLI `ingest` | `pipeline_metadata` — registro da última carga, fora do dbt; `carga_sigef` e `carga_sicop` guardam a data de cada sistema e só mudam quando o arquivo traz registros dele. O `dbt run` cria as duas se faltarem |
 
 ## Ingestão — manual, sem cron automático
 
