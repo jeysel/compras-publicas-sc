@@ -4,6 +4,8 @@ package sink
 
 import (
 	"context"
+	"fmt"
+	"strings"
 	"testing"
 
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/normalizer"
@@ -71,5 +73,69 @@ func TestPostgresSinkUpsertIdempotenteEDryRun(t *testing.T) {
 	}
 	if !updRes.Applied || updRes.Inseridas != 0 || updRes.Atualizadas != 1 {
 		t.Fatalf("unexpected second upsert result: %+v", updRes)
+	}
+}
+
+// raw.contratos com as datas em text: o valor gravado tem de continuar legível
+// como data. Usa um banco próprio para não mexer nos tipos do banco de teste.
+func TestUpsertPreservaFormatoDeDataEmColunaText(t *testing.T) {
+	ctx := context.Background()
+	cfg := PostgresConfigFromEnv()
+	admin, err := NewPostgresSink(ctx, cfg)
+	if err != nil {
+		t.Fatalf("NewPostgresSink: %v", err)
+	}
+	defer admin.Close(ctx)
+
+	dbName := cfg.DBName + "_datas_text"
+	drop := func() { _, _ = admin.conn.Exec(ctx, "DROP DATABASE IF EXISTS "+dbName) }
+	drop()
+	if _, err := admin.conn.Exec(ctx, "CREATE DATABASE "+dbName); err != nil {
+		t.Fatalf("create database: %v", err)
+	}
+	defer drop()
+
+	cfg.DBName = dbName
+	s, err := NewPostgresSink(ctx, cfg)
+	if err != nil {
+		t.Fatalf("NewPostgresSink: %v", err)
+	}
+	defer s.Close(ctx)
+
+	defs := make([]string, len(normalizer.ExpectedColumns))
+	for i, col := range normalizer.ExpectedColumns {
+		tipo := "text"
+		if normalizer.NumericColumns[col] {
+			tipo = "numeric"
+		} else if normalizer.IntegerColumns[col] {
+			tipo = "integer"
+		}
+		defs[i] = col + " " + tipo
+	}
+	ddl := fmt.Sprintf("CREATE SCHEMA raw; CREATE TABLE raw.contratos (%s)", strings.Join(defs, ", "))
+	if _, err := s.conn.Exec(ctx, ddl); err != nil {
+		t.Fatalf("ddl: %v", err)
+	}
+
+	raw := make([]string, len(normalizer.ExpectedColumns))
+	raw[normalizer.ColumnIndex("cdunidadegestora")] = "999999"
+	raw[normalizer.ColumnIndex("nucontrato")] = "TEST-GO-INGEST-002"
+	raw[normalizer.ColumnIndex("dtassinatura")] = "2026-10-15 00:00:00"
+	row, err := normalizer.ConvertRow(raw, 2)
+	if err != nil {
+		t.Fatalf("ConvertRow: %v", err)
+	}
+	for _, passo := range []string{"inserção", "atualização"} {
+		if _, err := s.Upsert(ctx, []normalizer.Row{row}, UpsertOptions{}); err != nil {
+			t.Fatalf("%s: %v", passo, err)
+		}
+		var assinatura string
+		var fimNulo bool
+		if err := s.conn.QueryRow(ctx, "SELECT dtassinatura, dtfim IS NULL FROM raw.contratos").Scan(&assinatura, &fimNulo); err != nil {
+			t.Fatalf("%s: %v", passo, err)
+		}
+		if assinatura != "2026-10-15 00:00:00" || !fimNulo {
+			t.Fatalf("%s: dtassinatura = %q, dtfim nulo = %v", passo, assinatura, fimNulo)
+		}
 	}
 }

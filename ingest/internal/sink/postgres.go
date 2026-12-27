@@ -97,6 +97,20 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 		return nil, fmt.Errorf("erro ao criar tabela temporária de upsert: %w", err)
 	}
 
+	// raw.contratos pode ter as datas em text (base carregada por fora do dbt
+	// seed) ou em timestamp. A temporária usa sempre timestamp: o INSERT abaixo
+	// converte para o tipo de destino, e em text o valor sai como
+	// "2006-01-02 15:04:05", que os modelos dbt sabem ler.
+	alters := make([]string, 0, len(normalizer.TimestampColumns))
+	for col := range normalizer.TimestampColumns {
+		alters = append(alters, fmt.Sprintf("ALTER COLUMN %[1]s TYPE timestamp USING %[1]s::timestamp", col))
+	}
+	if _, err := tx.Exec(ctx,
+		"ALTER TABLE tmp_contratos_upsert "+strings.Join(alters, ", ")+"; SET LOCAL datestyle = 'ISO, YMD'",
+	); err != nil {
+		return nil, fmt.Errorf("erro ao ajustar tipos de data da tabela temporária: %w", err)
+	}
+
 	// 3. Carga rápida em lote via protocolo COPY do PostgreSQL.
 	copyRows := make([][]any, len(rows))
 	for i, r := range rows {
