@@ -16,7 +16,8 @@ env/
 Ambiente.md
 
 # -- DBT -------------
-#dbt/seeds/contratos.csv
+# Gerado por `ingest gen-seed`; nunca versionar dado de contrato.
+dbt/seeds/contratos.csv
 
 # ── Variáveis de ambiente e credenciais ───────────────────────────────────────
 .env

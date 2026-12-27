@@ -46,6 +46,7 @@ jobs:
       POSTGRES_USER: cp_docs
       POSTGRES_PASSWORD: cp_docs
       DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+      PERMITE_SEED_CONTRATOS: "1"
 
     steps:
       - name: Checkout

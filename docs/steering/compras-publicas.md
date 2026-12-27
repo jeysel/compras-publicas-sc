@@ -47,14 +47,16 @@ originalmente.
 consumir o dado; `GET /api/v1/anos-disponiveis` aplica
 `GREATEST(MIN(ano_assinatura), 2016)` como piso adicional no próprio SQL,
 redundante com o corte do staging mas deliberado (defesa em profundidade).
-O intervalo 1994–2015 existe no `raw.contratos`/seed, mas é cauda
+O intervalo 1994–2015 existe no `raw.contratos`, mas é cauda
 documentada — nunca aparece em KPI, série temporal ou export. Motivo e
 decisão completos em [[034-fronteira-cobertura-temporal-2016]].
 
 ## Lineage dbt
 
 ```
-raw.contratos ──► stg_contratos (view, corta ano_assinatura < 2016)
+raw.contratos ──► stg_codigo_pessoa_fisica (tabela)
+      │                  │
+      └──────────► stg_contratos (view, corta ano_assinatura < 2016)
                          │
       ┌──────────────────┼──────────────────────────────────┐
       │                  │                                  │
@@ -93,11 +95,11 @@ real é feito em `stg_contratos`).
 
 | Schema | Origem | Conteúdo |
 |--------|--------|----------|
-| `raw` | seed dbt (carga inicial) + upsert manual (`ingest upsert`) | `contratos` — histórico completo recebido até hoje, incluindo a cauda pré-2016 não exposta |
-| `staging` | dbt (view) | `stg_contratos` (corta `ano_assinatura < 2016`), `stg_dim_datas` |
+| `raw` | upsert manual (`ingest upsert`); no CI e no ambiente local, seed fictício | `contratos` — histórico completo recebido até hoje, incluindo a cauda pré-2016 não exposta |
+| `staging` | dbt (view) | `stg_contratos` (corta `ano_assinatura < 2016` e limpa identificador pessoal), `stg_dim_datas`; `stg_codigo_pessoa_fisica` é tabela |
 | `intermediate` | dbt (view) | agregações por órgão/fornecedor/modalidade/ramo, concentração de fornecedor, evolução anual — base para as marts, não consumido direto pela API |
 | `marts` | dbt (table) | dimensões (`dim_*`), fatos (`fct_*`), as 4 marts analíticas e `mart_pipeline_metadata`; é o único schema que a API consulta |
-| `control` | CLI `ingest` e `ingest.sh` | `pipeline_metadata` — registro da última carga, fora do dbt |
+| `control` | CLI `ingest` | `pipeline_metadata` — registro da última carga, fora do dbt |
 
 ## Ingestão — manual, sem cron automático
 
@@ -116,30 +118,31 @@ manualmente. Hoje o fluxo é o da spec [[039-estrategia-atualizacao-dados-portal
 3. `ingest upsert <arquivo.csv>` pede confirmação (ou aplica direto com
    `--yes`) e grava em `raw.contratos`.
 4. `dbt run && dbt test` recalcula staging → marts. **Nunca `dbt seed` nem
-   `dbt build` depois de um upsert:** os dois recarregam `raw.contratos` a
-   partir do CSV versionado.
+   `dbt build` em base real:** os dois recarregam `raw.contratos` com os dados
+   fictícios de teste. A macro `trava_seed_contratos` os bloqueia quando
+   `PERMITE_SEED_CONTRATOS=1` não está definida; só o CI e o compose local a
+   definem.
 
 ### CLI `ingest` (`ingest/`)
 
-Binário estático em Go ([[046-cli-ingestao-go]]), com três subcomandos:
+Binário estático em Go ([[046-cli-ingestao-go]]), com dois subcomandos:
 
 | Subcomando | Papel |
 |---|---|
-| `upsert` | Exige o cabeçalho com as 51 colunas, repara aspas fora da RFC 4180, descarta duplicatas do próprio arquivo e aborta sem gravar se alguma linha for inválida. `COPY`, preview, `INSERT ... ON CONFLICT DO UPDATE` e registro em `control.pipeline_metadata` ocorrem numa única transação. Encoding padrão: `iso-8859-1` |
-| `process` | Filtra o CSV para as colunas conhecidas, repara linhas e isola as irrecuperáveis em quarentena ([[017-validacao-schema-tolerante]], [[019-processamento-robusto-do-CSV-real]]). Usado por `ingest.sh` |
-| `gen-seed` | Gera o CSV determinístico usado nos testes e no CI |
+| `upsert` | Exige o cabeçalho com as 51 colunas, repara aspas fora da RFC 4180, aceita quebra de linha dentro de campo, descarta duplicatas do próprio arquivo e aborta sem gravar se alguma linha for inválida. `COPY`, preview, `INSERT ... ON CONFLICT DO UPDATE` e registro em `control.pipeline_metadata` ocorrem numa única transação. Encoding padrão: `iso-8859-1` |
+| `gen-seed` | Gera o CSV fictício e determinístico usado nos testes, no CI e no ambiente local. O arquivo (`dbt/seeds/contratos.csv`) não é versionado |
 
 O destino fica atrás da interface `Sink` (`ingest/internal/sink`), hoje só
 com PostgreSQL.
 
-### Rotina antiga (`ingest.sh`)
+### Rotina antiga (removida)
 
-`dbt/scripts/ingest.sh` (download do CKAN, `ingest process`, `dbt seed` e
-`dbt build`), a imagem do pipeline (`dbt/Dockerfile.pipeline`, que inclui o
-binário `ingest`) e o workflow de build continuam no repo, mas nada os dispara
-automaticamente. Não usar sobre uma base que já recebeu upsert manual. Ver
-[[009-automacao-da-ingestao]] (spec superada, mantida como histórico) e
-[[030-ingestao-manual-upsert]].
+A rotina que baixava o CSV do CKAN (`dbt/scripts/ingest.sh` e o subcomando
+`ingest process`) saiu do repositório: dependia de um CSV versionado e a fonte
+deixou de existir. Histórico em [[009-automacao-da-ingestao]] e
+[[030-ingestao-manual-upsert]]. A imagem do pipeline
+(`dbt/Dockerfile.pipeline`) continua em uso, com dbt e o binário `ingest`, sem
+dado de contrato.
 
 ## Deploy
 
@@ -188,15 +191,23 @@ imagem.
   divisão original, em que `Ingress` e `NetworkPolicy` também ficavam no
   `infra`.
 
-## Mascaramento de dado pessoal
+## Identificador pessoal
 
-`api/internal/masking` classifica `id_contratado` como veio da mart
-(`cpf_mascarado_na_fonte`, `cnpj` ou `nao_identificado`) mas **não
-reformata** — achado da spec 012 confirmou que a fonte (portal de
-transparência) já entrega CPF pré-mascarado (`***.NNN.NNN-**`) e CNPJ
-formatado sem máscara, então não existe dígito cru pra mascarar neste
-ponto da pipeline. O ponto existe para ser reaproveitável caso uma fonte
-futura entregue CPF/CNPJ cru, não porque há mascaramento ativo hoje.
+A limpeza é feita em `stg_contratos`, num ponto só, pelas macros de
+`dbt/macros/identificador_pessoal.sql`:
+
+- **Pessoa física** sai com `nm_contratado = 'Pessoa física'` e com um código
+  sequencial em `id_contratado` (`stg_codigo_pessoa_fisica`), sorteado a cada
+  execução do dbt e sem relação com o documento. Não usar esse código como
+  endereço permanente.
+- **Demais nomes** perdem o número pessoal que a fonte acrescenta.
+- **Objeto, resumo e local de execução** trocam o identificador por
+  `[removido]`. Número de contrato, processo, telefone e CNPJ ficam.
+- **Nomes de fiscais e representantes** não passam de `raw.contratos`.
+
+`assert_marts_sem_identificador_pessoal` e
+`assert_marts_sem_nome_de_representante` conferem as marts a cada `dbt test`.
+CNPJ é exibido por completo ([[012-eixo-frontend-biblioteca-grafico]]).
 
 ## Detalhes técnicos importantes
 
@@ -268,7 +279,7 @@ Pedido automático aos sites em produção (`curl`, Python, script solto) segue 
 
 - **User-agent `AceiteProducao/1.0`**, sempre. `python-requests`, `curl/7` e user-agent vazio são recusados pelo nginx com 444.
 - **Um pedido por vez, com pelo menos 2 s entre eles.**
-- **Recebeu 403, 429 ou 444: parar e avisar o dono.** Não insistir nem trocar para user-agent de navegador: o bloqueio vale para a rede inteira do dono, inclusive o painel.
+- **Recebeu 403, 429 ou 444: parar e avisar o responsável.** Não insistir nem trocar para user-agent de navegador.
 
 ```python
 import time, requests
@@ -283,4 +294,3 @@ for url in urls:
 
 Com `curl`: `curl -s -A 'AceiteProducao/1.0' --max-time 15 https://contratos-sc.jeysel.dev/` e `sleep 2` entre pedidos.
 
-Motivo: em 26/12/2026, 10 pedidos seguidos com `python-requests` bloquearam o IP do dono no fail2ban (`~/dev/infra/docs/audits/2026-12-26-fail2ban-visitantes.md`).

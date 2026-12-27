@@ -7,41 +7,17 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"golang.org/x/text/encoding/charmap"
 )
 
 const (
-	Delimiter      = ';'
+	Delimiter = ';'
 	// Maior registro visto em um export real: 62 linhas físicas.
-	maxMultiline   = 500
-	utf8BOM        = "\xef\xbb\xbf"
+	maxMultiline = 500
+	utf8BOM      = "\xef\xbb\xbf"
 )
-
-// Stats resume as contagens de processamento de um arquivo CSV.
-type Stats struct {
-	Total       int
-	OK          int
-	Reparadas   int
-	Quarentena  int
-}
-
-// QuarantineRecord representa uma linha irrecuperável isolada em quarentena.
-type QuarantineRecord struct {
-	LineNumber int
-	Reason     string
-	RawLine    string
-}
-
-// Result contém o resultado completo do processamento de um CSV.
-type Result struct {
-	Header     []string
-	Rows       [][]string
-	Quarantine []QuarantineRecord
-	Stats      Stats
-}
 
 // ReadTextDecoded lê um arquivo aplicando decodificação UTF-8 ou ISO-8859-1 e remove BOM UTF-8.
 func ReadTextDecoded(path string, encoding string) (string, error) {
@@ -105,31 +81,6 @@ func ParseCSVHeader(line string) ([]string, error) {
 	return hdr, nil
 }
 
-// MapColumns mapeia cada coluna esperada (seedHeader) para seu índice case-insensitive
-// no header baixado. Retorna os índices mapeados e a lista de colunas ausentes.
-func MapColumns(seedHeader, downloadedHeader []string) ([]int, []string) {
-	indexByName := make(map[string]int, len(downloadedHeader))
-	for i, name := range downloadedHeader {
-		key := strings.ToLower(strings.TrimSpace(name))
-		if _, exists := indexByName[key]; !exists {
-			indexByName[key] = i
-		}
-	}
-
-	indices := make([]int, 0, len(seedHeader))
-	var missing []string
-	for _, name := range seedHeader {
-		key := strings.ToLower(strings.TrimSpace(name))
-		idx, ok := indexByName[key]
-		if !ok {
-			missing = append(missing, name)
-		} else {
-			indices = append(indices, idx)
-		}
-	}
-	return indices, missing
-}
-
 // RepairEscapedQuotes substitui aspas escapadas fora da RFC 4180 (\" -> "").
 func RepairEscapedQuotes(raw string) string {
 	return strings.ReplaceAll(raw, `\"`, `""`)
@@ -162,11 +113,12 @@ func NextRecord(lines []string, start, nExpected int) (rec []string, repaired bo
 	if firstErr == nil && len(first) == nExpected {
 		return first, false, start + 1, nil
 	}
-	if r, rErr := ParseSingleRecord(RepairEscapedQuotes(lines[start])); rErr == nil && len(r) == nExpected {
+	r, repErr := ParseSingleRecord(RepairEscapedQuotes(lines[start]))
+	if repErr == nil && len(r) == nExpected {
 		return r, true, start + 1, nil
 	}
-	// Só uma aspa aberta justifica juntar a linha seguinte.
-	if firstErr != nil {
+	// Só uma aspa aberta, antes ou depois do reparo, justifica juntar a linha seguinte.
+	if firstErr != nil || repErr != nil {
 		buf := lines[start]
 		for j := start + 1; j < len(lines) && j-start < maxMultiline; j++ {
 			buf += lines[j]
@@ -179,162 +131,4 @@ func NextRecord(lines []string, start, nExpected int) (rec []string, repaired bo
 		}
 	}
 	return first, false, start + 1, firstErr
-}
-
-// Process executa a filtragem de colunas, reparo de aspas e isolamento em quarentena,
-// replicando o comportamento de dbt/scripts/process_csv.py (specs 017 e 019).
-func Process(seedFile, downloadedFile, encoding string) (*Result, error) {
-	seedText, err := ReadTextDecoded(seedFile, "utf-8")
-	if err != nil {
-		return nil, err
-	}
-	seedLines := SplitPhysicalLines(seedText)
-	if len(seedLines) == 0 {
-		return nil, fmt.Errorf("%s: arquivo vazio, sem header", seedFile)
-	}
-	seedHeader, err := ParseCSVHeader(seedLines[0])
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", seedFile, err)
-	}
-
-	dlText, err := ReadTextDecoded(downloadedFile, encoding)
-	if err != nil {
-		return nil, err
-	}
-	dlLines := SplitPhysicalLines(dlText)
-	if len(dlLines) == 0 {
-		return nil, fmt.Errorf("%s: arquivo vazio, sem header", downloadedFile)
-	}
-	dlHeader, err := ParseCSVHeader(dlLines[0])
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", downloadedFile, err)
-	}
-
-	indices, missing := MapColumns(seedHeader, dlHeader)
-	if len(missing) > 0 {
-		return nil, fmt.Errorf(
-			"colunas do seed atual ausentes no arquivo baixado (case-insensitive): %v",
-			missing,
-		)
-	}
-
-	nExpected := len(dlHeader)
-	res := &Result{
-		Header:     seedHeader,
-		Rows:       make([][]string, 0, max(0, len(dlLines)-1)),
-		Quarantine: make([]QuarantineRecord, 0),
-	}
-
-	for i := 1; i < len(dlLines); {
-		lineNum := i + 1 // 1-based, header = linha 1
-		raw := dlLines[i]
-		res.Stats.Total++
-
-		rec, repaired, next, parseErr := NextRecord(dlLines, i, nExpected)
-		if parseErr == nil && len(rec) == nExpected {
-			res.Rows = append(res.Rows, projectColumns(rec, indices))
-			if repaired {
-				res.Stats.Reparadas++
-			} else {
-				res.Stats.OK++
-			}
-			i = next
-			continue
-		}
-
-		var reason string
-		if parseErr != nil {
-			reason = fmt.Sprintf("erro de parse CSV: %v", parseErr)
-		} else {
-			reason = fmt.Sprintf("contagem de campos: esperado %d, obtido %d", nExpected, len(rec))
-		}
-		res.Quarantine = append(res.Quarantine, QuarantineRecord{
-			LineNumber: lineNum,
-			Reason:     reason,
-			RawLine:    raw,
-		})
-		res.Stats.Quarentena++
-		i++
-	}
-
-	if res.Stats.Total == 0 {
-		return nil, fmt.Errorf("%s: arquivo sem linhas de dados", downloadedFile)
-	}
-
-	return res, nil
-}
-
-func projectColumns(row []string, indices []int) []string {
-	out := make([]string, len(indices))
-	for i, idx := range indices {
-		out[i] = row[idx]
-	}
-	return out
-}
-
-// WriteOutput grava o CSV filtrado/reparado delimitado por ';'.
-func WriteOutput(path string, header []string, rows [][]string) error {
-	if dir := filepath.Dir(path); dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("erro ao criar diretório %s: %w", dir, err)
-		}
-	}
-	f, err := os.Create(path)
-	if err != nil {
-		return fmt.Errorf("erro ao criar %s: %w", path, err)
-	}
-	defer f.Close()
-
-	w := csv.NewWriter(f)
-	w.Comma = Delimiter
-	if err := w.Write(header); err != nil {
-		return err
-	}
-	for _, row := range rows {
-		if err := w.Write(row); err != nil {
-			return err
-		}
-	}
-	w.Flush()
-	return w.Error()
-}
-
-// AppendQuarantine grava registros de quarentena de forma cumulativa (escreve header apenas se o arquivo não existir/estiver vazio).
-func AppendQuarantine(path string, records []QuarantineRecord) error {
-	if len(records) == 0 {
-		return nil
-	}
-	if dir := filepath.Dir(path); dir != "" && dir != "." {
-		if err := os.MkdirAll(dir, 0o755); err != nil {
-			return fmt.Errorf("erro ao criar diretório de quarentena %s: %w", dir, err)
-		}
-	}
-
-	info, err := os.Stat(path)
-	fileHasContent := err == nil && info.Size() > 0
-
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
-	if err != nil {
-		return fmt.Errorf("erro ao abrir quarentena %s: %w", path, err)
-	}
-	defer f.Close()
-
-	w := csv.NewWriter(f)
-	w.Comma = Delimiter
-	if !fileHasContent {
-		if err := w.Write([]string{"numero_linha", "motivo", "linha_bruta"}); err != nil {
-			return err
-		}
-	}
-	for _, rec := range records {
-		if err := w.Write([]string{
-			fmt.Sprintf("%d", rec.LineNumber),
-			rec.Reason,
-			rec.RawLine,
-		}); err != nil {
-			return err
-		}
-	}
-	w.Flush()
-	return w.Error()
 }

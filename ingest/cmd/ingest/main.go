@@ -10,13 +10,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/jeysel/compras-publicas-sc/ingest/internal/csvproc"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/normalizer"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/seedgen"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/sink"
 )
-
-const defaultQuarantineFile = "/var/log/compras-publicas/contratos_quarentena.csv"
 
 func main() {
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
@@ -31,8 +28,6 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 
 	switch args[0] {
-	case "process":
-		return runProcess(args[1:], stdout, stderr, logger)
 	case "upsert":
 		return runUpsert(args[1:], stdin, stdout, stderr, logger)
 	case "gen-seed":
@@ -48,9 +43,6 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "Uso: ingest <subcomando> [opções]")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "Subcomandos:")
-	fmt.Fprintln(w, "  process <seed_file> <downloaded_file> <output_file> [--encoding utf-8]")
-	fmt.Fprintln(w, "      Filtra colunas conhecidas, repara aspas fora de RFC 4180 e isola inválidas em quarentena.")
-	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  upsert <caminho_csv> [--dry-run] [--yes] [--encoding iso-8859-1]")
 	fmt.Fprintln(w, "      Valida CSV, carrega via COPY e aplica upsert idempotente em raw.contratos.")
 	fmt.Fprintln(w)
@@ -69,60 +61,6 @@ func runGenSeed(args []string, stdout, stderr io.Writer, logger *slog.Logger) in
 		return 1
 	}
 	fmt.Fprintf(stdout, "Seed determinístico gerado em %s\n", args[0])
-	return 0
-}
-
-func runProcess(args []string, stdout, stderr io.Writer, logger *slog.Logger) int {
-	fs := flag.NewFlagSet("process", flag.ContinueOnError)
-	fs.SetOutput(stderr)
-	encoding := fs.String("encoding", "utf-8", "Encoding do CSV baixado (utf-8 ou iso-8859-1)")
-
-	reordered := reorderFlagsFirst(args, map[string]bool{"encoding": true})
-	if err := fs.Parse(reordered); err != nil {
-		return 1
-	}
-	pos := fs.Args()
-	if len(pos) != 3 {
-		fmt.Fprintln(stderr, "uso: ingest process <seed_file> <downloaded_file> <output_file> [--encoding utf-8]")
-		return 1
-	}
-
-	seedFile, downloadedFile, outputFile := pos[0], pos[1], pos[2]
-	quarantineFile := strings.TrimSpace(os.Getenv("QUARANTINE_FILE"))
-	if quarantineFile == "" {
-		quarantineFile = defaultQuarantineFile
-	}
-
-	res, err := csvproc.Process(seedFile, downloadedFile, *encoding)
-	if err != nil {
-		logger.Error("process_csv falhou", "erro", err)
-		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return 1
-	}
-
-	if err := csvproc.WriteOutput(outputFile, res.Header, res.Rows); err != nil {
-		logger.Error("falha ao escrever saída", "erro", err)
-		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return 1
-	}
-	if err := csvproc.AppendQuarantine(quarantineFile, res.Quarantine); err != nil {
-		logger.Error("falha ao escrever quarentena", "erro", err)
-		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return 1
-	}
-
-	logger.Info("process concluído",
-		"total", res.Stats.Total,
-		"ok", res.Stats.OK,
-		"reparadas", res.Stats.Reparadas,
-		"quarentena", res.Stats.Quarentena,
-		"quarantine_file", quarantineFile,
-	)
-	fmt.Fprintf(
-		stdout,
-		"process_csv: %d linhas lidas | %d ok | %d reparadas | %d em quarentena (%s)\n",
-		res.Stats.Total, res.Stats.OK, res.Stats.Reparadas, res.Stats.Quarentena, quarantineFile,
-	)
 	return 0
 }
 

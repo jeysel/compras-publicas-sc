@@ -1,0 +1,20 @@
+version: 2
+
+sources:
+  - name: raw
+    description: >
+      Base carregada pelo `ingest upsert` a partir do export do Portal da
+      Transparência SC. No CI e no ambiente local, vem do seed fictício gerado
+      por `ingest gen-seed`.
+    tables:
+      - name: contratos
+        description: "Contratos públicos de SC, uma linha por unidade gestora e número de contrato"
+        columns:
+          - name: nucontrato
+            description: "Número do contrato"
+          - name: idcontratado
+            description: "Identificador do contratado na fonte"
+          - name: vloriginal
+            description: "Valor original do contrato"
+          - name: vlatual
+            description: "Valor atual do contrato"

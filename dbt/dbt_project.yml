@@ -16,6 +16,10 @@ clean-targets:
   - "target"
   - "dbt_packages"
 
+# Impede que o seed fictício substitua a base real (macros/trava_seed_contratos.sql)
+on-run-start:
+  - "{{ trava_seed_contratos() }}"
+
 # Limiares e exceções auditadas da flag fl_valor_suspeito (spec 021)
 vars:
   valor_suspeito_razao_max: 100
@@ -55,23 +59,58 @@ seeds:
     +quote_columns: false
     +delimiter: ";"
     contratos:
+      +pre-hook: "{{ trava_seed_contratos() }}"
+      # Os mesmos tipos da base real: sem isto, o dbt infere pelo conteúdo do
+      # seed fictício, e coluna vazia vira número.
       +column_types:
         cdunidadegestora: varchar
+        nmunidadegestora: text
         cdgestao: varchar
-        idcontratado: varchar
+        nmgestao: text
         nucontrato: varchar
+        idcontratado: varchar
+        contratado: text
+        resumo: text
+        objeto: text
+        dtinicio: text
+        dtfim: text
+        dtfimatual: text
+        dtassinatura: text
+        situacao: text
         nuprocesso: varchar
-        nuedital: varchar
-        nudocumentolegal: varchar
-        nuautorizacaoorgao: varchar
-        nutitulo: varchar
-        nuprazo: varchar
         vloriginal: numeric
         vlatual: numeric
-        vladitado: numeric
+        nmfiscal: text
+        nuedital: varchar
+        nmbempublico: text
+        nmregimeexecucao: text
+        detipocontrato: text
+        detipodocumentolegal: text
+        nudocumentolegal: varchar
+        demulta: text
+        nuautorizacaoorgao: varchar
+        nuprazo: varchar
+        nminterveniente: text
+        nmlocalexecucao: text
+        nmmodalidade: text
+        nmrepcredor: text
+        nmrepinterveniente: text
+        nmrepug: text
+        dtautorizacao: text
+        dtinclusao: text
+        dtlimiteproposta: text
         vlgarantia: numeric
         vlpercgarantia: numeric
         vlpercmulta: numeric
+        nutitulo: varchar
+        vladitado: numeric
+        cdugfiscalizador: integer
+        ugfiscalizador: text
+        cdgestaofiscalizador: integer
+        gestaofiscalizador: text
+        bempublico: text
+        deesptitulo: text
+        dataproposta: text
         diasoriginais: integer
         diasaditados: integer
         diasatuais: integer
