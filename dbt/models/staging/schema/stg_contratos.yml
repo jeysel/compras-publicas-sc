@@ -97,13 +97,42 @@ models:
           coberto por fl_aditivo_inconsistente). True quando: (a) padrão A —
           vl_original / vl_atual > 100 (só vl_original explode); (b) padrão C —
           vl_atual > R$500.000.000 com razão vl_original/vl_atual distante de 1
-          (só vl_atual explode, exclui padrão B); (c) padrão B — nu_contrato
-          está na lista fechada de 4 contratos confirmados por inspeção manual
-          (os dois campos explodem juntos, razão ≈ 1, ambos na casa de bilhões;
-          não generalizável por limiar — ver comentário no model). Null quando
+          (só vl_atual explode, exclui padrão B); (c) padrão B — o contrato
+          está em stg_excecao_valor, a lista dos conferidos um a um (os dois
+          campos errados juntos, o que nenhum limiar pega). Null quando
           vl_original ou vl_atual é nulo; false quando nenhum critério bate.
           Não corrige o valor, só sinaliza — decisão de tratamento (excluir de
           agregação, corrigir por heurística) fica com quem consome a coluna.
+
+      - name: fl_pessoa_fisica
+        description: "O fornecedor é pessoa física: fica fora de páginas e rankings de fornecedor"
+        tests:
+          - not_null
+
+      - name: sistema_origem
+        description: "SIGEF quando o número tem o formato 2024CT000123; os demais vêm do SICOP (obras)"
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['SIGEF', 'SICOP']
+
+      - name: tipo_instrumento
+        description: "ata, autorizacao, obra (todo o SICOP) ou contrato"
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['ata', 'autorizacao', 'obra', 'contrato']
+
+      - name: fl_inativo
+        description: "O número traz a marca de inativo da fonte"
+        tests:
+          - not_null
+
+      - name: raiz_cnpj
+        description: "Oito primeiros dígitos do CNPJ, iguais na matriz e nas filiais; nulo sem CNPJ"
+
+      - name: texto_busca
+        description: "Fornecedor, número, objeto e resumo em minúsculas e sem acento"
 
       - name: ds_situacao
         description: "Situação atual do contrato (ativo, encerrado, etc.)"
@@ -126,6 +155,30 @@ models:
  
       - name: mes_assinatura
         description: "Mês de assinatura extraído de dt_assinatura"
+        tests:
+          - not_null
+
+  - name: stg_excecao_valor
+    description: >
+      Contratos com valor conferido um a um e considerado errado na fonte, com
+      motivo, fonte e data (specs 021 e 051). Entram em fl_valor_suspeito.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - cod_unidade_gestora
+              - nu_contrato
+    columns:
+      - name: motivo
+        description: "O que está errado no valor"
+        tests:
+          - not_null
+      - name: fonte
+        description: "Onde foi conferido"
+        tests:
+          - not_null
+      - name: dt_conferencia
+        description: "Data da conferência"
         tests:
           - not_null
 
@@ -158,6 +211,13 @@ unit_tests:
           - {nucontrato: "4", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA 12345678000100", objeto: "Contrato 123.456.789-0 e CNPJ 12345678000100; Fulana 12345678900 CNPJ 12.345.678/0001-00"}
           - {nucontrato: "5", dtassinatura: "2024-01-01", idcontratado: "***.111.111-**", contratado: "BELTRANA DE TAL", objeto: "Locação"}
           - {nucontrato: "6", dtassinatura: "2024-01-01", idcontratado: "12345678900", contratado: "SICRANO DE TAL", objeto: " 12345678900"}
+          - {nucontrato: "7", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", objeto: "Fulana, CPF 123.456.789, presente"}
+          - {nucontrato: "8", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", objeto: "Fulana, CPF nº XXX.456.789-XX, presente"}
+          - {nucontrato: "9", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", objeto: "Fulana, cédula de identidade nº 1.234.567, e Beltrana, RG nº 7.654.321 SSP/SC"}
+          - {nucontrato: "10", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", objeto: "Impressora RG 9000 e contrato 1234567"}
+          - {nucontrato: "11", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", objeto: "RG 1234567 SSP, processo 1234/2024"}
+      - input: ref('stg_excecao_valor')
+        rows: []
       - input: ref('stg_codigo_pessoa_fisica')
         rows:
           - {id_origem: "***.111.111-**", cod_pessoa_fisica: "PF-000001"}
@@ -170,3 +230,51 @@ unit_tests:
         - {nu_contrato: "4", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA 12345678000100", ds_objeto: "Contrato 123.456.789-0 e CNPJ 12345678000100; Fulana [removido] CNPJ 12.345.678/0001-00"}
         - {nu_contrato: "5", id_contratado: "PF-000001", nm_contratado: "Pessoa física", ds_objeto: "Locação"}
         - {nu_contrato: "6", id_contratado: "PF-000002", nm_contratado: "Pessoa física", ds_objeto: "[removido]"}
+        - {nu_contrato: "7", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "Fulana, CPF [removido], presente"}
+        - {nu_contrato: "8", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "Fulana, CPF nº [removido], presente"}
+        - {nu_contrato: "9", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "Fulana, cédula de identidade nº [removido], e Beltrana, RG nº [removido] SSP/SC"}
+        - {nu_contrato: "10", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "Impressora RG 9000 e contrato 1234567"}
+        - {nu_contrato: "11", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "RG [removido] SSP, processo 1234/2024"}
+
+  - name: stg_contratos_corrige_acentos
+    description: "Conserta o acento quebrado na fonte e não toca no til correto."
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {nucontrato: "1", dtassinatura: "2024-01-01", idcontratado: "1", contratado: "ConsÃ³rcio de CONSTRUÃ¿Ã¿ES", objeto: "MÃE, CONSTRUÇÃO e PAVIMENTAÇÃO"}
+          - {nucontrato: "2", dtassinatura: "2024-01-01", idcontratado: "1", contratado: "HidrolÃ¿Â³gica", objeto: "Obra \u0093A\u0094 \u0096 trecho 1"}
+          - {nucontrato: "3", dtassinatura: "2024-01-01", idcontratado: "1", contratado: "ROGÃ¿RIO E IRMÃO", objeto: "SÃO JOÃO, IRMÃ e MAÇÃ"}
+      - input: ref('stg_excecao_valor')
+        rows: []
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows: []
+    expect:
+      rows:
+        - {nu_contrato: "1", nm_contratado: "Consórcio de CONSTRUÇÕES", ds_objeto: "MÃE, CONSTRUÇÃO e PAVIMENTAÇÃO"}
+        - {nu_contrato: "2", nm_contratado: "Hidrológica", ds_objeto: "Obra “A” – trecho 1"}
+        - {nu_contrato: "3", nm_contratado: "ROGÉRIO E IRMÃO", ds_objeto: "SÃO JOÃO, IRMÃ e MAÇÃ"}
+
+  - name: stg_contratos_classifica_registro
+    description: "Sistema, tipo, inativo, raiz do CNPJ e exceção de valor por órgão e número."
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {cdunidadegestora: "1", nucontrato: "2024CT000001", dtassinatura: "2024-01-01", idcontratado: "12.345.678/0001-00", detipodocumentolegal: "Ata de Registro de Preço", vloriginal: 10, vlatual: 10}
+          - {cdunidadegestora: "1", nucontrato: "2024CT000002", dtassinatura: "2024-01-01", idcontratado: "12345678000200", detipodocumentolegal: "Autorização Fornecimento", vloriginal: 10, vlatual: 10}
+          - {cdunidadegestora: "1", nucontrato: "2024CT000003", dtassinatura: "2024-01-01", idcontratado: "EX123", detipodocumentolegal: "Contrato", vloriginal: 10, vlatual: 10}
+          - {cdunidadegestora: "2", nucontrato: "2024CT000003", dtassinatura: "2024-01-01", idcontratado: "EX123", detipodocumentolegal: "Contrato", vloriginal: 10, vlatual: 10}
+          - {cdunidadegestora: "1", nucontrato: "CT-00001/2024/XYZ-Inativo", dtassinatura: "2024-01-01", idcontratado: "EX123", vloriginal: 10, vlatual: 10}
+      - input: ref('stg_excecao_valor')
+        rows:
+          - {cod_unidade_gestora: "2", nu_contrato: "2024CT000003"}
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows: []
+    expect:
+      rows:
+        - {cod_unidade_gestora: "1", nu_contrato: "2024CT000001", sistema_origem: "SIGEF", tipo_instrumento: "ata", fl_inativo: false, raiz_cnpj: "12345678", fl_valor_suspeito: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "2024CT000002", sistema_origem: "SIGEF", tipo_instrumento: "autorizacao", fl_inativo: false, raiz_cnpj: "12345678", fl_valor_suspeito: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "2024CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, raiz_cnpj: null, fl_valor_suspeito: false}
+        - {cod_unidade_gestora: "2", nu_contrato: "2024CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, raiz_cnpj: null, fl_valor_suspeito: true}
+        - {cod_unidade_gestora: "1", nu_contrato: "CT-00001/2024/XYZ-Inativo", sistema_origem: "SICOP", tipo_instrumento: "obra", fl_inativo: true, raiz_cnpj: null, fl_valor_suspeito: false}

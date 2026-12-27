@@ -8,7 +8,11 @@ with source as (
  
     select
         contratos.*,
-        pessoa_fisica.cod_pessoa_fisica
+        pessoa_fisica.cod_pessoa_fisica,
+        {{ corrigir_acentos('contratos.contratado') }} as contratado_corrigido,
+        {{ corrigir_acentos('contratos.objeto') }} as objeto_corrigido,
+        {{ corrigir_acentos('contratos.resumo') }} as resumo_corrigido,
+        {{ corrigir_acentos('contratos.nmlocalexecucao') }} as local_execucao_corrigido
     from {{ source('raw', 'contratos') }} as contratos
     left join {{ ref('stg_codigo_pessoa_fisica') }} as pessoa_fisica
         on contratos.idcontratado = pessoa_fisica.id_origem
@@ -42,12 +46,13 @@ renamed as (
         end                                         as id_contratado,
         case
             when {{ eh_pessoa_fisica('idcontratado') }} then 'Pessoa física'
-            else {{ limpar_identificador_pessoal('contratado', nome=true) }}
+            else {{ limpar_identificador_pessoal('contratado_corrigido', nome=true) }}
         end                                         as nm_contratado,
+        coalesce({{ eh_pessoa_fisica('idcontratado') }}, false) as fl_pessoa_fisica,
  
         -- ── Descrição do Contrato ────────────────────────────────────────
-        {{ limpar_identificador_pessoal('resumo') }} as ds_resumo,
-        {{ limpar_identificador_pessoal('objeto') }} as ds_objeto,
+        {{ limpar_identificador_pessoal('resumo_corrigido') }} as ds_resumo,
+        {{ limpar_identificador_pessoal('objeto_corrigido') }} as ds_objeto,
  
         -- ── Datas ────────────────────────────────────────────────────────
         cast(dtinicio       as date)                as dt_inicio,
@@ -90,7 +95,7 @@ renamed as (
         nminterveniente                             as nm_interveniente,
  
         -- ── Local de Execução ────────────────────────────────────────────
-        {{ limpar_identificador_pessoal('nmlocalexecucao') }} as nm_local_execucao,
+        {{ limpar_identificador_pessoal('local_execucao_corrigido') }} as nm_local_execucao,
  
         -- ── Fiscalizador ─────────────────────────────────────────────────
         cdugfiscalizador                            as cod_ug_fiscalizador,
@@ -111,7 +116,7 @@ renamed as (
 com_flags as (
 
     select
-        *,
+        renamed.*,
         -- vl_variacao (vl_atual - vl_original) é a métrica oficial de escalada
         -- de custo (spec 013/014). vl_aditado diverge dela em ~24% dos
         -- contratos com aditivo, em magnitude acima de arredondamento —
@@ -131,8 +136,8 @@ com_flags as (
         -- vl_atual alto mas com os dois campos praticamente iguais).
         -- Padrão B: os dois campos explodem juntos (razão ≈ 1, ambos na
         -- casa de bilhões) — não é pego por nenhum teste de razão, então
-        -- não dá pra generalizar por limiar; lista fechada dos 4 nu_contrato
-        -- confirmados por inspeção manual linha a linha (spec 021, item 1:
+        -- não dá pra generalizar por limiar: os casos conferidos um a um ficam em
+        -- stg_excecao_valor, por unidade gestora e número (spec 021, item 1:
         -- objeto/órgão de cada um é incompatível com um contrato genuíno na
         -- casa de bilhões — nenhum é obra de infraestrutura ou PPP real).
         case
@@ -147,15 +152,33 @@ com_flags as (
             when vl_atual > {{ var('valor_suspeito_teto_atual') }}
                 and abs(vl_original / nullif(vl_atual, 0) - 1) >= {{ var('valor_suspeito_tolerancia_razao') }}
                                                                      then true
-            when nu_contrato in (
-                {%- for contrato in var('valor_suspeito_contratos_excecao') %}
-                '{{ contrato }}'{{ ',' if not loop.last else '' }}
-                {%- endfor %}
-            )                                                        then true
+            when excecao.nu_contrato is not null                     then true
             else false
-        end                                              as fl_valor_suspeito
+        end                                              as fl_valor_suspeito,
+
+        -- ── Classificação do registro (spec 051) ─────────────────────────
+        -- As marcações que comparam um contrato com outro (repetido entre
+        -- sistemas, recadastro) ficam em int_contratos_repetidos e
+        -- int_contratos_recadastro.
+        case when {{ eh_sigef('renamed.nu_contrato') }} then 'SIGEF' else 'SICOP' end as sistema_origem,
+        case
+            when de_tipo_documento_legal = 'Ata de Registro de Preço' then 'ata'
+            when de_tipo_documento_legal = 'Autorização Fornecimento' then 'autorizacao'
+            when not {{ eh_sigef('renamed.nu_contrato') }} then 'obra'
+            else 'contrato'
+        end                                              as tipo_instrumento,
+        coalesce(renamed.nu_contrato ilike '%inativo%', false) as fl_inativo,
+        case
+            when length(regexp_replace(id_contratado, '[^0-9]', '', 'g')) = 14
+                then left(regexp_replace(id_contratado, '[^0-9]', '', 'g'), 8)
+        end                                              as raiz_cnpj,
+        {{ sem_acento("concat_ws(' ', nm_contratado, renamed.nu_contrato, ds_objeto, ds_resumo)") }}
+                                                         as texto_busca
 
     from renamed
+    left join {{ ref('stg_excecao_valor') }} as excecao
+        on renamed.cod_unidade_gestora = excecao.cod_unidade_gestora
+        and renamed.nu_contrato = excecao.nu_contrato
 
 ),
 

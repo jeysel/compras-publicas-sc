@@ -1,0 +1,42 @@
+# Tasks — Spec 051 (modelo de dados do site novo)
+
+Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+
+O dono do repositório autorizou commit, push e abertura do PR nesta spec. Merge e
+execução em produção esperam a aprovação do PR.
+
+### T1 — Classificação, valores e texto no staging
+Nível: médio (as marts atuais leem o mesmo modelo).
+Caminhos: `dbt/models/staging/`, `dbt/macros/`, `dbt/dbt_project.yml`.
+Aceite:
+- [x] `dbt test -s "stg_contratos,test_type:unit"` → 3 testes, `PASS`.
+- [x] Colunas das marts atuais iguais antes e depois, em cópia da base real.
+
+### T2 — Repetidos, recadastro, órgãos e ramo
+Nível: alto (define o que sai dos totais).
+Caminhos: `dbt/models/intermediate/`, `dbt/macros/`, `dbt/tests/`.
+Aceite:
+- [x] Cópia da base real → 252 repetidos e 399 recadastros.
+- [x] `dbt test -s assert_ramo_amostra_rotulada` → `PASS`.
+
+### T3 — Marts do site novo
+Nível: médio (só tabelas novas).
+Caminhos: `dbt/models/marts/`, `dbt/tests/`.
+Aceite:
+- [x] `dbt test -s assert_site_novo_somas_batem` → `PASS`.
+- [x] Soma de 2026 e do mesmo período de 2025 igual à de uma consulta escrita à
+  parte, direto em `raw.contratos`.
+
+### T4 — Data de carga por sistema no `ingest`
+Nível: baixo.
+Caminhos: `ingest/internal/sink/`.
+Aceite:
+- [x] `go test -tags=integration ./internal/sink` → `ok`.
+
+### T5 — Produção
+Nível: alto. Depende da aprovação do PR.
+Caminhos: nenhum neste repositório.
+Aceite:
+- [ ] Backup feito e restauração testada.
+- [ ] `dbt run` e `dbt test` sem falha; `mart_corte` com o corte esperado.
+- [ ] Site atual conferido página por página.

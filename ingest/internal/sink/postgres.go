@@ -205,6 +205,22 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 		`, val); err != nil {
 			return nil, fmt.Errorf("erro ao atualizar control.pipeline_metadata: %w", err)
 		}
+
+		// Data da carga de cada sistema de origem, só dos que vieram no arquivo:
+		// é dela que sai o corte das comparações entre anos (dbt mart_corte).
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO control.pipeline_metadata (chave, valor, atualizado_em)
+			SELECT DISTINCT
+				CASE WHEN nucontrato ~ '^[0-9]{4}CT[0-9]' THEN 'carga_sigef' ELSE 'carga_sicop' END,
+				to_char(now() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'),
+				now()
+			FROM tmp_contratos_upsert
+			ON CONFLICT (chave) DO UPDATE
+				SET valor = EXCLUDED.valor,
+					atualizado_em = EXCLUDED.atualizado_em
+		`); err != nil {
+			return nil, fmt.Errorf("erro ao gravar a data da carga por sistema: %w", err)
+		}
 	}
 
 	if err := tx.QueryRow(ctx, `SELECT count(*) FROM raw.contratos`).Scan(&res.TotalFinal); err != nil {
