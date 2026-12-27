@@ -1,6 +1,6 @@
 # Tasks — Spec 051 (modelo de dados do site novo)
 
-Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [ ] em execução  [x] concluído em 27/12/2026
 
 O dono do repositório autorizou commit, push e abertura do PR nesta spec. Merge e
 execução em produção esperam a aprovação do PR.
@@ -37,6 +37,6 @@ Aceite:
 Nível: alto. Depende da aprovação do PR.
 Caminhos: nenhum neste repositório.
 Aceite:
-- [ ] Backup feito e restauração testada.
-- [ ] `dbt run` e `dbt test` sem falha; `mart_corte` com o corte esperado.
-- [ ] Site atual conferido página por página.
+- [x] Backup feito e restauração testada.
+- [x] `dbt run` e `dbt test` sem falha; `mart_corte` com o corte esperado.
+- [x] Site atual conferido página por página.

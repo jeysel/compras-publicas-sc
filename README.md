@@ -5,14 +5,14 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/jeysel/compras-publicas-sc/build-and-push.yml?branch=main&style=flat-square&label=CI)](https://github.com/jeysel/compras-publicas-sc/actions/workflows/build-and-push.yml)
 [![Licença: MIT](https://img.shields.io/badge/License-MIT-10B981?style=flat-square)](LICENSE)
 
-Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de contratos públicos do Estado de Santa Catarina ([dados.sc.gov.br](https://dados.sc.gov.br/dataset/contratos)), modela a camada analítica no **PostgreSQL** com **dbt** e disponibiliza um painel interativo de transparência em **Go (chi + Huma v2 + pgx/v5 + sqlc) + TypeScript/ECharts**.
+Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de contratos públicos do Estado de Santa Catarina ([dados.sc.gov.br](https://dados.sc.gov.br/dataset/contratos)), modela a camada analítica no **PostgreSQL** com **dbt** e disponibiliza um painel interativo de transparência em **Go (chi + Huma v2 + pgx/v5 + sqlc) + TypeScript**.
 
 - **Aplicação em produção:** [contratos-sc.jeysel.dev](https://contratos-sc.jeysel.dev)
 - **Catálogo & Linhagem dbt:** [jeysel.github.io/compras-publicas-sc](https://jeysel.github.io/compras-publicas-sc/)
 - **Fonte:** [Portal de Transparência de SC](https://www.transparencia.sc.gov.br/) — dados abertos ([dataset contratos](https://dados.sc.gov.br/dataset/contratos))
 - **Cobertura:** contratos assinados a partir de **2016** ([spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md))
 
-![Painel Compras Públicas SC — Home](docs/images/home-compras-publicas.png)
+![Página inicial do Contratos SC](docs/images/home-compras-publicas.png)
 
 ---
 
@@ -25,9 +25,11 @@ flowchart LR
     STG --> INT["dbt: intermediate<br/>regras de negócio, macros<br/>e agregações por dimensão"]
     INT --> DIMS[("marts: dims & facts<br/>dim_orgaos · dim_fornecedores<br/>dim_modalidades · dim_ramos<br/>dim_datas · fct_contratos<br/>fct_aditivos · fct_contratos_ramo")]
     INT --> MARTS[("marts: analíticos<br/>mart_contratos_temporal<br/>mart_escalada_custo<br/>mart_concentracao_fornecedor<br/>mart_diversidade_vencedores")]
+    INT --> SITE[("marts: tabelas do site<br/>mart_contrato · mart_ano · mart_orgao<br/>mart_fornecedor · mart_home<br/>mart_conferencia · mart_corte")]
     DIMS --> API["Go 1.26 (chi + Huma v2 + html/template)<br/>/api/v1/* (pgx/v5 + sqlc + cache TTL)"]
-    MARTS --> API
-    WEB["Vite + TypeScript<br/>+ ECharts 6"] -->|"embed.FS embutido<br/>imagem distroless"| API
+    MARTS -->|"endpoints antigos"| API
+    SITE --> API
+    WEB["Vite + TypeScript<br/>sem framework"] -->|"embed.FS embutido<br/>imagem distroless"| API
     API --> K3S["k3s + Argo CD (GitOps)<br/>contratos-sc.jeysel.dev"]
 ```
 
@@ -36,7 +38,7 @@ flowchart LR
 | **Ingestão** | Go 1.26 (`ingest/`, `pgx.CopyFrom`) + Bash/dbt | CLI estático (`process`, `upsert` e `gen-seed`) com validação tolerante de schema, reparo de aspas fora de RFC 4180, quarentena cumulativa e upsert transacional |
 | **Warehouse** | PostgreSQL 16 (prod/CI) · 17 (dev local) | Schemas isolados (`raw`, `staging`, `intermediate`, `marts`, `control`) com índices nos marts |
 | **Transformação & Qualidade** | dbt-core 1.12 (`dbt-postgres` 1.11) + `sqlfluff` | Modelagem em camadas, macros reutilizáveis (`normalizar_modalidade`, `classificar_ramo_atividade`), `vars` de outliers e testes genéricos/singulares |
-| **Serving & Frontend** | Go 1.26 (`chi` + `Huma v2` + `pgx/v5` + `sqlc` + `html/template`) + Vite/TS/ECharts 6 | Binário único em imagem `distroless/static` ([medições](#medições-da-migração-para-go)) com `embed.FS`, 7 páginas analíticas, OpenAPI 3.1 automático, streaming direto de `pgx.Rows` e cache TTL thread-safe |
+| **Serving & Frontend** | Go 1.26 (`chi` + `Huma v2` + `pgx/v5` + `sqlc` + `html/template`) + Vite/TS | Binário único em imagem `distroless/static` ([medições](#medições-da-migração-para-go)) com `embed.FS`, quatro páginas de dados, OpenAPI 3.1 automático, CSV em transmissão linha a linha e cache TTL com consultas agrupadas |
 | **CI/CD & Deploy** | GitHub Actions + GHCR + GitHub Pages + k3s + Argo CD | `dbt build`, `sqlfluff`, `go test -race` (unitários + integração em Postgres 16 real), build TS/Vite, smoke test e publicação de `dbt docs` |
 
 ---
@@ -55,6 +57,8 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 | `mart_contratos_temporal` | Mart | `table` | `(tp_recorte, ano, mês, órgão/modalidade)` | Série mensal com variação YoY (guard contra buraco de ano) e média móvel de 3 anos via `RANGE` |
 | `mart_escalada_custo` | Mart | `table` | `(cod_unidade_gestora, nu_contrato)` | Métrica oficial `vl_variacao = vl_atual - vl_original` + flags de qualidade expostas como contexto |
 | `mart_concentracao_fornecedor` | Mart | `table` | `(cod_unidade_gestora, id_contratado, ano_assinatura)` | Concentração de mercado por órgão e no estado, indexada para reagregação por intervalo de anos |
+| `mart_contrato` | Mart | `table` | `(cod_unidade_gestora, nu_contrato)` | Uma linha por registro, com `fl_conta_no_total` como única porta para somas, médias e rankings e o motivo de quem fica fora |
+| `mart_ano` · `mart_orgao(_ano)` · `mart_fornecedor(_ano)` · `mart_home` · `mart_conferencia` · `mart_corte` | Mart | `table` | Por ano, órgão, empresa e bloco da página inicial | Números prontos do site, corte por sistema de origem e conferência dos destaques ([spec 051](docs/specs/051-modelo-dados-site-novo/spec.md)) |
 | `mart_diversidade_vencedores` | Mart | `table` | `(cod_unidade_gestora, nu_processo)` | Concorrência efetiva (fornecedores distintos por processo), excluindo `nu_processo` placeholder |
 
 ### Testes e Governança
@@ -76,6 +80,7 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 | **Fronteira de cobertura temporal (2016+)** | Corta a cauda pré-2016 (esparsa e não auditada) em um ponto único em `stg_contratos`, preservando `raw.contratos` intacta | [Spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md) |
 | **Suíte de integração contra Postgres real no CI** | Garante que dbt (`seed` + `build` + testes), ingestão e API (`go test -race -tags=integration`) validam o contrato completo sem mocks | [Spec 033](docs/specs/033-suite-testes-automatizada/spec.md) |
 | **Consolidação 13 → 7 páginas + agregação SQL server-side** | Unifica gráficos/tabelas por domínio (com redirects `308`), reduz payload de ~15 MB para ~1 KB, troca pizza por barra empilhada 100% e adiciona exportação CSV | [ADR-001](docs/adr/001-consolidacao-dashboard-dataviz-e-agregacao-sql.md) |
+| **7 → 4 páginas por pergunta, sistema visual próprio e valor na assinatura** | Cada página responde uma pergunta, os números têm uma medida só e o site não baixa biblioteca de gráficos | [ADR-003](docs/adr/003-site-por-pergunta-e-sistema-visual-proprio.md) · [Spec 052](docs/specs/052-site-por-pergunta/spec.md) |
 | **Atualização incremental via upsert do Portal (`upsert_csv.py` → `ingest/` Go)** | Substitui o antigo endpoint CKAN (descontinuado em 404) por upsert idempotente `(cdunidadegestora, nucontrato)` com `pgx.CopyFrom` | [Spec 039](docs/specs/039-estrategia-atualizacao-dados-portal/spec.md) · [Spec 046](docs/specs/046-cli-ingestao-go/spec.md) |
 | **Migração da API e da ingestão de Python para Go 1.26 (`distroless/static`)** | Eficiência: menor uso de recursos (memória e imagem), binário compilado estático, menor superfície de ataque (distroless sem shell, non-root, `readOnlyRootFilesystem`) e mais vazão por CPU, mantendo o contrato OpenAPI 3.1 (`Huma v2`) e SQL explícito (`sqlc` + `pgx/v5`). Resultados em [Medições da migração para Go](#medições-da-migração-para-go) | [Spec 046](docs/specs/046-cli-ingestao-go/spec.md) · [Spec 047](docs/specs/047-serving-api-go/spec.md) · [ADR-002](docs/adr/002-migracao-serving-api-fastapi-para-go.md) |
 
@@ -91,15 +96,18 @@ API em Python/FastAPI → API em Go, medidas em 12/12/2026:
 
 ---
 
-## Painel (7 Páginas)
+## Páginas
 
-- **Início (`/`):** 6 KPIs executivos (incluindo *Valor contratado* sem outliers e *Última atualização*), gráfico anual de evolução (2016–2026) e principais achados de concentração.
-- **Série Temporal (`/serie-temporal`):** valor contratado mês a mês, variação ano a ano (YoY) e média móvel de 3 anos.
-- **Aditivos (`/aditivos`):** escalada de custo anual (R$ + % médio com linha legal de 25%), com acréscimos e reduções exibidos separadamente, variação por modalidade e ranking dos **maiores aditivos de acréscimo** (Top 20 por padrão, até Top 50) com **exportação CSV**.
-- **Fornecedores (`/fornecedores`):** concentração de gasto por fornecedor, estado e por órgão (Top 15 por padrão, até Top 50) + distribuição por porte.
-- **Segmentos (`/segmentos`):** ranking de fornecedores por ramo de atividade (Top 15 por padrão, até Top 50) + tabela pesquisável de contratos com **exportação CSV**.
-- **Órgãos (`/orgaos`):** diversidade de vencedores em barra empilhada 100% por ano (marcação da Lei 14.133/2021) + perfil e rankings de órgãos (Top 10 por padrão, até Top 50).
-- **Qualidade (`/qualidade`):** ranking de órgãos por qualidade de dado (com **exportação CSV**) e metodologia completa de tratamento.
+| Página | Pergunta |
+|---|---|
+| **Início** (`/`) | Quanto o Estado contratou este ano? Comparação com o mesmo período do ano anterior, um bloco por contrato de R$ 10 milhões ou mais, três destaques conferidos em outra fonte, evolução anual e órgãos que mais contratam |
+| **Órgãos** (`/orgaos`, `/orgaos/{slug}`) | Quem compra? Total, contrato típico e maior contrato por ano, com a página de cada órgão |
+| **Fornecedores** (`/fornecedores`, `/fornecedores/{raiz}`) | Quem fornece? Empresas com matriz e filiais somadas pela raiz do CNPJ. Pessoas físicas não aparecem |
+| **Contratos** (`/contratos`, `/contratos/{ug}/{slug}`) | O que foi contratado e o que mudou? Busca, filtros na URL, aumentos, reduções e a ficha de cada contrato |
+| **Como foi feito** (`/como-foi-feito`) | Do requisito à tela |
+| **Metodologia** (`/metodologia`) | De onde vêm os números, o que sai da conta e o que os dados não permitem concluir |
+
+As listas têm **exportação CSV**. A medida oficial é o valor na assinatura; o ano em curso para na carga mais antiga entre os dois sistemas de origem. Os endereços antigos redirecionam (`308`) direto ao destino final.
 
 ---
 
@@ -118,7 +126,7 @@ compras-publicas-sc/
 │   └── scripts/             # Teste da trava do seed
 ├── ingest/                  # CLI Go 1.26 estático (upsert via pgx.CopyFrom · gen-seed)
 ├── api/                     # Serving API Go 1.26 (chi + Huma v2 + sqlc + html/template + embed.FS)
-├── web/                     # Frontend Vite + TypeScript + ECharts 6 (embutido em api/webembed/static)
+├── web/                     # Frontend Vite + TypeScript (embutido em api/webembed/static)
 ├── deploy/k8s/              # Deployment/Service/NetworkPolicy + overlays staging/production
 └── docs/                    # Specs SDD (docs/specs/), steering (docs/steering/) e constitution
 ```

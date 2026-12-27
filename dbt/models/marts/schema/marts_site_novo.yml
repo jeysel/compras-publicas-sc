@@ -1,6 +1,6 @@
 version: 2
 
-# Tabelas do site novo (spec 051). As telas somam só o que tem fl_conta_no_total.
+# Tabelas que o site lê (specs 051 e 052). As telas somam só o que tem fl_conta_no_total.
 models:
   - name: mart_corte
     description: >

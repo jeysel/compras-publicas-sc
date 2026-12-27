@@ -5,7 +5,8 @@ models:
     description: >
       Ramo de atividade de cada contrato (spec 051), pela macro classificar_ramo.
       Medido em tests/assert_ramo_amostra_rotulada.sql. O modelo
-      int_contratos_por_ramo segue com a classificação antiga até o site novo.
+      int_contratos_por_ramo segue com a classificação antiga, para os endpoints
+      que o site deixou de usar.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

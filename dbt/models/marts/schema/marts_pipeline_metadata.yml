@@ -5,8 +5,8 @@ models:
     description: >
       Metadado de última carga/insert espelhado de control.pipeline_metadata
       para o schema marts (1 linha). Permite que a API (role somente-leitura
-      em marts, spec 022) exiba a data real do último insert no card
-      "Última atualização" da Home sem depender de GRANT em control.
+      em marts, spec 022) informe a data do último insert em
+      /api/v1/kpis-resumo sem depender de GRANT em control.
 
     columns:
       - name: ultimo_insert_em
