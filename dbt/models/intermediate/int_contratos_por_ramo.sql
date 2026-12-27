@@ -16,7 +16,7 @@ classificado as (
 
     select
         *,
-        {{ classificar_ramo_atividade('ds_objeto') }} as ramo_atividade
+        {{ classificar_ramo_atividade('ds_objeto_original') }} as ramo_atividade
 
     from contratos
 

@@ -9,7 +9,8 @@ execução em produção esperam a aprovação do PR.
 Nível: médio (as marts atuais leem o mesmo modelo).
 Caminhos: `dbt/models/staging/`, `dbt/macros/`, `dbt/dbt_project.yml`.
 Aceite:
-- [x] `dbt test -s "stg_contratos,test_type:unit"` → 3 testes, `PASS`.
+- [x] `dbt test -s "stg_contratos,test_type:unit"` → 5 testes, `PASS` (dois de R20 a R22, com casos fictícios).
+- [x] `dbt test -s assert_marts_sem_pessoa_determinada assert_marts_sem_nome_de_pessoa_fisica` → `PASS`.
 - [x] Colunas das marts atuais iguais antes e depois, em cópia da base real.
 
 ### T2 — Repetidos, recadastro, órgãos e ramo

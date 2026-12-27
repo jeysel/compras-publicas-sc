@@ -18,6 +18,35 @@ with source as (
         on contratos.idcontratado = pessoa_fisica.id_origem
  
 ),
+
+com_texto_integral as (
+
+    select
+        source.*,
+        concat_ws(' | ', source.resumo_corrigido, source.objeto_corrigido, source.local_execucao_corrigido) as texto_integral,
+        {{ sem_acento("concat_ws(' | ', source.resumo_corrigido, source.objeto_corrigido, source.local_execucao_corrigido)") }}
+            as texto_normalizado
+    from source
+    -- Impede o Postgres de refazer a conta a cada uso da coluna.
+    offset 0  -- noqa: AM09
+
+),
+
+com_protecao as (
+
+    -- fl_texto_omitido marca o contrato que trata de uma pessoa determinada; o
+    -- texto inteiro sai, porque apagar só o nome deixa o resto identificá-la.
+    -- padrao_nome encontra o nome do contratado quando ele é pessoa física.
+    select
+        com_texto_integral.*,
+        {{ trata_de_pessoa_determinada('texto_integral', 'texto_normalizado') }} as fl_texto_omitido,
+        case
+            when {{ eh_pessoa_fisica('idcontratado') }} then {{ padrao_do_nome('contratado_corrigido') }}
+        end as padrao_nome
+    from com_texto_integral
+    offset 0  -- noqa: AM09
+
+),
  
 renamed as (
  
@@ -51,8 +80,18 @@ renamed as (
         coalesce({{ eh_pessoa_fisica('idcontratado') }}, false) as fl_pessoa_fisica,
  
         -- ── Descrição do Contrato ────────────────────────────────────────
-        {{ limpar_identificador_pessoal('resumo_corrigido') }} as ds_resumo,
-        {{ limpar_identificador_pessoal('objeto_corrigido') }} as ds_objeto,
+        fl_texto_omitido,
+        case
+            when fl_texto_omitido then {{ texto_omitido() }}
+            else {{ limpar_texto_livre('resumo_corrigido', 'padrao_nome') }}
+        end                                         as ds_resumo,
+        case
+            when fl_texto_omitido then {{ texto_omitido() }}
+            else {{ limpar_texto_livre('objeto_corrigido', 'padrao_nome') }}
+        end                                         as ds_objeto,
+        -- Só para classificar o ramo: o texto original não sai do staging.
+        resumo_corrigido                            as ds_resumo_original,
+        objeto_corrigido                            as ds_objeto_original,
  
         -- ── Datas ────────────────────────────────────────────────────────
         cast(dtinicio       as date)                as dt_inicio,
@@ -95,7 +134,9 @@ renamed as (
         nminterveniente                             as nm_interveniente,
  
         -- ── Local de Execução ────────────────────────────────────────────
-        {{ limpar_identificador_pessoal('local_execucao_corrigido') }} as nm_local_execucao,
+        case
+            when not fl_texto_omitido then {{ limpar_texto_livre('local_execucao_corrigido', 'padrao_nome') }}
+        end                                         as nm_local_execucao,
  
         -- ── Fiscalizador ─────────────────────────────────────────────────
         cdugfiscalizador                            as cod_ug_fiscalizador,
@@ -109,7 +150,7 @@ renamed as (
         cast(vlatual as numeric(18,2))
             - cast(vloriginal as numeric(18,2))         as vl_variacao
 
-    from source
+    from com_protecao
 
 ),
 

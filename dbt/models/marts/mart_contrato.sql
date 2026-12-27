@@ -103,6 +103,7 @@ select
     -- O que é
     contratos.ds_resumo,
     contratos.ds_objeto,
+    contratos.fl_texto_omitido,
     ramo.ramo,
     ramo.slug_ramo,
     contratos.tipo_instrumento,

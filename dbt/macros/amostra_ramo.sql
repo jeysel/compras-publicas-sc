@@ -1,4 +1,4 @@
-{#- Textos reais da base, rotulados à mão, sem nome de fornecedor nem de pessoa
+{#- Textos reais da base, rotulados por um agente de IA, sem nome de fornecedor nem de pessoa
     (spec 051). O segundo lote traz só ramos de TI. Regras da rotulagem: vale o
     resumo; desenvolvimento junto de manutenção é desenvolvimento; hardware junto
     de software é "Equipamentos e outros serviços de TI"; insumo e equipamento de

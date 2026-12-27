@@ -239,10 +239,15 @@ A limpeza é feita em `stg_contratos`, num ponto só, pelas macros de
 - **Demais nomes** perdem o número pessoal que a fonte acrescenta.
 - **Objeto, resumo e local de execução** trocam o identificador por
   `[removido]`. Número de contrato, processo, telefone e CNPJ ficam.
+- **Contrato que trata de uma pessoa determinada** (paciente, pessoa acolhida, funeral)
+  recebe `fl_texto_omitido`: resumo e objeto viram um texto fixo e o local fica vazio.
+  O ramo usa `ds_resumo_original` e `ds_objeto_original`, que não saem do staging.
+- **Número de processo judicial** e **nome do contratado pessoa física** viram
+  `[removido]` no texto dos demais contratos.
 - **Nomes de fiscais e representantes** não passam de `raw.contratos`.
 
-`assert_marts_sem_identificador_pessoal` e
-`assert_marts_sem_nome_de_representante` conferem as marts a cada `dbt test`.
+`assert_marts_sem_identificador_pessoal`, `assert_marts_sem_nome_de_representante`,
+`assert_marts_sem_pessoa_determinada` e `assert_marts_sem_nome_de_pessoa_fisica` conferem as marts a cada `dbt test`.
 CNPJ é exibido por completo ([[012-eixo-frontend-biblioteca-grafico]]).
 
 ## Detalhes técnicos importantes
