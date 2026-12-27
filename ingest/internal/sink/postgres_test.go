@@ -76,31 +76,33 @@ func TestPostgresSinkUpsertIdempotenteEDryRun(t *testing.T) {
 	}
 }
 
-// raw.contratos com as datas em text: o valor gravado tem de continuar legível
-// como data. Usa um banco próprio para não mexer nos tipos do banco de teste.
-func TestUpsertPreservaFormatoDeDataEmColunaText(t *testing.T) {
+// novaBase cria um banco só para o teste, com raw.contratos de datas em text, e
+// o apaga no fim.
+func novaBase(t *testing.T, sufixo string) *PostgresSink {
+	t.Helper()
 	ctx := context.Background()
 	cfg := PostgresConfigFromEnv()
 	admin, err := NewPostgresSink(ctx, cfg)
 	if err != nil {
 		t.Fatalf("NewPostgresSink: %v", err)
 	}
-	defer admin.Close(ctx)
-
-	dbName := cfg.DBName + "_datas_text"
+	dbName := cfg.DBName + sufixo
 	drop := func() { _, _ = admin.conn.Exec(ctx, "DROP DATABASE IF EXISTS "+dbName) }
 	drop()
 	if _, err := admin.conn.Exec(ctx, "CREATE DATABASE "+dbName); err != nil {
 		t.Fatalf("create database: %v", err)
 	}
-	defer drop()
 
 	cfg.DBName = dbName
 	s, err := NewPostgresSink(ctx, cfg)
 	if err != nil {
 		t.Fatalf("NewPostgresSink: %v", err)
 	}
-	defer s.Close(ctx)
+	t.Cleanup(func() {
+		s.Close(ctx)
+		drop()
+		admin.Close(ctx)
+	})
 
 	defs := make([]string, len(normalizer.ExpectedColumns))
 	for i, col := range normalizer.ExpectedColumns {
@@ -116,6 +118,14 @@ func TestUpsertPreservaFormatoDeDataEmColunaText(t *testing.T) {
 	if _, err := s.conn.Exec(ctx, ddl); err != nil {
 		t.Fatalf("ddl: %v", err)
 	}
+	return s
+}
+
+// raw.contratos com as datas em text: o valor gravado tem de continuar legível
+// como data.
+func TestUpsertPreservaFormatoDeDataEmColunaText(t *testing.T) {
+	ctx := context.Background()
+	s := novaBase(t, "_datas_text")
 
 	raw := make([]string, len(normalizer.ExpectedColumns))
 	raw[normalizer.ColumnIndex("cdunidadegestora")] = "999999"
@@ -137,5 +147,49 @@ func TestUpsertPreservaFormatoDeDataEmColunaText(t *testing.T) {
 		if assinatura != "2026-10-15 00:00:00" || !fimNulo {
 			t.Fatalf("%s: dtassinatura = %q, dtfim nulo = %v", passo, assinatura, fimNulo)
 		}
+	}
+}
+
+// A data da carga é gravada por sistema de origem, e só a do que veio no arquivo.
+func TestUpsertGravaDataDaCargaPorSistema(t *testing.T) {
+	ctx := context.Background()
+	s := novaBase(t, "_carga_por_sistema")
+
+	linha := func(numero string) normalizer.Row {
+		raw := make([]string, len(normalizer.ExpectedColumns))
+		raw[normalizer.ColumnIndex("cdunidadegestora")] = "999999"
+		raw[normalizer.ColumnIndex("nucontrato")] = numero
+		row, err := normalizer.ConvertRow(raw, 2)
+		if err != nil {
+			t.Fatalf("ConvertRow: %v", err)
+		}
+		return row
+	}
+	cargas := func() (chaves string) {
+		t.Helper()
+		if err := s.conn.QueryRow(ctx, `
+			SELECT coalesce(string_agg(chave || '=' || (valor = to_char(now() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD')), ',' ORDER BY chave), '')
+			FROM control.pipeline_metadata WHERE chave LIKE 'carga_%'
+		`).Scan(&chaves); err != nil {
+			t.Fatalf("cargas: %v", err)
+		}
+		return chaves
+	}
+
+	if _, err := s.Upsert(ctx, []normalizer.Row{linha("2026CT000001")}, UpsertOptions{}); err != nil {
+		t.Fatalf("carga do SIGEF: %v", err)
+	}
+	if got := cargas(); got != "carga_sigef=true" {
+		t.Fatalf("depois da carga só do SIGEF: %q", got)
+	}
+
+	if _, err := s.conn.Exec(ctx, `UPDATE control.pipeline_metadata SET valor = '2020-01-01' WHERE chave = 'carga_sigef'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Upsert(ctx, []normalizer.Row{linha("CT-00001/2026/XYZ")}, UpsertOptions{}); err != nil {
+		t.Fatalf("carga do SICOP: %v", err)
+	}
+	if got := cargas(); got != "carga_sicop=true,carga_sigef=false" {
+		t.Fatalf("a carga do SICOP mexeu na data do SIGEF: %q", got)
 	}
 }
