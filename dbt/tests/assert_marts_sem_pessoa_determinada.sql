@@ -54,6 +54,11 @@ sinais as (
             'processo judicial',
             normalizado ~ '(?<![0-9])[0-9]{7}-?[0-9]{2}[.]?(19|20)[0-9]{2}[.]?[0-9][.]?[0-9]{2}[.]?[0-9]{4}(?![0-9])'
         ),
+        (
+            'processo judicial, outro formato',
+            normalizado ~ '[0-9]{4}[-./ ]{0,3}[0-9]{1,2}[-./ ]{0,3}(19|20)[0-9]{2}[.][0-9][.]?[0-9]{2}[-./ ][0-9]{4}(?![0-9])'
+            or normalizado ~ '(judicia|\mautos\M|acao (civil|trabalh))[^|]{0,60}?(?<![0-9])[0-9]([-./ –—]{0,3}[0-9]){17,19}(?![0-9])'
+        ),
         ('data de nascimento', normalizado ~ '(nascid|nascimento|\mdn\M|\md[./]n)[^0-9]{0,8}[0-9]{1,2}[/.][0-9]{1,2}[/.]'),
         ('cartão do SUS', normalizado ~ '\m(cns|sus)\M[^0-9]{0,12}[0-9]{3} ?[0-9]{4} ?[0-9]{4} ?[0-9]{4}(?![0-9])'),
         ('diagnóstico', normalizado ~ '\mcid[ :.(-]{0,3}(1[01][ :.(-]{0,3})?[a-z][0-9]{2}'),

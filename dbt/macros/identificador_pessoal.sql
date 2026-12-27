@@ -61,7 +61,7 @@ regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regex
 {#- Verdadeiro quando o contrato trata de uma pessoa determinada (spec 051): um
     paciente, alguém acolhido por ordem judicial, um funeral. `original` guarda
     as maiúsculas, que separam iniciais e nomes; `normalizado` é o mesmo texto
-    com sem_acento. Basta um sinal, e na dúvida o texto sai: "pacientes" e
+    com sem_acento e um espaço só entre as palavras. Basta um sinal, e na dúvida o texto sai: "pacientes" e
     "ordens judiciais" no plural são atendimento em geral e ficam. -#}
 {% macro trata_de_pessoa_determinada(original, normalizado) -%}
 {%- set data = '[^a-z0-9]{0,6}[0-9]{1,2}[/.-][0-9]{1,2}[/.-]' -%}
@@ -113,9 +113,11 @@ regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(regex
 
 {#- Número de processo judicial, com a pontuação completa ou com as falhas mais
     comuns da fonte. Sem pontuação nenhuma, 20 dígitos também são apólice de
-    seguro: o ano no lugar certo é o que separa. -#}
+    seguro: o ano no lugar certo é o que separa. O começo pode vir partido por
+    ponto (000.0000) e o fim, separado por barra. -#}
 {% macro numero_judicial() -%}
-[0-9]{5,7}[-. ]{0,2}[0-9]{1,2}[-. ]{0,2}(19|20)[0-9]{2}[-. ]{0,2}[0-9][-. ]{0,2}[0-9]{2}[-. ]{0,2}[0-9]{4}(?![0-9])
+{%- set sep = '[-–—. ]{0,3}' -%}
+([0-9]{5,7}|[0-9]{1,3}[. ][0-9]{3,4}|[0-9][. ][0-9]{3}[. ][0-9]{3}){{ sep }}[0-9]{1,2}{{ sep }}(19|20)[0-9]{2}{{ sep }}[0-9]{{ sep }}[0-9]{2}[-–—./ ]{0,3}[0-9]{4}(?![0-9])
 {%- endmacro %}
 
 

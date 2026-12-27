@@ -24,8 +24,10 @@ com_texto_integral as (
     select
         source.*,
         concat_ws(' | ', source.resumo_corrigido, source.objeto_corrigido, source.local_execucao_corrigido) as texto_integral,
-        {{ sem_acento("concat_ws(' | ', source.resumo_corrigido, source.objeto_corrigido, source.local_execucao_corrigido)") }}
-            as texto_normalizado
+        regexp_replace(
+            {{ sem_acento("concat_ws(' | ', source.resumo_corrigido, source.objeto_corrigido, source.local_execucao_corrigido)") }},
+            '[\s\u00a0]+', ' ', 'g'
+        ) as texto_normalizado
     from source
     -- Impede o Postgres de refazer a conta a cada uso da coluna.
     offset 0  -- noqa: AM09

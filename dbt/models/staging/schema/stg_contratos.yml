@@ -281,6 +281,11 @@ unit_tests:
           - {nucontrato: "17", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Água", objeto: "Água da delegacia da comarca de Exemplo", nmlocalexecucao: null}
           - {nucontrato: "18", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Auditoria", objeto: "Laudo nos autos nº 5000001-02.2020.8.24.0001", nmlocalexecucao: null}
           - {nucontrato: "19", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Perícia", objeto: "Perícia nos processos: RTOrd. 0000001-02.2020.5.12.0001, Fulano de Tal; RTOrd. 0000002-02.2020.5.12.0001, Beltrana de Tal", nmlocalexecucao: null}
+          - {nucontrato: "20", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Residência inclusiva", objeto: "Residência inclusiva por  decisão  judicial  do  processo  500.0001-02.2020.8.24.0001", nmlocalexecucao: null}
+          - {nucontrato: "21", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Terapia", objeto: "Terapia, conforme  determinação  judicial", nmlocalexecucao: null}
+          - {nucontrato: "22", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Vistoria", objeto: "Vistoria nos autos 500.0001-02.2020.8.24.0001", nmlocalexecucao: null}
+          - {nucontrato: "23", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Energia", objeto: "Energia, ação nº 5000001-02.2020.8.24/0001/SC", nmlocalexecucao: null}
+          - {nucontrato: "24", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Limpeza", objeto: "Processo SED 12345/2021 - 123/2021 e processo 12345.123456/2021-12", nmlocalexecucao: null}
       - input: ref('stg_excecao_valor')
         rows: []
       - input: ref('stg_codigo_pessoa_fisica')
@@ -306,6 +311,11 @@ unit_tests:
         - {nu_contrato: "17", fl_texto_omitido: false, ds_resumo: "Água", ds_objeto: "Água da delegacia da comarca de Exemplo", nm_local_execucao: null, ds_objeto_original: "Água da delegacia da comarca de Exemplo"}
         - {nu_contrato: "18", fl_texto_omitido: false, ds_resumo: "Auditoria", ds_objeto: "Laudo nos autos nº [removido]", nm_local_execucao: null, ds_objeto_original: "Laudo nos autos nº 5000001-02.2020.8.24.0001"}
         - {nu_contrato: "19", fl_texto_omitido: false, ds_resumo: "Perícia", ds_objeto: "Perícia nos processos: RTOrd. [removido]", nm_local_execucao: null, ds_objeto_original: "Perícia nos processos: RTOrd. 0000001-02.2020.5.12.0001, Fulano de Tal; RTOrd. 0000002-02.2020.5.12.0001, Beltrana de Tal"}
+        - {nu_contrato: "20", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Residência inclusiva por  decisão  judicial  do  processo  500.0001-02.2020.8.24.0001"}
+        - {nu_contrato: "21", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Terapia, conforme  determinação  judicial"}
+        - {nu_contrato: "22", fl_texto_omitido: false, ds_resumo: "Vistoria", ds_objeto: "Vistoria nos autos [removido]", nm_local_execucao: null, ds_objeto_original: "Vistoria nos autos 500.0001-02.2020.8.24.0001"}
+        - {nu_contrato: "23", fl_texto_omitido: false, ds_resumo: "Energia", ds_objeto: "Energia, ação nº [removido]/SC", nm_local_execucao: null, ds_objeto_original: "Energia, ação nº 5000001-02.2020.8.24/0001/SC"}
+        - {nu_contrato: "24", fl_texto_omitido: false, ds_resumo: "Limpeza", ds_objeto: "Processo SED 12345/2021 - 123/2021 e processo 12345.123456/2021-12", nm_local_execucao: null, ds_objeto_original: "Processo SED 12345/2021 - 123/2021 e processo 12345.123456/2021-12"}
 
   - name: stg_contratos_remove_nome_de_pessoa_fisica
     description: "O nome do contratado pessoa física sai do texto, com ou sem acento, espaço e partícula. Casos fictícios."
