@@ -3,11 +3,18 @@
 package httpapi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"encoding/xml"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -16,138 +23,434 @@ import (
 	"github.com/jeysel/compras-publicas-sc/api/internal/webpages"
 )
 
-func setupTestServer(t *testing.T) http.Handler {
+const base = "https://exemplo.test"
+
+// servidor sobe o roteador inteiro sobre as tabelas criadas pelo dbt, dentro de
+// uma transação que nunca é gravada. Os registros de teste entram por `preparo`.
+func servidor(t *testing.T, preparo ...string) (http.Handler, *bytes.Buffer) {
 	t.Helper()
 	cfg := config.Load()
-	staticDir := cfg.StaticDir
-	if staticDir == "" {
-		staticDir = "../../webembed/static"
+	dir := cfg.StaticDir
+	if dir == "" {
+		dir = "../../webembed/static"
 	}
-	if _, err := os.Stat(staticDir); err != nil {
-		t.Fatalf("static dir %s não encontrado: %v", staticDir, err)
+	if _, err := os.Stat(dir); err != nil {
+		t.Fatalf("diretório estático %s não encontrado: %v", dir, err)
 	}
-
-	renderer, err := webpages.New(staticDir)
+	renderer, err := webpages.New(dir, base)
 	if err != nil {
 		t.Fatalf("webpages.New: %v", err)
 	}
-	pool, err := db.NewPool(context.Background(), cfg)
+	ctx := context.Background()
+	pool, err := db.NewPool(ctx, cfg)
 	if err != nil {
 		t.Fatalf("db.NewPool: %v", err)
 	}
 	t.Cleanup(pool.Close)
-
-	return NewRouter(pool, renderer, 0, nil)
+	var log bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&log, nil))
+	if len(preparo) == 0 {
+		return NewRouter(pool, renderer, 0, logger), &log
+	}
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatalf("begin: %v", err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	for _, sql := range append([]string{`set local lock_timeout = '5s'`}, preparo...) {
+		if _, err := tx.Exec(ctx, sql); err != nil {
+			t.Fatalf("preparo: %v\n%s", err, sql)
+		}
+	}
+	return NewRouter(tx, renderer, 0, logger), &log
 }
 
-func TestIntegrationHealthPagesRedirectsAndAPI(t *testing.T) {
-	handler := setupTestServer(t)
-
-	// 1. /health
+func pedir(t *testing.T, h http.Handler, caminho string) *httptest.ResponseRecorder {
+	t.Helper()
 	rec := httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/health", nil))
-	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok"`) {
-		t.Fatalf("/health = %d %s", rec.Code, rec.Body.String())
-	}
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, caminho, nil))
+	return rec
+}
 
-	// 2. /openapi.json
-	rec = httptest.NewRecorder()
-	handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/openapi.json", nil))
+func ler[T any](t *testing.T, h http.Handler, caminho string) (v T) {
+	t.Helper()
+	rec := pedir(t, h, caminho)
 	if rec.Code != http.StatusOK {
-		t.Fatalf("/openapi.json = %d", rec.Code)
+		t.Fatalf("GET %s = %d: %s", caminho, rec.Code, rec.Body)
 	}
-	var spec map[string]any
-	if err := json.Unmarshal(rec.Body.Bytes(), &spec); err != nil {
-		t.Fatalf("invalid openapi json: %v", err)
+	if err := json.Unmarshal(rec.Body.Bytes(), &v); err != nil {
+		t.Fatalf("GET %s: %v", caminho, err)
 	}
-	paths, _ := spec["paths"].(map[string]any)
-	for _, wantPath := range []string{
-		"/api/v1/anos-disponiveis",
-		"/api/v1/kpis-resumo",
-		"/api/v1/contratos-temporal",
-		"/api/v1/escalada-custo",
-		"/api/v1/escalada-custo/resumo",
-		"/api/v1/fornecedor-por-segmento",
-		"/api/v1/fornecedor-por-segmento/contratos",
-	} {
-		if _, ok := paths[wantPath]; !ok {
-			t.Errorf("openapi missing path %s", wantPath)
-		}
-	}
+	return v
+}
 
-	// 3. 7 HTML pages
-	for _, p := range webpages.Pages {
-		rec = httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p.Path, nil))
-		if rec.Code != http.StatusOK {
-			t.Errorf("page %s status = %d, want 200", p.Path, rec.Code)
-		}
-		body := rec.Body.String()
-		if !strings.Contains(body, `data-page="`+p.Page+`"`) {
-			t.Errorf("page %s missing data-page=%q", p.Path, p.Page)
-		}
-		if !strings.Contains(body, `/static/assets/`) {
-			t.Errorf("page %s missing hashed Vite asset", p.Path)
-		}
+func iguais[T comparable](t *testing.T, oque string, veio, quero []T) {
+	t.Helper()
+	if !slices.Equal(veio, quero) {
+		t.Errorf("%s = %v, quero %v", oque, veio, quero)
 	}
+}
 
-	// 4. 12 redirects 308
-	for _, red := range Redirects {
-		rec = httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, red.OldPath, nil))
-		if rec.Code != http.StatusPermanentRedirect {
-			t.Errorf("redirect %s status = %d, want 308", red.OldPath, rec.Code)
-		}
-		if got := rec.Header().Get("Location"); got != red.Target {
-			t.Errorf("redirect %s Location = %q, want %q", red.OldPath, got, red.Target)
-		}
-	}
+// contratoTeste é um registro mínimo de mart_contrato, no órgão "orgao-x".
+func contratoTeste(numero, campos, valores string) string {
+	return fmt.Sprintf(`insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao,
+    nm_contratado, raiz_cnpj, cod_fornecedor, fl_pessoa_fisica, ds_objeto, ramo, slug_ramo, tipo_instrumento, sistema_origem, ds_situacao,
+    dt_assinatura, ano_assinatura, fl_conta_no_total, fl_depois_do_corte, fl_inativo, fl_repetido_outro_sistema, fl_recadastrado,
+    fl_valor_suspeito, texto_busca, %[2]s)
+select 'X1', '%[1]s', lower('%[1]s'), 'Órgão X', 'orgao-x', 'EMPRESA X LTDA', '99999999', '99999999', false, 'objeto xisto', 'Ramo X',
+    'ramo-x', 'contrato', 'SIGEF', 'Ativo', date '2024-02-01', 2024, true, false, false, false, false, false, lower('%[1]s') || ' empresa x xisto', %[3]s`,
+		numero, campos, valores)
+}
 
-	// 5. All 15 API domains (+ sub-endpoints)
-	endpoints := []string{
-		"/api/v1/anos-disponiveis",
-		"/api/v1/kpis-resumo",
-		"/api/v1/modalidades",
-		"/api/v1/ramos",
-		"/api/v1/orgaos",
-		"/api/v1/orgaos?ano_inicio=2020&ano_fim=2025",
-		"/api/v1/perfil-fornecedores",
-		"/api/v1/qualidade-dado-orgao",
-		"/api/v1/top-aditivos?top_n=5",
-		"/api/v1/variacao-prazo-modalidade",
-		"/api/v1/variacao-custo-modalidade?tipo_variacao=acrescimo",
-		"/api/v1/concentracao-fornecedor?top_n=5",
-		"/api/v1/contratos-temporal?tp_recorte=Geral",
-		"/api/v1/diversidade-vencedores?limit=10",
-		"/api/v1/diversidade-vencedores/resumo",
-		"/api/v1/escalada-custo?limit=10",
-		"/api/v1/escalada-custo/resumo?tipo_variacao=acrescimo",
-		"/api/v1/fornecedor-por-segmento?top_n=5",
-		"/api/v1/fornecedor-por-segmento/contratos?limit=10",
+// Os três valores que, como texto, ficam fora de ordem.
+var valoresDaOrdem = []string{
+	contratoTeste("X-A", "vl_original, vl_atual, vl_diferenca", "99999.88, 199999.76, 99999.88"),
+	contratoTeste("X-B", "vl_original, vl_atual, vl_diferenca", "9999.95, 19999.90, 9999.95"),
+	contratoTeste("X-C", "vl_original, vl_atual, vl_diferenca", "100000.00, 200000.00, 100000.00"),
+}
+
+type listaContratos struct {
+	Total struct {
+		Registros, Contratos int
+		Valor, Diferenca     float64
 	}
-	for _, ep := range endpoints {
-		rec = httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, ep, nil))
-		if rec.Code != http.StatusOK {
-			t.Errorf("GET %s = %d: %s", ep, rec.Code, rec.Body.String())
+	Itens []struct {
+		Numero, Fornecedor string
+		RaizCNPJ           string                                        `json:"raiz_cnpj"`
+		ValorOriginal      *float64                                      `json:"valor_original"`
+		LimiteAta          *float64                                      `json:"limite_ata"`
+		Fora               *struct{ Codigo, Texto, Numero, Href string } `json:"fora_das_somas"`
+	}
+}
+
+func (l listaContratos) numeros() (out []string) {
+	for _, i := range l.Itens {
+		out = append(out, i.Numero)
+	}
+	return out
+}
+
+func TestIntegrationSaudeEOpenAPI(t *testing.T) {
+	h, _ := servidor(t)
+	if rec := pedir(t, h, "/health"); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"ok"`) {
+		t.Fatalf("/health = %d %s", rec.Code, rec.Body)
+	}
+	spec := ler[struct {
+		Paths map[string]map[string]struct{ Deprecated bool }
+	}](t, h, "/openapi.json")
+	novos := []string{
+		"/home/resumo", "/orgaos/lista", "/orgaos/{slug}/resumo", "/fornecedores/lista", "/fornecedores/{raiz}/resumo",
+		"/contratos", "/contratos/filtros", "/contratos/{ug}/{slug}", "/busca", "/metodologia/resumo",
+		"/contratos.csv", "/orgaos.csv", "/fornecedores.csv",
+	}
+	for _, n := range novos {
+		if op, ok := spec.Paths["/api/v1"+n]["get"]; !ok || op.Deprecated {
+			t.Errorf("%s: no OpenAPI = %v, deprecated = %v", n, ok, op.Deprecated)
+		}
+	}
+	antigos := 0
+	for caminho, ops := range spec.Paths {
+		if slices.Contains(novos, strings.TrimPrefix(caminho, "/api/v1")) {
 			continue
 		}
-		var parsed any
-		if err := json.Unmarshal(rec.Body.Bytes(), &parsed); err != nil {
-			t.Errorf("GET %s invalid JSON: %v", ep, err)
+		antigos++
+		if !ops["get"].Deprecated {
+			t.Errorf("%s deveria estar como deprecated", caminho)
 		}
 	}
+	if antigos != 18 {
+		t.Errorf("endpoints antigos = %d, quero 18", antigos)
+	}
+}
 
-	// 6. 422 validation on invalid enum (spec 045 & escalada-custo)
-	for _, bad := range []string{
-		"/api/v1/contratos-temporal?tp_recorte=Invalido",
-		"/api/v1/escalada-custo/resumo?tipo_variacao=invalido",
-		"/api/v1/variacao-custo-modalidade?tipo_variacao=invalido",
+func TestIntegrationPaginas(t *testing.T) {
+	h, _ := servidor(t, valoresDaOrdem...)
+	titulos := map[string]string{}
+	paginas := []string{"/orgaos/secretaria-de-teste-a", "/fornecedores/11111111", "/contratos/orgao-x/x-a"}
+	for _, p := range webpages.Fixas {
+		paginas = append(paginas, p.Caminho)
+	}
+	links := regexp.MustCompile(`(?:href|src)="(/[^"#]*)`)
+	antigos := map[string]bool{}
+	for _, r := range webpages.Redirecionamentos {
+		antigos[r.Antigo] = true
+	}
+	titulo := regexp.MustCompile(`<title>([^<]+)</title>`)
+	for _, p := range paginas {
+		rec := pedir(t, h, p)
+		corpo := rec.Body.String()
+		if rec.Code != http.StatusOK || !strings.Contains(corpo, "/static/assets/") {
+			t.Errorf("%s = %d, ou sem os arquivos do Vite", p, rec.Code)
+			continue
+		}
+		if !strings.Contains(corpo, `<link rel="canonical" href="`+base+p+`"`) || !strings.Contains(corpo, `name="description" content="`) {
+			t.Errorf("%s sem endereço canônico ou descrição", p)
+		}
+		nome := titulo.FindStringSubmatch(corpo)[1]
+		if outra := titulos[nome]; outra != "" {
+			t.Errorf("%s e %s têm o mesmo título %q", p, outra, nome)
+		}
+		titulos[nome] = p
+		for _, l := range links.FindAllStringSubmatch(corpo, -1) {
+			u, _ := url.Parse(l[1])
+			if antigos[u.Path] {
+				t.Errorf("%s aponta para %s, que redireciona", p, l[1])
+			} else if r := pedir(t, h, l[1]); r.Code != http.StatusOK {
+				t.Errorf("%s aponta para %s, que responde %d", p, l[1], r.Code)
+			}
+		}
+	}
+	for _, p := range []string{"/nao-existe", "/orgaos/nao-existe", "/fornecedores/00000000", "/fornecedores/abc", "/contratos/orgao-x/nao-existe"} {
+		if rec := pedir(t, h, p); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "Página não encontrada") ||
+			!strings.Contains(rec.Body.String(), `content="noindex"`) {
+			t.Errorf("%s = %d, quero a página 404", p, rec.Code)
+		}
+	}
+	if rec := pedir(t, h, "/api/v1/nao-existe"); rec.Code != http.StatusNotFound || !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/problem+json") {
+		t.Errorf("404 da API = %d %s", rec.Code, rec.Header().Get("Content-Type"))
+	}
+}
+
+func TestIntegrationRedirecionamentos(t *testing.T) {
+	h, _ := servidor(t)
+	if n := len(webpages.Redirecionamentos); n != 15 {
+		t.Errorf("redirecionamentos = %d, quero 15", n)
+	}
+	for _, r := range webpages.Redirecionamentos {
+		rec := pedir(t, h, r.Antigo)
+		if rec.Code != http.StatusPermanentRedirect || rec.Header().Get("Location") != r.Novo || rec.Header().Get("Cache-Control") != "max-age=3600" {
+			t.Errorf("%s = %d para %q, cache %q", r.Antigo, rec.Code, rec.Header().Get("Location"), rec.Header().Get("Cache-Control"))
+		}
+		if destino := pedir(t, h, r.Novo); destino.Code != http.StatusOK {
+			t.Errorf("%s termina em %s, que responde %d", r.Antigo, r.Novo, destino.Code)
+		}
+	}
+}
+
+func TestIntegrationSitemapERobots(t *testing.T) {
+	h, _ := servidor(t,
+		`insert into marts.mart_orgao (cod_unidade_gestora, nm_orgao, slug_orgao, fl_ativo) values ('X1', 'Ativo X', 'ativo-x', true), ('X2', 'Parado X', 'parado-x', false)`,
+		`insert into marts.mart_fornecedor (cod_fornecedor, raiz_cnpj, nm_fornecedor, qt_contratos, vl_original) values
+    ('99999995', '99999995', 'CINCO LTDA', 5, 1), ('99999994', '99999994', 'QUATRO LTDA', 4, 1), ('pf', null, 'Pessoa física', 50, 1)`)
+	if rec := pedir(t, h, "/robots.txt"); !strings.Contains(rec.Body.String(), "Sitemap: "+base+"/sitemap.xml") {
+		t.Errorf("robots.txt = %s", rec.Body)
+	}
+	var mapa struct {
+		URL []struct {
+			Loc string `xml:"loc"`
+		} `xml:"url"`
+	}
+	if err := xml.Unmarshal(pedir(t, h, "/sitemap.xml").Body.Bytes(), &mapa); err != nil {
+		t.Fatal(err)
+	}
+	tem := map[string]bool{}
+	for _, u := range mapa.URL {
+		tem[strings.TrimPrefix(u.Loc, base)] = true
+	}
+	for caminho, quero := range map[string]bool{
+		"/": true, "/metodologia": true, "/orgaos/ativo-x": true, "/orgaos/parado-x": false,
+		"/fornecedores/99999995": true, "/fornecedores/99999994": false, "/fornecedores/pf": false, "/fornecedores/": false,
 	} {
-		rec = httptest.NewRecorder()
-		handler.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, bad, nil))
-		if rec.Code != http.StatusUnprocessableEntity {
-			t.Errorf("GET %s = %d, want 422", bad, rec.Code)
+		if tem[caminho] != quero {
+			t.Errorf("sitemap tem %s = %v, quero %v", caminho, tem[caminho], quero)
+		}
+	}
+}
+
+// O defeito: o ORDER BY usava o apelido em texto, e 99.999,88 vinha antes de 100.000,00.
+func TestIntegrationOrdenaDinheiroComoNumero(t *testing.T) {
+	h, _ := servidor(t, append(valoresDaOrdem,
+		`delete from marts.mart_escalada_custo`,
+		`insert into marts.mart_escalada_custo (cod_unidade_gestora, nu_contrato, nm_unidade_gestora, id_contratado, nm_contratado, ano_assinatura, mes_assinatura, dt_assinatura, vl_original, vl_atual, vl_variacao, fl_aditivo_inconsistente, fl_valor_suspeito)
+select 'X1', n, 'Órgão X', '1', 'EMPRESA X', 2024, 2, date '2024-02-01', v, v * 2, v, false, false from (values ('X-A', 99999.88), ('X-B', 9999.95), ('X-C', 100000.00)) as t (n, v)`,
+		`delete from marts.dim_ramos`,
+		`insert into marts.dim_ramos (ramo_atividade, qt_contratos, vl_total_atual) values ('X-A', 1, 99999.88), ('X-B', 1, 9999.95), ('X-C', 1, 100000.00), ('Outros', 1, 999999)`,
+		`insert into marts.fct_contratos_ramo (nu_contrato, nm_contratado, vl_atual, fl_valor_suspeito, ramo_atividade) values
+    ('X-A', 'EMPRESA X', 99999.88, false, 'Ramo X'), ('X-B', 'EMPRESA X', 9999.95, false, 'Ramo X'), ('X-C', 'EMPRESA X', 100000.00, false, 'Ramo X')`,
+	)...)
+	for caminho, quero := range map[string][]string{
+		"/api/v1/contratos?orgao=orgao-x&ordenar=maior":               {"X-C", "X-A", "X-B"},
+		"/api/v1/contratos?orgao=orgao-x&ordenar=menor":               {"X-B", "X-A", "X-C"},
+		"/api/v1/contratos?orgao=orgao-x&aba=aumentos":                {"X-C", "X-A", "X-B"},
+		"/api/v1/contratos?q=xisto&fornecedor=99999999&ordenar=maior": {"X-C", "X-A", "X-B"},
+	} {
+		iguais(t, caminho, ler[listaContratos](t, h, caminho).numeros(), quero)
+	}
+
+	campo := func(caminho, chave string) (out []string) {
+		corpo := pedir(t, h, caminho).Body.String()
+		for _, m := range regexp.MustCompile(`"`+chave+`":"([^"]+)"`).FindAllStringSubmatch(corpo, -1) {
+			out = append(out, m[1])
+		}
+		return out
+	}
+	iguais(t, "top-aditivos", campo("/api/v1/top-aditivos?top_n=5", "nu_contrato"), []string{"X-C", "X-A", "X-B"})
+	iguais(t, "ramos", campo("/api/v1/ramos", "ramo_atividade"), []string{"X-C", "X-A", "X-B", "Outros"})
+	iguais(t, "segmento", campo("/api/v1/fornecedor-por-segmento/contratos?ramo_atividade=Ramo%20X", "nu_contrato"), []string{"X-C", "X-A", "X-B"})
+}
+
+// O defeito: o filtro de ano escolhia quem aparecia, mas o valor era de todos os anos.
+func TestIntegrationFiltroDeAnoMudaOsTotais(t *testing.T) {
+	h, _ := servidor(t,
+		`insert into marts.dim_orgaos (cod_unidade_gestora, nm_unidade_gestora, cod_gestao, qt_contratos, qt_fornecedores_distintos, vl_total_atual, rank_por_valor, rank_por_quantidade, ds_situacao_aditivo, ds_perfil_contratacao)
+values ('X1', 'Órgão X', '1', 2, 1, 1100, 1, 1, 'Sem aditivo', 'x')`,
+		`insert into marts.dim_fornecedores (id_contratado, nm_contratado, porte_fornecedor, vl_total_atual) values ('x', 'EMPRESA X', 'Porte X', 1100)`,
+		`insert into marts.fct_contratos (nu_contrato, cod_unidade_gestora, cod_gestao, nm_unidade_gestora, id_contratado, ano_assinatura, dt_assinatura, vl_original, vl_atual, vl_aditado, vl_variacao, fl_valor_suspeito)
+values ('X-A', 'X1', '1', 'Órgão X', 'x', 2023, date '2023-02-01', 100, 100, 0, 0, false), ('X-B', 'X1', '1', 'Órgão X', 'x', 2024, date '2024-02-01', 1000, 1000, 0, 0, false)`)
+	type orgao struct {
+		Cod   string `json:"cod_unidade_gestora"`
+		Qt    int    `json:"qt_contratos"`
+		Valor string `json:"vl_total_atual"`
+	}
+	type porte struct {
+		Porte string `json:"porte_fornecedor"`
+		Valor string `json:"valor_total"`
+	}
+	for filtro, quero := range map[string]string{"": "1100", "?ano_inicio=2023&ano_fim=2023": "100", "?ano_inicio=2024": "1000"} {
+		orgaos := ler[[]orgao](t, h, "/api/v1/orgaos"+filtro)
+		if i := slices.IndexFunc(orgaos, func(o orgao) bool { return o.Cod == "X1" }); i < 0 || strings.TrimSuffix(orgaos[i].Valor, ".00") != quero {
+			t.Errorf("órgãos%s = %+v, quero %s", filtro, orgaos, quero)
+		}
+		portes := ler[[]porte](t, h, "/api/v1/perfil-fornecedores"+filtro)
+		if i := slices.IndexFunc(portes, func(p porte) bool { return p.Porte == "Porte X" }); i < 0 || strings.TrimSuffix(portes[i].Valor, ".00") != quero {
+			t.Errorf("fornecedores%s = %+v, quero %s", filtro, portes, quero)
+		}
+	}
+}
+
+func TestIntegrationForaDasSomas(t *testing.T) {
+	h, _ := servidor(t, append(valoresDaOrdem,
+		contratoTeste("X-R", "vl_original", "500"),
+		`update marts.mart_contrato set fl_conta_no_total = false, fl_recadastrado = true, nu_contrato_principal = 'X-A' where nu_contrato = 'X-R'`,
+		contratoTeste("X-I", "vl_original", "500"),
+		`update marts.mart_contrato set fl_conta_no_total = false, fl_inativo = true where nu_contrato = 'X-I'`,
+		contratoTeste("X-V", "vl_original, vl_atual", "500, -500"),
+		`update marts.mart_contrato set fl_conta_no_total = false, fl_valor_suspeito = true where nu_contrato = 'X-V'`,
+		contratoTeste("X-O", "vl_original", "500"),
+		`update marts.mart_contrato set fl_conta_no_total = false, fl_repetido_outro_sistema = true, nu_contrato_outro_sistema = 'X-C' where nu_contrato = 'X-O'`,
+		contratoTeste("X-D", "vl_original", "500"),
+		`update marts.mart_contrato set fl_depois_do_corte = true where nu_contrato = 'X-D'`,
+		contratoTeste("X-T", "vl_limite_ata", "7000"),
+		`update marts.mart_contrato set fl_conta_no_total = false, tipo_instrumento = 'ata' where nu_contrato = 'X-T'`,
+	)...)
+	l := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x")
+	if l.Total.Contratos != 3 || l.Total.Registros != 8 || l.Total.Valor != 209999.83 {
+		t.Errorf("total = %+v, quero 3 contratos, 8 registros e 209999.83", l.Total)
+	}
+	motivos := map[string]string{}
+	for _, i := range l.Itens {
+		if i.Fora != nil {
+			motivos[i.Numero] = i.Fora.Codigo + " " + i.Fora.Numero + " " + i.Fora.Href
+		}
+	}
+	for numero, quero := range map[string]string{
+		"X-R": "recadastro X-A /contratos/orgao-x/x-a", "X-O": "repetido X-C /contratos/orgao-x/x-c",
+		"X-I": "inativo  ", "X-V": "em_conferencia  ", "X-D": "depois_do_corte  ", "X-A": "",
+	} {
+		if motivos[numero] != quero {
+			t.Errorf("motivo de %s = %q, quero %q", numero, motivos[numero], quero)
+		}
+	}
+	atas := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&tipo=ata")
+	if len(atas.Itens) != 1 || atas.Total.Valor != 7000 || atas.Itens[0].LimiteAta == nil {
+		t.Errorf("atas = %+v", atas)
+	}
+}
+
+func TestIntegrationDestaqueSoComConferencia(t *testing.T) {
+	type home struct {
+		Destaques []struct{ Tipo string }
+	}
+	t.Run("sem conferência", func(t *testing.T) {
+		h, log := servidor(t, `update marts.mart_home set dt_conferencia = null`)
+		if v := ler[home](t, h, "/api/v1/home/resumo"); len(v.Destaques) != 0 {
+			t.Errorf("destaques = %+v, quero nenhum", v.Destaques)
+		}
+		if n := strings.Count(log.String(), "level=WARN"); n != 3 {
+			t.Errorf("avisos no log = %d, quero 3:\n%s", n, log)
+		}
+	})
+	t.Run("um conferido", func(t *testing.T) {
+		h, _ := servidor(t, `update marts.mart_home set dt_conferencia = case when tipo_destaque = 'maior_aumento' then date '2026-01-02' end`)
+		if v := ler[home](t, h, "/api/v1/home/resumo"); len(v.Destaques) != 1 || v.Destaques[0].Tipo != "maior_aumento" {
+			t.Errorf("destaques = %+v, quero só o maior aumento", v.Destaques)
+		}
+	})
+}
+
+func TestIntegrationPessoaFisicaEBusca(t *testing.T) {
+	h, log := servidor(t, append(valoresDaOrdem,
+		contratoTeste("X-P", "vl_original", "900000"),
+		`update marts.mart_contrato set nm_contratado = 'Pessoa física', raiz_cnpj = null, cod_fornecedor = 'pessoa-fisica-x', fl_pessoa_fisica = true, texto_busca = 'x-p 12345678901 xisto' where nu_contrato = 'X-P'`,
+		`insert into marts.mart_fornecedor (cod_fornecedor, raiz_cnpj, nm_fornecedor, qt_contratos, vl_original, qt_orgaos) values ('pessoa-fisica-x', null, 'Pessoa física', 9, 99999999999, 1)`,
+	)...)
+	type busca struct {
+		Orgaos, Fornecedores, Contratos []struct{ Titulo, Apoio, Href string }
+	}
+	for _, q := range []string{"12345678901", "123.456.789-01", "123 456 789 01"} {
+		if b := ler[busca](t, h, "/api/v1/busca?q="+url.QueryEscape(q)); len(b.Orgaos)+len(b.Fornecedores)+len(b.Contratos) != 0 {
+			t.Errorf("busca com 11 dígitos trouxe %+v", b)
+		}
+		if l := ler[listaContratos](t, h, "/api/v1/contratos?q="+url.QueryEscape(q)); l.Total.Registros != 0 {
+			t.Errorf("lista com 11 dígitos trouxe %d registros", l.Total.Registros)
+		}
+	}
+	if b := ler[busca](t, h, "/api/v1/busca?q=xisto"); len(b.Contratos) != 4 {
+		t.Errorf("busca por xisto = %+v, quero 4 contratos", b)
+	}
+	if corpo := pedir(t, h, "/api/v1/fornecedores/lista?todos=true").Body.String(); strings.Contains(strings.ToLower(corpo), "pessoa física") {
+		t.Error("pessoa física aparece no ranking")
+	}
+	l := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&ordenar=maior")
+	if l.Itens[0].Fornecedor != "Pessoa física" || l.Itens[0].RaizCNPJ != "" {
+		t.Errorf("contrato com pessoa física = %+v", l.Itens[0])
+	}
+	if strings.Contains(log.String(), "xisto") || strings.Contains(log.String(), "12345678901") {
+		t.Error("o texto buscado foi para o log")
+	}
+}
+
+func TestIntegrationPaginacaoECSV(t *testing.T) {
+	h, _ := servidor(t, `insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao, nm_contratado, fl_pessoa_fisica,
+    ds_objeto, ramo, slug_ramo, tipo_instrumento, sistema_origem, dt_assinatura, ano_assinatura, vl_original, fl_conta_no_total, fl_depois_do_corte,
+    fl_inativo, fl_repetido_outro_sistema, fl_recadastrado, fl_valor_suspeito, texto_busca)
+select 'X1', 'X-' || n, 'x-' || n, 'Órgão X', 'orgao-x', '=SOMA(A1)', false, 'objeto; com "aspas"', 'Ramo X', 'ramo-x', 'contrato', 'SIGEF',
+    date '2024-02-01', 2024, 10.50, true, false, false, false, false, false, 'x' from generate_series(1, 120) as n`)
+	um, tres := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x"), ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&pagina=3")
+	if len(um.Itens) != 50 || len(tres.Itens) != 20 || um.Total.Registros != 120 || um.Total.Valor != 1260 {
+		t.Errorf("páginas de %d e %d, total %+v", len(um.Itens), len(tres.Itens), um.Total)
+	}
+	rec := pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x")
+	linhas := strings.Split(strings.TrimSpace(rec.Body.String()), "\r\n")
+	if rec.Code != http.StatusOK || len(linhas) != 121 {
+		t.Fatalf("CSV = %d, %d linhas, quero 121", rec.Code, len(linhas))
+	}
+	if !strings.Contains(linhas[1], "10,50") || !strings.Contains(linhas[1], `"objeto; com ""aspas"""`) || strings.Contains(linhas[1], ";=SOMA") {
+		t.Errorf("linha do CSV = %s", linhas[1])
+	}
+	if nome := rec.Header().Get("Content-Disposition"); !regexp.MustCompile(`corte-\d{4}-\d{2}-\d{2}`).MatchString(nome) || !strings.Contains(nome, "portal-transparencia-sc") {
+		t.Errorf("nome do arquivo = %s", nome)
+	}
+}
+
+func TestIntegrationEndpointsAntigosContinuam(t *testing.T) {
+	h, _ := servidor(t)
+	for _, ep := range []string{
+		"anos-disponiveis", "kpis-resumo", "modalidades", "ramos", "orgaos", "orgaos?ano_inicio=2020&ano_fim=2025",
+		"perfil-fornecedores", "qualidade-dado-orgao", "top-aditivos?top_n=5", "variacao-prazo-modalidade",
+		"variacao-custo-modalidade?tipo_variacao=acrescimo", "concentracao-fornecedor?top_n=5", "contratos-temporal?tp_recorte=Geral",
+		"diversidade-vencedores?limit=10", "diversidade-vencedores/resumo", "escalada-custo?limit=10",
+		"escalada-custo/resumo?tipo_variacao=acrescimo", "fornecedor-por-segmento?top_n=5",
+		"fornecedor-por-segmento/contratos", "fornecedor-por-segmento/contratos?limit=5000",
+	} {
+		ler[any](t, h, "/api/v1/"+ep)
+	}
+	for _, ruim := range []string{
+		"contratos-temporal?tp_recorte=Invalido", "escalada-custo/resumo?tipo_variacao=invalido", "variacao-custo-modalidade?tipo_variacao=invalido",
+		"fornecedor-por-segmento/contratos?limit=5001", "contratos?aba=invalida", "contratos?ordenar=invalida", "fornecedores/abc/resumo",
+	} {
+		if rec := pedir(t, h, "/api/v1/"+ruim); rec.Code != http.StatusUnprocessableEntity {
+			t.Errorf("GET %s = %d, quero 422", ruim, rec.Code)
 		}
 	}
 }

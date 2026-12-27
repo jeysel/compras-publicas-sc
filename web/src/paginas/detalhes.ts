@@ -1,0 +1,143 @@
+// Página de um órgão, de uma empresa e de um contrato.
+import { pedir } from "../api.ts";
+import { achar, h, link, trocar, type Filho } from "../dom.ts";
+import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
+import { comparacao, rumo } from "../frases.ts";
+import { completarAnos, graficoAnual } from "../partes/anual.ts";
+import { motivo, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
+import { carregando, falha, limpar } from "../partes/estados.ts";
+import { lista } from "../partes/tabela.ts";
+import type { Ano, Corte, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
+
+function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
+  const estado = achar("estado");
+  const abrir = async (): Promise<void> => {
+    carregando(estado, 6);
+    try {
+      const dados = await pedir<T>(document.body.dataset.dados ?? "");
+      limpar(estado);
+      desenhar(dados, achar("corpo"));
+    } catch (e) {
+      falha(estado, e, () => void abrir());
+    }
+  };
+  void abrir();
+}
+
+const numeroGrande = (rotulo: string, valor: string, ...apoio: Filho[]): HTMLElement =>
+  h("div", {}, h("dt", {}, rotulo), h("dd", {}, valor, apoio.length > 0 && h("small", {}, ...apoio)));
+
+function noAno(p: Periodo, corte: Corte): HTMLElement {
+  const ano = corte.ano;
+  const base = `${contar(p.contratos, "contrato", "contratos")} até ${diaMes(corte.data)}. `;
+  const antes = rumo(p) === "sem-base"
+    ? `No mesmo período de ${ano - 1}, nenhum contrato entrou na soma.`
+    : p.valor === 0
+      ? `No mesmo período de ${ano - 1}: ${reais(p.valor_anterior)}.`
+      : `${maiuscula(comparacao(p, ano))}, quando foram ${reais(p.valor_anterior)} no mesmo período.`;
+  return numeroGrande(`Contratado em ${ano}`, reais(p.valor), base, antes);
+}
+
+const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** Título do gráfico: o ano de maior valor, quando há o que comparar. */
+function tituloDoPico(anos: readonly Ano[], corte: Corte): string {
+  const todos = completarAnos(anos, corte);
+  const soma = (a: Ano): number => a.bens_e_servicos + a.obras;
+  const pico = todos.reduce((m, a) => (soma(a) > soma(m) ? a : m), todos[0]!);
+  return anos.length < 2 || soma(pico) <= 0 ? "Valor contratado por ano" : `O maior valor foi em ${pico.ano}: ${reais(soma(pico))}`;
+}
+
+const secao = (titulo: string, ...filhos: Filho[]): HTMLElement => h("section", { class: "bloco-pagina" }, titulo !== "" && h("h2", {}, titulo), ...filhos);
+
+export function orgao(): void {
+  abrirDados<OrgaoResumo>((d, corpo) => {
+    achar("apoio").textContent = d.contratos === 0
+      ? "Nenhum contrato deste órgão entrou nas somas desde 2016."
+      : `${contar(d.contratos, "contrato", "contratos")} desde 2016, somando ${reais(d.valor)} na assinatura. O último foi assinado em ${data(d.ultimo_contrato)}.`;
+    trocar(corpo,
+      h("dl", { class: "numeros" },
+        noAno(d.no_ano, d.corte),
+        d.mediana_no_ano !== null && numeroGrande("Contrato típico do ano", reais(d.mediana_no_ano), "Mediana: metade dos contratos vale menos, metade vale mais."),
+        d.maior_contrato && numeroGrande("Maior contrato desde 2016", reais(d.maior_contrato.valor_original ?? 0),
+          link(d.maior_contrato.href, d.maior_contrato.numero), `, com ${d.maior_contrato.fornecedor}, em ${data(d.maior_contrato.assinatura)}.`)),
+      d.anos.length > 0 && secao("", graficoAnual(tituloDoPico(d.anos, d.corte), d.anos, d.corte)),
+      d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
+      d.recentes.length > 0 && secao("Contratos recentes",
+        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false }),
+        h("p", {}, link(`/contratos?orgao=${d.slug}`, "Ver todos os contratos deste órgão"))));
+  });
+}
+
+export function fornecedor(): void {
+  abrirDados<FornecedorResumo>((d, corpo) => {
+    const filiais = d.estabelecimentos > 1
+      ? `Esta página junta matriz e filiais: são ${numero(d.estabelecimentos)} CNPJs com a raiz ${raizCNPJ(d.raiz_cnpj)}.`
+      : `Esta página junta matriz e filiais pela raiz do CNPJ, ${raizCNPJ(d.raiz_cnpj)}. Nos dados há um CNPJ só.`;
+    trocar(achar("apoio"), filiais, d.empresa_publica_estadual && h("span", { class: "marca-estado" }, "empresa pública estadual"));
+    const fora = d.registros - d.contratos;
+    trocar(corpo,
+      h("dl", { class: "numeros" },
+        numeroGrande("Total desde 2016", reais(d.valor), contar(d.contratos, "contrato", "contratos"),
+          d.primeiro_contrato !== "" && `, o primeiro em ${data(d.primeiro_contrato)}`, "."),
+        noAno(d.no_ano, d.corte),
+        numeroGrande("Órgãos compradores", numero(d.qt_orgaos))),
+      fora > 0 && h("p", { class: "nota", style: "margin-top:14px" }, `${contar(fora, "outro registro fica", "outros registros ficam")} fora das somas, como atas e repetidos. `, link("/metodologia#fora-da-conta", "O que sai da conta")),
+      d.orgaos.length > 0 && secao("Para quais órgãos vende", lista("Os maiores compradores, por valor na assinatura", [
+        { titulo: "Órgão", papel: "principal", celula: (o) => [link(`/orgaos/${o.slug}`, o.nome), h("span", { class: "sub so-estreito" }, contar(o.contratos, "contrato", "contratos"))] },
+        { titulo: "Contratos", papel: "valor-apoio", celula: (o) => numero(o.contratos) },
+        { titulo: "Valor na assinatura", papel: "valor", celula: (o) => reais(o.valor) },
+      ], d.orgaos)),
+      d.anos.length > 0 && secao("", graficoAnual(tituloDoPico(d.anos, d.corte), d.anos, d.corte)),
+      d.recentes.length > 0 && secao("Contratos recentes",
+        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { fornecedor: false }),
+        h("p", {}, link(`/contratos?fornecedor=${d.raiz_cnpj}`, "Ver todos os contratos desta empresa"))));
+  });
+}
+
+export function contrato(): void {
+  abrirDados<Ficha>((d, corpo) => {
+    const ata = d.tipo === "ata";
+    const linhas: [string, Filho | Filho[]][] = [
+      ["Objeto", d.objeto_completo || d.objeto],
+      ["Órgão", link(`/orgaos/${d.orgao_slug}`, d.orgao)],
+      ["Fornecedor", d.raiz_cnpj ? [link(`/fornecedores/${d.raiz_cnpj}`, d.fornecedor), h("small", {}, `CNPJ com raiz ${raizCNPJ(d.raiz_cnpj)}`)] : d.fornecedor],
+      ["Tipo", TIPOS[d.tipo]],
+      ["Ramo", [link(`/contratos?ramo=${d.ramo_slug}`, d.ramo), h("small", {}, "Classificação automática pelo texto do contrato")]],
+      ["Situação na fonte", d.situacao],
+      ["Assinatura", data(d.assinatura)],
+      ["Início", data(d.inicio)],
+      ["Fim previsto", data(d.fim)],
+      ["Fim atual", d.fim_atual !== d.fim ? data(d.fim_atual) : ""],
+      ["Modalidade", d.modalidade],
+      ["Regime de execução", d.regime_execucao],
+      ["Local", d.local_execucao],
+      ["Processo", d.processo],
+      ["Edital", d.edital],
+      ["Sistema de origem", d.sistema],
+    ];
+    const conferencia = d.fora_das_somas?.codigo === "em_conferencia";
+    const nota = conferencia ? "Valor publicado, em conferência" : undefined;
+    trocar(corpo,
+      motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
+      d.registro_mais_recente?.href ? h("p", { class: "observacao" }, "O registro mais recente deste contrato é o ", link(d.registro_mais_recente.href, d.registro_mais_recente.numero ?? ""),
+        d.diferenca === null ? ". A diferença não foi calculada, porque falta um valor final comparável." : ". O valor atual abaixo vem dele.") : null,
+      h("dl", { class: "numeros" },
+        ...(ata
+          ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas.")]
+          : [
+            numeroGrande("Valor na assinatura", d.valor_original === null ? "Não informado" : reaisExatos(d.valor_original), nota ?? false),
+            numeroGrande("Valor atual", d.valor_atual === null ? "Não informado" : reaisExatos(d.valor_atual), nota ?? false),
+            d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
+              d.diferenca > 0 && "Reúne prorrogações, reajustes e acréscimos.",
+              d.diferenca < 0 && "Na maioria dos casos é saldo não usado no encerramento."),
+          ])),
+      h("section", { class: "bloco-pagina" },
+        h("dl", { class: "ficha" }, ...linhas.filter(([, v]) => v !== "" && v !== null).flatMap(([t, v]) => [h("dt", {}, t), h("dd", {}, ...[v].flat())]))),
+      h("p", { class: "observacao", style: "margin-top:28px" },
+        "Empenhos e pagamentos não estão neste site. ",
+        h("a", { href: d.link_oficial }, d.detalhe_oficial ? "Ver este contrato no Portal da Transparência" : "Abrir a consulta de contratos do Portal da Transparência"),
+        d.detalhe_oficial ? "." : `. O link direto para obras não está disponível: procure pelo número ${d.numero}.`));
+  });
+}
+

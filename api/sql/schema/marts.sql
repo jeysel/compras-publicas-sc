@@ -13,8 +13,15 @@ CREATE TABLE marts.mart_pipeline_metadata (
 
 CREATE TABLE marts.fct_contratos (
     cod_unidade_gestora varchar NOT NULL,
+    cod_gestao varchar,
     id_contratado varchar NOT NULL,
-    ano_assinatura integer NOT NULL
+    ano_assinatura integer NOT NULL,
+    dt_assinatura date,
+    vl_original numeric,
+    vl_atual numeric,
+    vl_aditado numeric,
+    vl_variacao numeric,
+    fl_valor_suspeito boolean
 );
 
 CREATE TABLE marts.dim_modalidades (

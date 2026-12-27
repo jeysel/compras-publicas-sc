@@ -1,0 +1,11 @@
+{{ define "conteudo" }}
+<section class="abertura erro">
+  <h1>{{ .Cabecalho }}</h1>
+  <p class="chamada">{{ .Mensagem }}</p>
+  <form class="busca" action="/contratos" method="get" role="search">
+    <label for="q">Busque um contrato, empresa ou assunto</label>
+    <input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: uniforme escolar" />
+  </form>
+  <p><a href="/">Ir para o início</a></p>
+</section>
+{{ end }}

@@ -20,6 +20,7 @@ type Settings struct {
 	CacheTTL         time.Duration
 	Port             string
 	StaticDir        string
+	PublicBaseURL    string
 }
 
 // Load carrega configurações das variáveis de ambiente com defaults seguros.
@@ -52,6 +53,7 @@ func Load() Settings {
 		CacheTTL:         time.Duration(ttlSeconds * float64(time.Second)),
 		Port:             httpPort,
 		StaticDir:        strings.TrimSpace(os.Getenv("STATIC_DIR")),
+		PublicBaseURL:    envOrDefault("PUBLIC_BASE_URL", "https://contratos-sc.jeysel.dev"),
 	}
 }
 

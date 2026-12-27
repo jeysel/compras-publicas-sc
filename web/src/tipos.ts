@@ -1,0 +1,25 @@
+// Nomes curtos para os tipos gerados do OpenAPI (npm run generate-types).
+import type { components } from "./api-types.ts";
+
+type S = components["schemas"];
+
+export type Ano = S["Ano"];
+export type Bloco = S["Bloco"];
+export type Busca = S["Busca"];
+export type Contrato = S["Contrato"];
+export type Corte = S["Corte"];
+export type Destaque = S["Destaque"];
+export type Ficha = S["Ficha"];
+export type Filtros = S["Filtros"];
+export type FornecedorResumo = S["FornecedorResumo"];
+export type FornecedorValor = S["FornecedorValor"];
+export type Home = S["Home"];
+export type ListaContratos = S["ListaContratos"];
+export type ListaFornecedores = S["ListaFornecedores"];
+export type ListaOrgaos = S["ListaOrgaos"];
+export type Metodologia = S["Metodologia"];
+export type Motivo = S["Motivo"];
+export type OrgaoHome = S["OrgaoHome"];
+export type OrgaoResumo = S["OrgaoResumo"];
+export type Periodo = S["Periodo"];
+export type RamoResumo = S["RamoResumo"];

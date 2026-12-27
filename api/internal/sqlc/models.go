@@ -70,9 +70,16 @@ type MartsDimRamo struct {
 }
 
 type MartsFctContrato struct {
-	CodUnidadeGestora string `json:"cod_unidade_gestora"`
-	IDContratado      string `json:"id_contratado"`
-	AnoAssinatura     int32  `json:"ano_assinatura"`
+	CodUnidadeGestora string         `json:"cod_unidade_gestora"`
+	CodGestao         *string        `json:"cod_gestao"`
+	IDContratado      string         `json:"id_contratado"`
+	AnoAssinatura     int32          `json:"ano_assinatura"`
+	DtAssinatura      pgtype.Date    `json:"dt_assinatura"`
+	VlOriginal        pgtype.Numeric `json:"vl_original"`
+	VlAtual           pgtype.Numeric `json:"vl_atual"`
+	VlAditado         pgtype.Numeric `json:"vl_aditado"`
+	VlVariacao        pgtype.Numeric `json:"vl_variacao"`
+	FlValorSuspeito   *bool          `json:"fl_valor_suspeito"`
 }
 
 type MartsFctContratosRamo struct {

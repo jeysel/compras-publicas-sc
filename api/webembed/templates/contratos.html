@@ -1,0 +1,35 @@
+{{ define "conteudo" }}
+<header class="abertura">
+  <p class="nota">Contratos do Governo do Estado desde 2016</p>
+  <h1>O que foi contratado e o que mudou</h1>
+</header>
+<div class="abas" role="tablist" aria-label="Tipo de lista">
+  <button type="button" role="tab" id="aba-todos" data-aba="todos" aria-controls="painel" aria-selected="true">Todos</button>
+  <button type="button" role="tab" id="aba-aumentos" data-aba="aumentos" aria-controls="painel" aria-selected="false" tabindex="-1">Aumentos</button>
+  <button type="button" role="tab" id="aba-reducoes" data-aba="reducoes" aria-controls="painel" aria-selected="false" tabindex="-1">Reduções</button>
+</div>
+<div id="painel" role="tabpanel" aria-labelledby="aba-todos">
+  <button type="button" class="botao so-estreito" id="abrir-filtros" aria-expanded="false" aria-controls="filtros">Filtros</button>
+  <form class="filtros" id="filtros" role="search">
+    <div class="campo campo-largo"><label for="q">Número, empresa ou assunto</label><input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: uniforme escolar" autocomplete="off" /></div>
+    <div class="campo"><label for="ramo">Ramo</label><select id="ramo" name="ramo"><option value="">Todos</option></select></div>
+    <div class="campo"><label for="orgao">Órgão</label><select id="orgao" name="orgao"><option value="">Todos</option></select></div>
+    <div class="campo"><label for="ano">Ano</label><select id="ano" name="ano"><option value="">Todos</option></select></div>
+    <div class="campo"><label for="tipo">Tipo</label><select id="tipo" name="tipo">
+      <option value="">Contratos e obras</option>
+      <option value="contrato">Contrato</option>
+      <option value="autorizacao">Autorização de fornecimento</option>
+      <option value="obra">Obra</option>
+      <option value="ata">Ata de registro de preço</option>
+    </select></div>
+    <div class="campo"><label for="ordenar">Ordem</label><select id="ordenar" name="ordenar"></select></div>
+    <button type="button" class="botao" id="limpar">Limpar filtros</button>
+  </form>
+  <p class="observacao" id="texto-aba" hidden></p>
+  <section id="ramo-resumo" class="ramo-resumo" hidden></section>
+  <div class="barra"><p id="contagem" class="contagem" role="status"></p><a id="csv" class="botao" href="/api/v1/contratos.csv" download>Baixar CSV</a></div>
+  <div id="estado"></div>
+  <div id="lista"></div>
+  <nav id="paginas" class="paginas" aria-label="Páginas" hidden></nav>
+</div>
+{{ end }}

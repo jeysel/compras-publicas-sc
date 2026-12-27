@@ -1,3 +1,5 @@
+// Package webpages monta as páginas em html/template e os arquivos que os
+// buscadores leem (specs 027 e 052).
 package webpages
 
 import (
@@ -8,37 +10,64 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/jeysel/compras-publicas-sc/api/webembed"
 )
 
-// PageDef define o mapeamento rota -> template -> atributo data-page (ADR-001).
-type PageDef struct {
-	Path         string
-	TemplateName string
-	Page         string
+// ItemMenu é uma das cinco entradas do menu, sem submenu.
+type ItemMenu struct {
+	Caminho string
+	Nome    string
 }
 
-// Pages lista as 7 páginas consolidadas por domínio analítico.
-var Pages = []PageDef{
-	{Path: "/", TemplateName: "home.html", Page: "home"},
-	{Path: "/serie-temporal", TemplateName: "grafico_serie_temporal.html", Page: "serie-temporal"},
-	{Path: "/aditivos", TemplateName: "pagina_aditivos.html", Page: "aditivos"},
-	{Path: "/fornecedores", TemplateName: "pagina_fornecedores.html", Page: "fornecedores"},
-	{Path: "/segmentos", TemplateName: "pagina_segmentos.html", Page: "segmentos"},
-	{Path: "/orgaos", TemplateName: "pagina_orgaos.html", Page: "orgaos"},
-	{Path: "/qualidade", TemplateName: "pagina_qualidade.html", Page: "qualidade"},
+var Menu = []ItemMenu{
+	{"/", "Início"},
+	{"/orgaos", "Órgãos"},
+	{"/fornecedores", "Fornecedores"},
+	{"/contratos", "Contratos"},
+	{"/como-foi-feito", "Como foi feito"},
+}
+
+// modelos são os arquivos de templates/, sem a extensão.
+var modelos = []string{
+	"inicio", "orgaos", "orgao", "fornecedores", "fornecedor", "contratos", "contrato",
+	"metodologia", "como-foi-feito", "erro",
 }
 
 type manifestEntry struct {
-	File string   `json:"file"`
-	CSS  []string `json:"css"`
+	File   string   `json:"file"`
+	CSS    []string `json:"css"`
+	Assets []string `json:"assets"`
 }
 
-type pageData struct {
-	Page    string
+// Pagina é o que muda de uma página para outra no layout.
+type Pagina struct {
+	Modelo    string
+	Menu      string // caminho do item de menu marcado como atual
+	Titulo    string
+	Descricao string
+	Caminho   string // endereço canônico, sem filtros
+	Dados     string // endpoint que a página pede ao abrir, pré-carregado
+	Cabecalho string // título visível antes de os dados chegarem
+	Mensagem  string
+	Noindex   bool
+}
+
+type dadosLayout struct {
+	Pagina
+	Base    string
+	Itens   []ItemMenu
 	MainJS  string
 	MainCSS []string
+	Fonte   string
+	Datas   *Datas
+}
+
+// Datas são as datas de carga do rodapé, já em português.
+type Datas struct {
+	Sigef string
+	Sicop string
 }
 
 // Renderer pré-compila os templates HTML e resolve o manifest do Vite (spec 027).
@@ -46,13 +75,14 @@ type Renderer struct {
 	templates map[string]*template.Template
 	mainJS    string
 	mainCSS   []string
+	fonte     string
 	staticFS  fs.FS
+	base      string
 }
 
-// New carrega o manifest do Vite (fail-fast se ausente, spec 027) e pré-compila
-// os 7 templates html/template. Se staticDirOverride for informado, lê assets
-// desse diretório em disco; caso contrário usa webembed.Static embutido no binário.
-func New(staticDirOverride string) (*Renderer, error) {
+// New carrega o manifest do Vite e falha na subida se ele faltar. Com
+// staticDirOverride, lê os arquivos do disco; sem ele, os embutidos no binário.
+func New(staticDirOverride, baseURL string) (*Renderer, error) {
 	var staticFS fs.FS
 	if staticDirOverride != "" {
 		staticFS = os.DirFS(staticDirOverride)
@@ -71,7 +101,6 @@ func New(staticDirOverride string) (*Renderer, error) {
 			err,
 		)
 	}
-
 	var manifest map[string]manifestEntry
 	if err := json.Unmarshal(manifestBytes, &manifest); err != nil {
 		return nil, fmt.Errorf("erro ao decodificar manifest do Vite: %w", err)
@@ -81,26 +110,29 @@ func New(staticDirOverride string) (*Renderer, error) {
 		return nil, fmt.Errorf("manifest do Vite não tem entrada válida para src/main.ts (spec 027)")
 	}
 
-	mainCSS := make([]string, 0, len(entry.CSS))
-	for _, css := range entry.CSS {
-		mainCSS = append(mainCSS, "/static/"+css)
-	}
-
-	tmpls := make(map[string]*template.Template, len(Pages))
-	for _, p := range Pages {
-		t, err := template.ParseFS(webembed.Templates, "templates/layout.html", "templates/"+p.TemplateName)
-		if err != nil {
-			return nil, fmt.Errorf("erro ao compilar template %s: %w", p.TemplateName, err)
-		}
-		tmpls[p.TemplateName] = t
-	}
-
-	return &Renderer{
-		templates: tmpls,
+	r := &Renderer{
+		templates: make(map[string]*template.Template, len(modelos)),
 		mainJS:    "/static/" + entry.File,
-		mainCSS:   mainCSS,
 		staticFS:  staticFS,
-	}, nil
+		base:      strings.TrimRight(baseURL, "/"),
+	}
+	for _, css := range entry.CSS {
+		r.mainCSS = append(r.mainCSS, "/static/"+css)
+	}
+	// Só o recorte latino da fonte é pré-carregado; o estendido vem se precisar.
+	for _, a := range entry.Assets {
+		if strings.HasSuffix(a, ".woff2") && strings.Contains(a, "archivo-latin-wdth") {
+			r.fonte = "/static/" + a
+		}
+	}
+	for _, m := range modelos {
+		t, err := template.ParseFS(webembed.Templates, "templates/layout.html", "templates/"+m+".html")
+		if err != nil {
+			return nil, fmt.Errorf("erro ao compilar template %s: %w", m, err)
+		}
+		r.templates[m] = t
+	}
+	return r, nil
 }
 
 // StaticFS retorna o fs.FS dos assets estáticos do frontend.
@@ -108,22 +140,16 @@ func (r *Renderer) StaticFS() fs.FS {
 	return r.staticFS
 }
 
-// Handler retorna um http.HandlerFunc para renderizar uma página analítica.
-func (r *Renderer) Handler(p PageDef) http.HandlerFunc {
-	tmpl := r.templates[p.TemplateName]
-	data := pageData{
-		Page:    p.Page,
-		MainJS:  r.mainJS,
-		MainCSS: r.mainCSS,
+func (r *Renderer) escrever(w http.ResponseWriter, status int, p Pagina, datas *Datas) {
+	var buf bytes.Buffer
+	err := r.templates[p.Modelo].ExecuteTemplate(&buf, "layout.html", dadosLayout{
+		Pagina: p, Base: r.base, Itens: Menu, MainJS: r.mainJS, MainCSS: r.mainCSS, Fonte: r.fonte, Datas: datas,
+	})
+	if err != nil {
+		http.Error(w, "erro interno ao renderizar página", http.StatusInternalServerError)
+		return
 	}
-	return func(w http.ResponseWriter, req *http.Request) {
-		var buf bytes.Buffer
-		if err := tmpl.Execute(&buf, data); err != nil {
-			http.Error(w, "erro interno ao renderizar página", http.StatusInternalServerError)
-			return
-		}
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(buf.Bytes())
-	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.WriteHeader(status)
+	_, _ = w.Write(buf.Bytes())
 }

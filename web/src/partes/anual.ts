@@ -1,0 +1,53 @@
+import { h } from "../dom.ts";
+import { data, diaMes, escala, numero } from "../formato.ts";
+import type { Ano, Corte } from "../tipos.ts";
+import { dadosEmTabela, quadro } from "./tabela.ts";
+
+export const legenda = (): HTMLElement =>
+  h("div", { class: "legenda" },
+    h("span", {}, h("i", { class: "cor-bens", "aria-hidden": "true" }), "Bens e serviços"),
+    h("span", {}, h("i", { class: "cor-obras", "aria-hidden": "true" }), "Obras"));
+
+const total = (a: Ano): number => a.bens_e_servicos + a.obras;
+
+/** Preenche os anos sem contrato, para o eixo não pular nenhum. */
+export function completarAnos(anos: readonly Ano[], corte: Corte): Ano[] {
+  const primeiro = anos[0]?.ano ?? corte.ano;
+  return Array.from({ length: corte.ano - primeiro + 1 }, (_, i) => {
+    const ano = primeiro + i;
+    return anos.find((a) => a.ano === ano) ?? { ano, bens_e_servicos: 0, obras: 0, contratos: 0, incompleto: ano === corte.ano };
+  });
+}
+
+/** Barras por ano, obras sobre bens e serviços; ano incompleto tracejado. */
+export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte): HTMLElement {
+  const anos = completarAnos(dados, corte);
+  const maior = Math.max(...anos.map(total), 1);
+  const e = escala(maior);
+  const pico = anos.find((a) => total(a) === maior);
+  const ultimo = anos.at(-1);
+  const altura = (v: number): string => `height:${((v / maior) * 227).toFixed(1)}px`;
+  const realce = (a: Ano): string => (a === pico || a === ultimo ? " realce" : "");
+  const resumo = `Barras por ano, de ${anos[0]?.ano} a ${ultimo?.ano}, em ${e.unidade}.` +
+    (pico ? ` O maior é ${pico.ano}, com ${e.escrever(total(pico))}.` : "") +
+    (ultimo?.incompleto ? ` ${ultimo.ano}, até ${diaMes(corte.data)}, soma ${e.escrever(total(ultimo))}.` : "");
+
+  return h("div", { class: "grafico" },
+    h("h2", {}, titulo),
+    h("p", { class: "nota" }, `Valor na assinatura, em ${e.unidade}, por ano. `, h("a", { href: "/metodologia#valores" }, "Como calculamos")),
+    legenda(),
+    h("div", { role: "img", "aria-label": resumo },
+      h("div", { class: "barras" }, ...anos.map((a) =>
+        h("div", { class: `barra-ano${realce(a)}${a.incompleto ? " incompleto" : ""}` },
+          h("b", {}, e.escrever(total(a))),
+          a.obras > 0 && h("i", { class: "cor-obras", style: altura(a.obras) }),
+          a.bens_e_servicos > 0 && h("i", { class: "cor-bens", style: altura(a.bens_e_servicos) })))),
+      h("div", { class: "anos" }, ...anos.map((a) =>
+        h("span", { class: realce(a).trim() || undefined }, h("span", { class: "sec" }, String(a.ano).slice(0, 2)), String(a.ano).slice(2))))),
+    ultimo?.incompleto === true && h("p", { class: "nota" },
+      `${ultimo.ano} está tracejado porque vai só até ${diaMes(corte.data)}. Contratos podem entrar no sistema meses depois da assinatura, então o total ainda deve subir.`),
+    dadosEmTabela(quadro(`Valor na assinatura, em ${e.unidade}. Corte em ${data(corte.data)}.`,
+      ["Ano", "Bens e serviços", "Obras", "Total", "Contratos"],
+      anos.map((a) => [a.incompleto ? `${a.ano} (até ${data(corte.data).slice(0, 5)})` : String(a.ano),
+        e.escrever(a.bens_e_servicos), e.escrever(a.obras), e.escrever(total(a)), numero(a.contratos)]))));
+}

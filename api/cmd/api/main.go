@@ -20,7 +20,7 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: slog.LevelInfo}))
 	cfg := config.Load()
 
-	renderer, err := webpages.New(cfg.StaticDir)
+	renderer, err := webpages.New(cfg.StaticDir, cfg.PublicBaseURL)
 	if err != nil {
 		logger.Error("falha na inicialização dos templates/manifest Vite", "erro", err)
 		os.Exit(1)

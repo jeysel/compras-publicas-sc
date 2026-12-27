@@ -1,0 +1,51 @@
+{{ define "conteudo" }}
+<section class="resposta">
+  <div class="resposta-texto">
+    <p class="nota" id="periodo">Governo do Estado de Santa Catarina</p>
+    <h1 id="manchete">Quanto o Estado contratou este ano</h1>
+    <p class="chamada" id="apoio">Valor dos contratos na assinatura, comparado ao mesmo período do ano anterior.</p>
+    <form class="busca" action="/contratos" method="get" role="search" id="busca">
+      <label for="q">Busque um contrato, empresa ou órgão</label>
+      <input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: uniforme escolar" autocomplete="off" />
+      <div id="sugestoes" class="sugestoes" hidden></div>
+    </form>
+    <p class="nota ramos">Ou veja por ramo:
+      <a href="/contratos?ramo=desenvolvimento-de-software">Desenvolvimento de software</a>,
+      <a href="/contratos?ramo=obras-e-construcao">Obras</a>,
+      <a href="/contratos?ramo=alimentacao">Alimentação</a>,
+      <a href="/contratos?ramo=limpeza-e-higiene">Limpeza</a> e
+      <a href="/contratos">outros</a></p>
+  </div>
+  <div id="mapa" class="mapa-area"><div class="esqueleto esqueleto-mapa" aria-hidden="true"></div></div>
+</section>
+<div id="estado" role="status"></div>
+<section id="destaques" class="destaques" aria-label="Destaques" hidden></section>
+<section class="dupla" id="graficos" hidden>
+  <div id="grafico-anual"></div>
+  <div id="orgaos-home"></div>
+</section>
+{{ end }}
+
+{{ define "faixa" }}
+<section class="faixa-processo">
+  <div class="faixa-dentro">
+    <div class="faixa-topo">
+      <div>
+        <h2>Do requisito à tela, com registro de cada passo</h2>
+        <p>Especificação e revisão de Jeysel Pacheco Bastos, com implementação por agentes de IA. Cada mudança nasce em uma spec numerada.</p>
+      </div>
+      <p class="faixa-links">
+        <a class="faixa-botao" href="/como-foi-feito">Como foi feito</a>
+        <a href="https://github.com/jeysel/compras-publicas-sc">Código no GitHub</a>
+        <a href="/docs">API</a>
+      </p>
+    </div>
+    <ol>
+      <li><strong>Requisito</strong><span>Spec 045: o gráfico anual deve somar cada contrato uma única vez.</span></li>
+      <li><strong>Modelo dbt</strong><span>mart_contratos_temporal separa o total geral das visões por órgão e modalidade.</span></li>
+      <li><strong>API em Go</strong><span>/api/v1/contratos-temporal entrega só a visão pedida e recusa um nome inválido.</span></li>
+      <li><strong>Tela</strong><span>O gráfico anual da página inicial foi corrigido, com registro na <a href="/metodologia#correcoes">Metodologia</a>.</span></li>
+    </ol>
+  </div>
+</section>
+{{ end }}

@@ -1,0 +1,59 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { aberturaFornecedores, aberturaOrgaos, apoio, manchete, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos } from "../src/frases.ts";
+import type { Ano, Home, OrgaoHome, Periodo } from "../src/tipos.ts";
+
+const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
+const periodo = (valor: number, valor_anterior: number): Periodo => ({ contratos: 4809, valor, contratos_anterior: 5492, valor_anterior });
+
+const home = (total: Periodo, obras: Periodo = periodo(0, 0)): Home => ({
+  corte: { ano: 2026, data: "2026-12-06", sigef: "2026-12-27", sicop: "2026-12-06", data_ano_anterior: "2025-12-06" },
+  total, obras, mediana: 0, faixas: [{ chave: "a-partir-de-10-milhoes", contratos: 77, valor: total.valor * 0.57 }],
+  grandes: [], destaques: [], anos: [], orgaos: [],
+});
+
+test("a manchete vale para alta, queda, estabilidade e ano sem base", () => {
+  for (const [agora, antes, quer] of [
+    [4.9787e9, 3.5704e9, "O Estado contratou R$ 5 bilhões, 39% a mais que em 2025"],
+    [3e9, 4e9, "O Estado contratou R$ 3 bilhões, 25% a menos que em 2025"],
+    [4.05e9, 4e9, "O Estado contratou R$ 4,1 bilhões, quase o mesmo que em 2025"],
+    [3.95e9, 4e9, "O Estado contratou R$ 4 bilhões, quase o mesmo que em 2025"],
+    [4e9, 0, "O Estado contratou R$ 4 bilhões"],
+  ] as const) assert.equal(semNbsp(manchete(home(periodo(agora, antes)))), quer);
+});
+
+test("o apoio diz a parte das obras só quando ela é maioria", () => {
+  const t = periodo(4978.7e6, 3570.4e6);
+  assert.equal(parteDasObras(t, periodo(1931.8e6, 1042.7e6)), "Quase dois terços do aumento vieram de obras.");
+  assert.equal(parteDasObras(t, periodo(1100e6, 1042.7e6)), "");
+  assert.equal(parteDasObras(periodo(2e9, 3e9), periodo(0.1e9, 1.05e9)), "Quase toda a queda veio de obras.");
+  assert.equal(parteDasObras(t, periodo(3000e6, 1000e6)), "", "obras subiram mais que o total: a frase não vale");
+  assert.equal(semNbsp(apoio(home(t, periodo(1931.8e6, 1042.7e6)))),
+    "Foram 4.809 contratos. No mesmo período de 2025, foram 5.492, somando R$ 3,6 bilhões. Quase dois terços do aumento vieram de obras.");
+});
+
+test("título do mapa", () => {
+  assert.equal(tituloMapa(home(periodo(100, 1))), "77 contratos concentram 57% do valor");
+  assert.equal(tituloMapa({ ...home(periodo(100, 1)), faixas: [] }), "Os contratos de 2026, por tamanho");
+});
+
+test("título do gráfico anual", () => {
+  const a = (ano: number, bens: number, obras: number, incompleto = false): Ano => ({ ano, bens_e_servicos: bens, obras, contratos: 1, incompleto });
+  assert.equal(tituloAnual([a(2022, 40, 47), a(2026, 30, 19, true)]), "2022 ainda é o ano de maior valor; mais da metade veio de obras");
+  assert.equal(tituloAnual([a(2022, 40, 10), a(2026, 60, 19, true)]), "2026 já é o ano de maior valor");
+  assert.equal(tituloAnual([]), "Valor contratado por ano");
+});
+
+test("título dos órgãos", () => {
+  const o = (frase: string, posicao_anterior: number): OrgaoHome => ({ nome: "", curto: "", frase, slug: "", contratos: 1, valor: 1, valor_anterior: 1, posicao_anterior });
+  assert.equal(tituloOrgaos([o("a Educação", 1), o("a Secretaria de Justiça", 67)], 2026), "A Educação é quem mais contrata; a Secretaria de Justiça subiu para o 2º lugar");
+  assert.equal(tituloOrgaos([o("a Educação", 1), o("o Fundo Estadual de Saúde", 2)], 2026), "A Educação é quem mais contrata");
+  assert.equal(tituloOrgaos([o("o Fundo Estadual de Saúde", 2), o("a Educação", 1)], 2026), "O Fundo Estadual de Saúde passou a ser quem mais contrata");
+  assert.equal(tituloOrgaos([o("", 1)], 2026), "Órgãos que mais contratam em 2026");
+});
+
+test("aberturas das listas", () => {
+  assert.equal(aberturaOrgaos("Secretaria de Estado da Educação", "a Educação", 1, 2026), "A Educação foi quem mais contratou em 2026");
+  assert.equal(aberturaOrgaos("", "", 0, 2026), "Órgãos do Governo do Estado");
+  assert.equal(aberturaFornecedores(25, 100, 0), "As 10 maiores empresas somam 25% do valor contratado desde 2016");
+});

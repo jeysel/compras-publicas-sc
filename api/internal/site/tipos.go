@@ -1,0 +1,299 @@
+// Package site entrega os dados das páginas do site (spec 052), lendo só as
+// tabelas da spec 051. Dinheiro sai como número, em reais.
+package site
+
+// Corte diz até que dia os números valem, por sistema de origem.
+type Corte struct {
+	Ano    int    `json:"ano"`
+	Data   string `json:"data" doc:"Menor das duas datas de carga (AAAA-MM-DD)"`
+	Sigef  string `json:"sigef" doc:"Data da carga de bens e serviços"`
+	Sicop  string `json:"sicop" doc:"Data da carga de obras"`
+	Limite string `json:"data_ano_anterior" doc:"Mesmo dia, no ano anterior"`
+}
+
+type Periodo struct {
+	Contratos         int64   `json:"contratos"`
+	Valor             float64 `json:"valor"`
+	ContratosAnterior int64   `json:"contratos_anterior"`
+	ValorAnterior     float64 `json:"valor_anterior"`
+}
+
+type Faixa struct {
+	Chave     string  `json:"chave"`
+	Contratos int64   `json:"contratos"`
+	Valor     float64 `json:"valor"`
+}
+
+type Bloco struct {
+	Fornecedor string  `json:"fornecedor"`
+	Curto      string  `json:"curto"`
+	Objeto     string  `json:"objeto"`
+	Orgao      string  `json:"orgao"`
+	Numero     string  `json:"numero"`
+	Valor      float64 `json:"valor"`
+	Obra       bool    `json:"obra"`
+	Href       string  `json:"href"`
+}
+
+type Destaque struct {
+	Tipo        string  `json:"tipo" enum:"maior_contrato,maior_fornecedor,maior_aumento"`
+	Valor       float64 `json:"valor"`
+	Nome        string  `json:"nome"`
+	Href        string  `json:"href"`
+	Texto       string  `json:"texto"`
+	Fonte       string  `json:"fonte"`
+	URLFonte    string  `json:"url_fonte,omitempty"`
+	ConferidoEm string  `json:"conferido_em"`
+}
+
+type Ano struct {
+	Ano        int     `json:"ano"`
+	Bens       float64 `json:"bens_e_servicos"`
+	Obras      float64 `json:"obras"`
+	Contratos  int64   `json:"contratos"`
+	Incompleto bool    `json:"incompleto"`
+}
+
+type OrgaoHome struct {
+	Nome            string  `json:"nome"`
+	Curto           string  `json:"curto"`
+	Frase           string  `json:"frase" doc:"Nome com artigo; vazio quando o artigo não é certo"`
+	Slug            string  `json:"slug"`
+	Contratos       int64   `json:"contratos"`
+	Valor           float64 `json:"valor"`
+	ValorAnterior   float64 `json:"valor_anterior"`
+	PosicaoAnterior int     `json:"posicao_anterior" doc:"Posição no mesmo período do ano anterior; 0 se não contratou"`
+}
+
+type Home struct {
+	Corte     Corte       `json:"corte"`
+	Total     Periodo     `json:"total"`
+	Mediana   float64     `json:"mediana"`
+	Obras     Periodo     `json:"obras"`
+	Faixas    []Faixa     `json:"faixas" nullable:"false"`
+	Grandes   []Bloco     `json:"grandes" nullable:"false"`
+	Destaques []Destaque  `json:"destaques" nullable:"false"`
+	Anos      []Ano       `json:"anos" nullable:"false"`
+	Orgaos    []OrgaoHome `json:"orgaos" nullable:"false"`
+}
+
+// Motivo explica, em uma frase, por que um registro não entra nas somas.
+type Motivo struct {
+	Codigo  string `json:"codigo" enum:"inativo,repetido,recadastro,em_conferencia,ata,depois_do_corte"`
+	Texto   string `json:"texto"`
+	Detalhe string `json:"detalhe,omitempty"`
+	Numero  string `json:"numero,omitempty" doc:"Outro registro do mesmo contrato"`
+	Href    string `json:"href,omitempty"`
+}
+
+type Contrato struct {
+	Href          string   `json:"href"`
+	Numero        string   `json:"numero"`
+	Objeto        string   `json:"objeto"`
+	Orgao         string   `json:"orgao"`
+	OrgaoSlug     string   `json:"orgao_slug"`
+	Fornecedor    string   `json:"fornecedor"`
+	RaizCNPJ      string   `json:"raiz_cnpj,omitempty"`
+	Ramo          string   `json:"ramo"`
+	RamoSlug      string   `json:"ramo_slug"`
+	Tipo          string   `json:"tipo" enum:"contrato,autorizacao,obra,ata"`
+	Assinatura    string   `json:"assinatura"`
+	ValorOriginal *float64 `json:"valor_original"`
+	ValorAtual    *float64 `json:"valor_atual" doc:"Em contrato recadastrado, o valor do registro mais recente"`
+	Diferenca     *float64 `json:"diferenca"`
+	LimiteAta     *float64 `json:"limite_ata"`
+	Fora          *Motivo  `json:"fora_das_somas,omitempty"`
+	LinkOficial   string   `json:"link_oficial"`
+}
+
+type Ficha struct {
+	Contrato
+	ObjetoCompleto string  `json:"objeto_completo"`
+	Modalidade     string  `json:"modalidade"`
+	Regime         string  `json:"regime_execucao"`
+	Local          string  `json:"local_execucao"`
+	Processo       string  `json:"processo"`
+	Edital         string  `json:"edital"`
+	Situacao       string  `json:"situacao"`
+	Sistema        string  `json:"sistema" enum:"SIGEF,SICOP"`
+	Inicio         string  `json:"inicio"`
+	Fim            string  `json:"fim"`
+	FimAtual       string  `json:"fim_atual"`
+	PessoaFisica   bool    `json:"pessoa_fisica"`
+	Recente        *Motivo `json:"registro_mais_recente,omitempty"`
+	DetalheOficial bool    `json:"detalhe_oficial" doc:"Falso quando o link leva à consulta geral do portal"`
+	Corte          Corte   `json:"corte"`
+}
+
+type TotalLista struct {
+	Registros int64   `json:"registros"`
+	Contratos int64   `json:"contratos" doc:"Registros que entram na soma"`
+	Valor     float64 `json:"valor" doc:"Valor na assinatura, ou limite das atas"`
+	Diferenca float64 `json:"diferenca"`
+}
+
+type FornecedorValor struct {
+	Nome      string  `json:"nome"`
+	RaizCNPJ  string  `json:"raiz_cnpj,omitempty"`
+	Contratos int64   `json:"contratos"`
+	Valor     float64 `json:"valor"`
+}
+
+type RamoResumo struct {
+	Nome         string            `json:"nome"`
+	Maior        *Contrato         `json:"maior_contrato,omitempty"`
+	Fornecedores []FornecedorValor `json:"fornecedores" nullable:"false"`
+}
+
+type ListaContratos struct {
+	Corte     Corte       `json:"corte"`
+	Total     TotalLista  `json:"total"`
+	Pagina    int         `json:"pagina"`
+	PorPagina int         `json:"por_pagina"`
+	Ramo      *RamoResumo `json:"ramo,omitempty"`
+	Itens     []Contrato  `json:"itens" nullable:"false"`
+}
+
+type Opcao struct {
+	Valor string `json:"valor"`
+	Nome  string `json:"nome"`
+}
+
+type Filtros struct {
+	Ramos  []Opcao `json:"ramos" nullable:"false"`
+	Orgaos []Opcao `json:"orgaos" nullable:"false"`
+	Anos   []int   `json:"anos" nullable:"false"`
+}
+
+type OrgaoLinha struct {
+	Nome       string   `json:"nome"`
+	Sigla      string   `json:"sigla"`
+	Slug       string   `json:"slug"`
+	Frase      string   `json:"frase"`
+	Ativo      bool     `json:"ativo"`
+	Ultimo     string   `json:"ultimo_contrato"`
+	Contratos  int64    `json:"contratos"`
+	Valor      float64  `json:"valor"`
+	Mediana    *float64 `json:"mediana"`
+	Maior      *float64 `json:"maior_valor"`
+	MaiorNum   string   `json:"maior_numero"`
+	MaiorHref  string   `json:"maior_href"`
+	Incompleto bool     `json:"-"`
+}
+
+type ListaOrgaos struct {
+	Corte     Corte        `json:"corte"`
+	Ano       int          `json:"ano" doc:"0 quando soma todos os anos"`
+	Anos      []int        `json:"anos" nullable:"false"`
+	Total     float64      `json:"total"`
+	Contratos int64        `json:"contratos"`
+	Registros int          `json:"registros"`
+	Inativos  int          `json:"sem_contratos_recentes"`
+	Pagina    int          `json:"pagina"`
+	PorPagina int          `json:"por_pagina"`
+	Itens     []OrgaoLinha `json:"itens" nullable:"false"`
+}
+
+type OrgaoResumo struct {
+	Corte        Corte             `json:"corte"`
+	Nome         string            `json:"nome"`
+	Sigla        string            `json:"sigla"`
+	Slug         string            `json:"slug"`
+	Ativo        bool              `json:"ativo"`
+	Primeiro     string            `json:"primeiro_contrato"`
+	Ultimo       string            `json:"ultimo_contrato"`
+	Contratos    int64             `json:"contratos"`
+	Valor        float64           `json:"valor"`
+	NoAno        Periodo           `json:"no_ano"`
+	Mediana      *float64          `json:"mediana_no_ano"`
+	Anos         []Ano             `json:"anos" nullable:"false"`
+	Maior        *Contrato         `json:"maior_contrato,omitempty"`
+	Fornecedores []FornecedorValor `json:"fornecedores" nullable:"false"`
+	Recentes     []Contrato        `json:"recentes" nullable:"false"`
+}
+
+type Fornecedor struct {
+	Posicao   int     `json:"posicao" doc:"Posição no ranking do período, antes da busca"`
+	Nome      string  `json:"nome"`
+	RaizCNPJ  string  `json:"raiz_cnpj,omitempty"`
+	Estadual  bool    `json:"empresa_publica_estadual"`
+	Contratos int64   `json:"contratos"`
+	Orgaos    int64   `json:"orgaos"`
+	Valor     float64 `json:"valor"`
+}
+
+type ListaFornecedores struct {
+	Corte     Corte        `json:"corte"`
+	Ano       int          `json:"ano" doc:"0 quando soma todos os anos"`
+	Anos      []int        `json:"anos" nullable:"false"`
+	Total     float64      `json:"total" doc:"Soma de todos os contratos do período, com pessoas físicas"`
+	Dez       float64      `json:"dez_maiores"`
+	Empresas  int64        `json:"empresas"`
+	Registros int64        `json:"registros" doc:"Empresas que atendem à busca"`
+	Pagina    int          `json:"pagina"`
+	PorPagina int          `json:"por_pagina"`
+	Itens     []Fornecedor `json:"itens" nullable:"false"`
+}
+
+type OrgaoValor struct {
+	Nome      string  `json:"nome"`
+	Slug      string  `json:"slug"`
+	Contratos int64   `json:"contratos"`
+	Valor     float64 `json:"valor"`
+}
+
+type FornecedorResumo struct {
+	Corte            Corte        `json:"corte"`
+	Nome             string       `json:"nome"`
+	RaizCNPJ         string       `json:"raiz_cnpj"`
+	Estadual         bool         `json:"empresa_publica_estadual"`
+	Estabelecimentos int64        `json:"estabelecimentos"`
+	Registros        int64        `json:"registros"`
+	Contratos        int64        `json:"contratos"`
+	Valor            float64      `json:"valor"`
+	Primeiro         string       `json:"primeiro_contrato"`
+	Ultimo           string       `json:"ultimo_contrato"`
+	QtOrgaos         int64        `json:"qt_orgaos"`
+	NoAno            Periodo      `json:"no_ano"`
+	Orgaos           []OrgaoValor `json:"orgaos" nullable:"false"`
+	Anos             []Ano        `json:"anos" nullable:"false"`
+	Recentes         []Contrato   `json:"recentes" nullable:"false"`
+}
+
+type ItemBusca struct {
+	Titulo string `json:"titulo"`
+	Apoio  string `json:"apoio"`
+	Href   string `json:"href"`
+}
+
+type Busca struct {
+	Orgaos       []ItemBusca `json:"orgaos" nullable:"false"`
+	Fornecedores []ItemBusca `json:"fornecedores" nullable:"false"`
+	Contratos    []ItemBusca `json:"contratos" nullable:"false"`
+}
+
+type RegraFora struct {
+	Codigo    string `json:"codigo"`
+	Registros int64  `json:"registros"`
+}
+
+type EmConferencia struct {
+	Numero      string `json:"numero"`
+	Href        string `json:"href"`
+	Orgao       string `json:"orgao"`
+	Motivo      string `json:"motivo"`
+	Fonte       string `json:"fonte"`
+	LinkOficial string `json:"link_oficial"`
+	Data        string `json:"data"`
+}
+
+type Metodologia struct {
+	Corte         Corte           `json:"corte"`
+	Registros     int64           `json:"registros"`
+	NaSoma        int64           `json:"na_soma"`
+	DepoisDoCorte int64           `json:"depois_do_corte"`
+	Regras        []RegraFora     `json:"regras" nullable:"false" doc:"Cada registro conta em uma regra só"`
+	RegrasValor   []RegraFora     `json:"regras_de_valor" nullable:"false"`
+	EmConferencia []EmConferencia `json:"em_conferencia" nullable:"false"`
+	Destaques     []Destaque      `json:"destaques" nullable:"false"`
+}
