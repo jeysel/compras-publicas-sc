@@ -56,6 +56,8 @@ jobs:
       POSTGRES_USER: cp_test
       POSTGRES_PASSWORD: cp_test
       DBT_PROFILES_DIR: ${{ github.workspace }}/dbt
+      # Base fictícia: libera o seed (dbt/macros/trava_seed_contratos.sql).
+      PERMITE_SEED_CONTRATOS: "1"
 
     steps:
       - name: Checkout
@@ -79,9 +81,8 @@ jobs:
         working-directory: dbt
         run: dbt deps
 
-      # Substitui dbt/seeds/contratos.csv só neste checkout efêmero do
-      # runner — nunca commitado. Fonte de verdade do seed de teste:
-      # ingest/internal/seedgen/seedgen.go (subcomando `ingest gen-seed`).
+      # dbt/seeds/contratos.csv não é versionado; é gerado aqui. Fonte de
+      # verdade: ingest/internal/seedgen/seedgen.go (`ingest gen-seed`).
       - name: Gera seed de teste determinístico (Go)
         working-directory: ingest
         run: go run ./cmd/ingest gen-seed ../dbt/seeds/contratos.csv
@@ -90,7 +91,12 @@ jobs:
         working-directory: dbt
         run: |
           dbt seed --select contratos --full-refresh
-          dbt build
+          # O seed fica fora do build: os modelos leem raw.contratos como source,
+          # então o dbt não esperaria a recarga terminar.
+          dbt build --exclude-resource-type seed
+
+      - name: Trava do seed (sem a variável, raw.contratos não é tocada)
+        run: dbt/scripts/testa_trava_seed.sh
 
       - name: Lint SQL com sqlfluff (dbt-postgres)
         run: sqlfluff lint dbt/models dbt/tests --processes 2

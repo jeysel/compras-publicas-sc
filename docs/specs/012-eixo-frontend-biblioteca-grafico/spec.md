@@ -141,7 +141,7 @@ GET /api/v1/concentracao-fornecedor?top_n=5  → 200, dado real
 GET /docs                     → 200
 ```
 
-Mascaramento conferido visualmente (`cod_unidade_gestora=310002`, órgão com fornecedores pessoa física): 59 de 200 linhas retornadas com `id_contratado` no formato `***.NNN.NNN-**` (ex.: `***.476.371-**`), exatamente como chega da mart — nenhuma transformação adicional aplicada, confirma o achado de Design.
+Mascaramento conferido visualmente (`cod_unidade_gestora=310002`, órgão com fornecedores pessoa física): 59 de 200 linhas retornadas com `id_contratado` no formato `***.NNN.NNN-**` (ex.: `***.999.999-**`), exatamente como chega da mart — nenhuma transformação adicional aplicada, confirma o achado de Design.
 
 Camada de renderização, implementada e validada 2026-08-20:
 
@@ -238,7 +238,7 @@ Endpoints auxiliares (metadata, pra popular filtro no frontend — não são mar
 ```
 
 - CNPJ chega formatado com pontuação (`00.000.000/0001-91`, 18 caracteres), **sem máscara** — igual ao que a decisão original já previa (exibir por completo).
-- CPF chega **já mascarado na própria fonte** (portal de transparência), no formato `***.006.069-**` (14 caracteres, com pontuação) — extremos ocultos, bloco do meio visível. O padrão é o **oposto** do desenhado originalmente (`123.***.**-45`, extremos visíveis) e os dígitos reais das pontas não estão disponíveis: é impossível remontar o formato original a partir do que a fonte entrega.
+- CPF chega **já mascarado na própria fonte** (portal de transparência), no formato `***.999.999-**` (14 caracteres, com pontuação) — extremos ocultos, bloco do meio visível. O padrão é o **oposto** do desenhado originalmente (`123.***.**-45`, extremos visíveis) e os dígitos reais das pontas não estão disponíveis: é impossível remontar o formato original a partir do que a fonte entrega.
 - 32 linhas (24 valores distintos) não batem com nenhum dos dois formatos — ids curtos (`6`, `505`, `9876544`) que não são CPF nem CNPJ; ver Casos de borda.
 
 **Nota de conhecimento de domínio (2026-08-20, formalizada em [[007-marts-e-metricas]]):** as 700 linhas em formato CPF não são anomalia — `idcontratado` pode ser legitimamente CPF ou CNPJ, porque o Estado contrata pessoa física diretamente em alguns casos (ex.: psicólogos na área de saúde). Não muda a decisão de mascaramento abaixo, só confirma que a heterogeneidade de formato é esperada por natureza do negócio.

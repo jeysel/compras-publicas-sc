@@ -1,13 +1,11 @@
 # ─────────────────────────────────────────────────────────────────────────────
-# Compras Públicas — Imagem da rotina de ingestão (spec 009 / spec 015)
+# Compras Públicas — Imagem do pipeline (dbt + CLI de ingestão)
 #
 # Base: Ubuntu 24.04, mesmo padrão do dbt/Dockerfile (dev) — dbt-core 1.12 +
-# dbt-postgres 1.11. Adiciona curl (download do CSV) e postgresql-client
-# (psql, usado pelo script pra ler/gravar control.pipeline_metadata).
+# dbt-postgres 1.11. O comando padrão é `dbt run && dbt test`; a carga manual
+# usa o binário `ingest`. A imagem não leva dado de contrato (.dockerignore).
 #
-# Contexto de build: raiz do repo, não ./dbt — este Dockerfile referencia
-# dbt/ explicitamente (ver docs/specs/009-automacao-da-ingestao/spec.md).
-# ─────────────────────────────────────────────────────────────────────────────
+# Contexto de build: raiz do repo, não ./dbt.
 # ─────────────────────────────────────────────────────────────────────────────
 # Stage 1: compila o binário estático CLI de ingestão em Go (spec 046)
 # ─────────────────────────────────────────────────────────────────────────────
@@ -20,7 +18,7 @@ COPY ingest/ ./
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/ingest ./cmd/ingest
 
 # ─────────────────────────────────────────────────────────────────────────────
-# Stage 2: imagem final da rotina de ingestão + dbt
+# Stage 2: imagem final
 # ─────────────────────────────────────────────────────────────────────────────
 FROM ubuntu:24.04
 
@@ -29,14 +27,12 @@ ARG DEBIAN_FRONTEND=noninteractive
 # ── Sistema base ──────────────────────────────────────────────────────────────
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
-    curl \
     git \
     locales \
     tzdata \
     python3 \
     python3-pip \
     python3-venv \
-    postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
 # Locale e timezone Brasil
@@ -59,22 +55,13 @@ RUN pip install --no-cache-dir \
 WORKDIR /usr/app/dbt
 ENV DBT_PROFILES_DIR=/usr/app/dbt
 
-# Projeto dbt completo — o script de ingestão sobrescreve seeds/contratos.csv
-# em runtime, depois de validado, antes de rodar dbt seed/dbt build.
 COPY dbt/ .
 
 # dbt_packages é gitignored (não commitado) — resolver as dependências
 # (dbt_utils) em build time, não a cada execução do job.
 RUN dbt deps
 
-# Binário estático Go de ingestão (spec 046), coexistindo com scripts/ durante a transição.
+# Binário estático Go de ingestão (spec 046).
 COPY --from=ingest-build /out/ingest /usr/local/bin/ingest
 
-RUN chmod +x scripts/ingest.sh && mkdir -p /var/log/compras-publicas
-
-# ── Rede ─────────────────────────────────────────────────────────────────────
-# Mesma rede Docker do docker-compose.yml deste repo (compras_network) em
-# dev/teste local; em produção, mesma rede do host via docker-compose.pipeline.yml
-# do repo infra (spec 009) — alcança o container "postgres" pelo nome (DNS Docker).
-
-ENTRYPOINT ["/usr/app/dbt/scripts/ingest.sh"]
+CMD ["sh", "-c", "dbt run && dbt test"]

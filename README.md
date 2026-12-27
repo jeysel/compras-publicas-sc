@@ -69,7 +69,7 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 
 | Decisão | Motivação | Referência |
 |---|---|---|
-| **Processamento robusto do CSV + quarentena** | O CSV real do portal contém aspas escapadas fora de RFC 4180 e colunas aditivas; o subcomando `ingest process` (Go) filtra o schema conhecido, repara linhas recuperáveis e isola o restante em quarentena | [Spec 017](docs/specs/017-validacao-schema-tolerante/spec.md) · [Spec 019](docs/specs/019-processamento-robusto-do-CSV-real/spec.md) |
+| **Leitura robusta do CSV** | O CSV real do portal contém aspas escapadas fora de RFC 4180 e quebras de linha dentro de campos; o `ingest upsert` (Go) exige as 51 colunas, repara o que é recuperável e aborta sem gravar se alguma linha for inválida | [Spec 017](docs/specs/017-validacao-schema-tolerante/spec.md) · [Spec 019](docs/specs/019-processamento-robusto-do-CSV-real/spec.md) |
 | **Detecção de outliers extremos (`fl_valor_suspeito`)** | Corrige distorções de ~R$ 32,5 bi causadas por erros de digitação na fonte sem apagar registros de `raw` | [Spec 021](docs/specs/021-levantamento-outliers-valor-extremo/spec.md) |
 | **Migração Evidence.dev → serving dinâmico + Vite/ECharts** | Substitui build estático por serving layer dinâmico (inicialmente FastAPI, hoje Go — ver ADR-002) com filtros de ano e cache-busting via manifest Vite | [Spec 012](docs/specs/012-eixo-frontend-biblioteca-grafico/spec.md) · [Spec 022](docs/specs/022-deploy-fastapi-frontend-k3s/spec.md) · [Spec 027](docs/specs/027-cache-busting-vite-static/spec.md) |
 | **Grão anual em `mart_concentracao_fornecedor`** | Permite filtro de intervalo `ano_inicio`/`ano_fim` com recálculo exato de ranking e participação no SQL | [Spec 024](docs/specs/024-dedup-topn-sql-concentracao-fornecedor/spec.md) · [Spec 029](docs/specs/029-filtro-ano-marts-sem-coluna-ano/spec.md) |
@@ -112,11 +112,11 @@ compras-publicas-sc/
 ├── postgres/                # Imagem PostgreSQL 17 local
 ├── dbt/
 │   ├── models/              # staging/, intermediate/, marts/ + schemas YAML
-│   ├── macros/              # generate_schema_name, normalizar_modalidade, classificar_ramo_atividade
-│   ├── seeds/               # CSV base dos contratos + schema
+│   ├── macros/              # generate_schema_name, normalizar_modalidade, classificar_ramo_atividade, identificador_pessoal
+│   ├── seeds/               # Destino do seed fictício (gerado por `ingest gen-seed`, não versionado)
 │   ├── tests/               # Asserts SQL (invariantes de negócio e cobertura)
-│   └── scripts/             # ingest.sh (orquestra o CLI Go + dbt)
-├── ingest/                  # CLI Go 1.26 estático (process · upsert via pgx.CopyFrom · gen-seed)
+│   └── scripts/             # Teste da trava do seed
+├── ingest/                  # CLI Go 1.26 estático (upsert via pgx.CopyFrom · gen-seed)
 ├── api/                     # Serving API Go 1.26 (chi + Huma v2 + sqlc + html/template + embed.FS)
 ├── web/                     # Frontend Vite + TypeScript + ECharts 6 (embutido em api/webembed/static)
 ├── deploy/k8s/              # Deployment/Service/NetworkPolicy + overlays staging/production
@@ -145,16 +145,24 @@ cp .env.example .env
 # 3. Sobe o PostgreSQL 17
 docker compose up postgres -d
 
-# 4. Pipeline dbt (deps → seed → build completo com testes)
+# 4. Gera os dados fictícios de teste (o repositório não versiona dado de contrato)
+docker compose --profile ingest-dev run --rm ingest-dev \
+  go run ./cmd/ingest gen-seed /usr/app/dbt/seeds/contratos.csv
+
+# 5. Pipeline dbt (deps → seed → modelos e testes)
 docker compose run --rm dbt deps
 docker compose run --rm dbt seed --select contratos --full-refresh
-docker compose run --rm dbt build
+docker compose run --rm dbt build --exclude-resource-type seed
 
-# 5. Sobe a API + frontend (buildado dentro da imagem)
+# 6. Sobe a API + frontend (buildado dentro da imagem)
 docker compose --profile api up api -d --build
 # → http://localhost:8000        (páginas)
 # → http://localhost:8000/docs   (OpenAPI)
 ```
+
+`dbt seed` e `dbt build` recarregam `raw.contratos` com os dados fictícios. Por isso só rodam com `PERMITE_SEED_CONTRATOS=1`, já definida no compose e no CI. Em base com dados reais, use `dbt run` e `dbt test`.
+
+Para trabalhar com dados reais, exporte o CSV do [Portal da Transparência](https://transparencia.sc.gov.br/contratos) e carregue com `ingest upsert` ([spec 039](docs/specs/039-estrategia-atualizacao-dados-portal/spec.md)).
 
 ### Testes Automatizados (Docker-first)
 ```bash

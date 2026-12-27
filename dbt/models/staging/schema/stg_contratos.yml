@@ -19,12 +19,17 @@ models:
           - not_null
  
       - name: id_contratado
-        description: "Identificador único do contratado (CNPJ/CPF)"
+        description: >
+          Identificador único do contratado: CNPJ ou, para pessoa física, um
+          código sem relação com o documento (stg_codigo_pessoa_fisica), que
+          muda a cada carga.
         tests:
           - not_null
  
       - name: nm_contratado
-        description: "Nome/razão social do contratado"
+        description: >
+          Razão social do contratado. Pessoa física aparece como "Pessoa
+          física"; dos demais nomes sai o número pessoal que a fonte acrescenta.
         tests:
           - not_null
  
@@ -123,3 +128,45 @@ models:
         description: "Mês de assinatura extraído de dt_assinatura"
         tests:
           - not_null
+
+  - name: stg_codigo_pessoa_fisica
+    description: >
+      Código sequencial de cada pessoa física, sorteado a cada execução. Uso
+      interno do staging; a API não lê este schema.
+    columns:
+      - name: id_origem
+        description: "Identificador como veio da fonte"
+        tests:
+          - not_null
+          - unique
+      - name: cod_pessoa_fisica
+        description: "Código usado nas marts"
+        tests:
+          - not_null
+          - unique
+
+unit_tests:
+  - name: stg_contratos_limpa_identificador_pessoal
+    description: "Nome, objeto e resumo saem sem identificador pessoal; os outros números ficam."
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {nucontrato: "1", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "FULANO DE TAL 12345678900", objeto: "Processo 12345678900, fone 48999990000"}
+          - {nucontrato: "2", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "FULANO DE TAL - 123.456.789-00 ", objeto: "Contratada: Fulana, CPF nº 123.456.789-00."}
+          - {nucontrato: "3", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "12.345.678 FULANO DE TAL", objeto: "Fulana (cpf: 12345678900), CNPJ 12.345.678/0001-00"}
+          - {nucontrato: "4", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA 12345678000100", objeto: "Contrato 123.456.789-0 e CNPJ 12345678000100; Fulana 12345678900 CNPJ 12.345.678/0001-00"}
+          - {nucontrato: "5", dtassinatura: "2024-01-01", idcontratado: "***.111.111-**", contratado: "BELTRANA DE TAL", objeto: "Locação"}
+          - {nucontrato: "6", dtassinatura: "2024-01-01", idcontratado: "12345678900", contratado: "SICRANO DE TAL", objeto: " 12345678900"}
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows:
+          - {id_origem: "***.111.111-**", cod_pessoa_fisica: "PF-000001"}
+          - {id_origem: "12345678900", cod_pessoa_fisica: "PF-000002"}
+    expect:
+      rows:
+        - {nu_contrato: "1", id_contratado: "11.111.111/0001-11", nm_contratado: "FULANO DE TAL", ds_objeto: "Processo 12345678900, fone 48999990000"}
+        - {nu_contrato: "2", id_contratado: "11.111.111/0001-11", nm_contratado: "FULANO DE TAL", ds_objeto: "Contratada: Fulana, CPF nº [removido]."}
+        - {nu_contrato: "3", id_contratado: "11.111.111/0001-11", nm_contratado: "12.345.678 FULANO DE TAL", ds_objeto: "Fulana (cpf: [removido]), CNPJ 12.345.678/0001-00"}
+        - {nu_contrato: "4", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA 12345678000100", ds_objeto: "Contrato 123.456.789-0 e CNPJ 12345678000100; Fulana [removido] CNPJ 12.345.678/0001-00"}
+        - {nu_contrato: "5", id_contratado: "PF-000001", nm_contratado: "Pessoa física", ds_objeto: "Locação"}
+        - {nu_contrato: "6", id_contratado: "PF-000002", nm_contratado: "Pessoa física", ds_objeto: "[removido]"}
