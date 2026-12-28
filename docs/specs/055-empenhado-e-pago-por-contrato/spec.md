@@ -268,18 +268,22 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 ### Telas
 - R21: THE SYSTEM SHALL publicar as telas só depois que os pagamentos estiverem carregados.
   Empenhado sozinho não vai ao ar.
-- R22: Na ficha, THE SYSTEM SHALL mostrar valor na assinatura, valor atual e total pago, e uma
+- R22: Na ficha, THE SYSTEM SHALL mostrar, nesta ordem, valor na assinatura, valor atual,
+  diferença e total pago, e uma
   tabela com gráfico, por ano, de "Empenhado no ano" e "Pago no ano". Só a coluna do pago tem
   total.
 - R23: No ano, THE SYSTEM SHALL mostrar "Contratos assinados em AAAA", com o contratado e o pago
   até a data dos dados, sempre dos mesmos contratos. O empenhado fica só na ficha. A página avisa que
   contratos recentes ainda têm pagamentos por vir e não mostra percentual pago. No ano em curso, avisa até
   quando vão as obras (data do `mart_corte`) e que há pagamentos de obras que ainda não estão na base.
+  Todas as páginas de ano explicam que aditivos e prorrogações feitos depois também são pagos, e por isso
+  o pago pode passar do contratado.
 - R24: WHERE o período carregado não cobrir a vida toda do contrato, THE SYSTEM SHALL escrever o
   período coberto ("Pago de MM/AAAA a MM/AAAA") e não mostrar o valor como total. No resumo do
   ano, só entram anos com cobertura completa.
 - R25: WHERE o pago for maior que o valor na assinatura ou que o atual, THE SYSTEM SHALL mostrar
-  os valores, sem comentário nem destaque.
+  os valores, sem comentário nem destaque. A nota "saldo não usado no encerramento" some quando o
+  pago passa do valor atual.
 - R26: IF não houver documento, THEN THE SYSTEM SHALL mostrar "Nenhum pagamento encontrado no
   período", sem concluir que nada foi pago.
 - R27: THE SYSTEM SHALL aplicar as proteções atuais a contratos com texto omitido e a pessoas

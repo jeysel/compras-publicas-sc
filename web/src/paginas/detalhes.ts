@@ -6,7 +6,7 @@ import { comparacao, rumo, somaVariosAnos } from "../frases.ts";
 import { completarAnos, graficoAnual } from "../partes/anual.ts";
 import { dinheiro, foraDaSoma, motivo, naAssinatura, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
-import { pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
+import { notaDaDiferenca, pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
 import { lista } from "../partes/tabela.ts";
 import type { Ano, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
 
@@ -185,14 +185,13 @@ export function contrato(): void {
           : [
             numeroGrande(incluiAlteracoes ? "Valor original publicado" : "Valor na assinatura", exato(naAssinatura(d)), nota ?? false),
             numeroGrande("Valor atual", exato(d.valor_atual), nota ?? false),
+            d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
+              d.origem_valor === "assinatura" && "Do valor na assinatura até o atual. ",
+              notaDaDiferenca(d)),
             comExecucao(d) && numeroPago(d),
             d.origem_valor === "assinatura" && numeroGrande("Valor original publicado", exato(d.valor_original), "Já inclui alterações feitas depois da assinatura."),
             naSoma(d) !== null && numeroGrande("Valor que entrou na soma", reaisExatos(naSoma(d) ?? 0),
               NOTA_DA_SOMA[d.origem_valor]),
-            d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
-              d.origem_valor === "assinatura" && "Do valor na assinatura até o atual. ",
-              d.diferenca > 0 && "Reúne prorrogações, reajustes e acréscimos.",
-              d.diferenca < 0 && "Na maioria dos casos é saldo não usado no encerramento."),
           ])),
       comExecucao(d) && secaoExecucao(d),
       h("section", { class: "bloco-pagina" },

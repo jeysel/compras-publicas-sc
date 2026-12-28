@@ -23,6 +23,19 @@ export function pagoDaFicha(d: Pick<Ficha, "tipo"> & { execucao: Execucao }): { 
   return { rotulo, valor: reaisExatos(e.pago), nota: notas.filter(Boolean).join(" ") };
 }
 
+/**
+ * Nota da diferença entre o valor na assinatura e o atual. "Saldo não usado" não cabe
+ * quando o pago passa do valor atual: aí a ficha mostra só os números.
+ */
+export function notaDaDiferenca(d: Pick<Ficha, "diferenca" | "valor_atual" | "execucao">): string {
+  const diferenca = d.diferenca ?? 0;
+  if (diferenca > 0) return "Reúne prorrogações, reajustes e acréscimos.";
+  if (diferenca === 0) return "";
+  const pago = d.execucao?.pago ?? null;
+  if (pago !== null && d.valor_atual !== null && pago > d.valor_atual) return "";
+  return "Na maioria dos casos é saldo não usado no encerramento.";
+}
+
 /** Barras lado a lado: contorno para o empenhado, cheia para o pago. A cor é a do tipo. */
 function barras(anos: readonly ExecucaoAno[], comEmpenhado: boolean, obra: boolean): HTMLElement {
   const maior = Math.max(...anos.flatMap((a) => [a.empenhado_no_ano ?? 0, a.pago_no_ano]), 1);

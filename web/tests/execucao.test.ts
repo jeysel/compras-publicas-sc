@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { avisoDasObras } from "../src/frases.ts";
-import { pagoDaFicha, rotuloDoAno } from "../src/partes/execucao.ts";
+import { notaDaDiferenca, pagoDaFicha, rotuloDoAno } from "../src/partes/execucao.ts";
 import type { Execucao } from "../src/tipos.ts";
 
 const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
@@ -26,6 +26,20 @@ test("só no SIGEF a ficha oficial deixa de somar o que outra unidade pagou", ()
   const e = execucao({ pago_por_outra_unidade: 200 });
   assert.equal(semNbsp(pagoDaFicha({ tipo: "contrato", execucao: e }).nota), "Inclui R$ 200,00 pagos por outra unidade gestora, que a ficha oficial não soma.");
   assert.equal(semNbsp(pagoDaFicha({ tipo: "obra", execucao: e }).nota), "Inclui R$ 200,00 pagos por outra unidade gestora.");
+});
+
+test("saldo não usado não é dito quando o pago passa do valor atual", () => {
+  const saldo = "Na maioria dos casos é saldo não usado no encerramento.";
+  const nota = (pago: number | null): string => notaDaDiferenca({ diferenca: -500, valor_atual: 1000, execucao: execucao({ pago }) });
+  assert.equal(nota(1000.01), "");
+  assert.equal(nota(1000), saldo);
+  assert.equal(nota(null), saldo);
+  assert.equal(notaDaDiferenca({ diferenca: -500, valor_atual: 1000 }), saldo);
+});
+
+test("a nota da diferença positiva não depende do pago", () => {
+  assert.equal(notaDaDiferenca({ diferenca: 500, valor_atual: 1500, execucao: execucao({ pago: 9000 }) }), "Reúne prorrogações, reajustes e acréscimos.");
+  assert.equal(notaDaDiferenca({ diferenca: 0, valor_atual: 1000, execucao: execucao({ pago: 9000 }) }), "");
 });
 
 test("o ano dos dados em curso leva a data", () => {
