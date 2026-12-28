@@ -58,7 +58,7 @@ models:
       - name: vl_conta
         description: "O valor que as somas usam: o original, o final, o empenhado ou o da assinatura, conforme origem_valor. Nulo em ata"
       - name: origem_valor
-        description: "original, final (o saldo seguiu para outro registro ou o original publicado não serve), empenhado ou assinatura (conferidos um a um)"
+        description: "original, final (o saldo seguiu para outro registro ou o original publicado não serve), empenhado ou assinatura (conferidos na ficha oficial)"
         tests:
           - not_null
           - accepted_values:
@@ -94,7 +94,7 @@ models:
       - name: cod_unidade_gestora_outro_sistema
         description: "Unidade gestora do registro repetido no SICOP; pode ser outra"
       - name: fl_reconferir
-        description: "A fonte mudou depois da conferência do valor; a exceção deixou de valer"
+        description: "A fonte mudou depois da conferência. O valor conferido continua valendo; ver int_reconferir"
         tests: [not_null]
       - name: fl_em_edicao
         description: "Registro ainda em edição na fonte"
@@ -118,6 +118,94 @@ models:
         description: "Só informativo: o valor aditado da fonte não fecha com a diferença"
       - name: texto_busca
         description: "Texto em minúsculas e sem acento, com índice de trigramas"
+      - name: fl_bens_servicos
+        description: "Do SIGEF, fora do ramo Obras e construção e sem ser ata: tem equivalente a 12 meses (spec 058)"
+        tests: [not_null]
+      - name: dt_fim_assinatura
+        description: "Fim da vigência na assinatura. Nulo quando falta, não é válido ou não foi confirmado"
+      - name: qt_meses_assinatura
+        description: "Dias entre o início e o fim na assinatura ÷ 30,4375"
+      - name: fl_prazo_confirmado
+        description: "Há prazo na assinatura"
+        tests: [not_null]
+      - name: vl_equivalente
+        description: "Equivalente a 12 meses, conta do site: o valor que conta, dividido só quando é o da assinatura e o prazo passa de 13 meses. Nulo fora de bens e serviços"
+        tests:
+          - not_null:
+              config:
+                where: "fl_bens_servicos and vl_conta is not null"
+      - name: fl_prorrogado
+        description: "A ficha traz prorrogação ou o fim atual é depois do original"
+        tests: [not_null]
+
+  - name: mart_contrato_assinatura
+    description: >
+      Como se chegou ao valor na assinatura: atualizado menos as alterações (spec 058).
+      Só os contratos em que o original publicado já inclui alterações.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, nu_contrato]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "vl_atual_conferido - vl_alteracoes = vl_assinatura and vl_assinatura > 0"
+    columns:
+      - name: vl_original_publicado
+        description: "O original como a fonte publica hoje"
+      - name: vl_alteracoes
+        description: "Soma das alterações feitas depois da assinatura, com sinal"
+      - name: fl_conta_fecha
+        description: "A página pode mostrar a conta: o valor veio dela e o atualizado não mudou depois da leitura"
+        tests: [not_null]
+      - name: alteracoes
+        description: "data;tipo;item;valor de cada alteração, separadas por |"
+
+  - name: mart_ano_equivalente
+    description: >
+      Bens e serviços por ano: total assinado, equivalente a 12 meses e contratos de
+      prazo confirmado acima de 13 meses (spec 058). Conta do site, não dado oficial.
+    columns:
+      - name: ano
+        description: "Ano da assinatura"
+        tests: [not_null, unique]
+      - name: vl_prazo_longo
+        description: "Parte do total assinado em contratos com prazo confirmado acima de 13 meses"
+      - name: qt_prazo_nao_confirmado
+        description: "Contratos que entram com o valor sem dividir porque o prazo na assinatura não foi confirmado"
+      - name: vl_equivalente_mesmo_periodo
+        description: "Só o assinado de 1º de janeiro até o dia e o mês do corte"
+
+  - name: mart_fornecedor_pagamento_ano
+    description: >
+      Pago em cada ano nos contratos que entram na soma do fornecedor (spec 058). Não é
+      tudo o que ele recebeu. Pessoa física fica fora.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_fornecedor, ano]
+    columns:
+      - name: vl_pago
+        description: "Pago no ano, pela unidade do contrato ou por outra"
+        tests: [not_null]
+      - name: fl_incompleto
+        description: "Ano da data até a qual há pagamentos"
+        tests: [not_null]
+
+  - name: mart_orgao_pagamento_ano
+    description: >
+      Pago em cada ano nos contratos que entram na soma do órgão (spec 058). Não é tudo o
+      que ele pagou.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, ano]
+    columns:
+      - name: vl_pago
+        description: "Pago no ano, pela unidade do contrato ou por outra"
+        tests: [not_null]
+      - name: fl_incompleto
+        description: "Ano da data até a qual há pagamentos"
+        tests: [not_null]
 
   - name: mart_ano
     description: >
@@ -178,6 +266,8 @@ models:
         description: "Mediana de vl_conta"
       - name: vl_maior_contrato
         description: "Maior vl_conta do ano"
+      - name: vl_equivalente
+        description: "Equivalente a 12 meses dos bens e serviços do ano (spec 058)"
 
   - name: mart_fornecedor
     description: >
@@ -218,6 +308,8 @@ models:
         description: "Órgãos distintos que contrataram no ano"
       - name: dt_primeira_assinatura
         description: "Primeira assinatura do ano"
+      - name: vl_equivalente
+        description: "Equivalente a 12 meses dos bens e serviços do ano (spec 058)"
 
   - name: mart_home
     description: >
@@ -306,6 +398,8 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000009", tipo: "original_sem_final"}
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000010", tipo: "final"}
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000015", tipo: "assinatura_sem_final"}
+      - input: ref('stg_ficha_assinatura')
+        rows: []
       - input: ref('int_orgaos')
         rows:
           - {cod_unidade_gestora: "1", nm_orgao: "Órgão", slug_orgao: "orgao"}
@@ -377,6 +471,8 @@ unit_tests:
         rows: []
       - input: ref('int_conferencia_registro')
         rows: []
+      - input: ref('stg_ficha_assinatura')
+        rows: []
       - input: ref('int_orgaos')
         rows:
           - {cod_unidade_gestora: "1", nm_orgao: "Órgão", slug_orgao: "orgao"}
@@ -399,6 +495,82 @@ unit_tests:
         - {nu_contrato: "D", ds_titulo: "Construção de ponte", motivo_fora: "em_conferencia", fl_conta_no_total: false}
         - {nu_contrato: "E", ds_titulo: "Limpeza", motivo_fora: null, fl_conta_no_total: false}
         - {nu_contrato: "F", ds_titulo: "Contratação de empresa especializada", motivo_fora: null, fl_conta_no_total: true}
+
+  - name: mart_contrato_equivalente_12_meses
+    description: >
+      Só o valor na assinatura de bens e serviços com prazo confirmado acima de 13 meses é
+      dividido. Até 13 meses, sem prazo, com prazo não confirmado ou pelo final, fica o
+      próprio valor. Obra, também a do SIGEF, e ata não têm (spec 058).
+    model: mart_contrato
+    given:
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "12m", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 1200, vl_atual: 1200, dt_inicio: "2025-01-01", dt_fim: "2025-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "13m", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 1300, vl_atual: 1300, dt_inicio: "2025-01-01", dt_fim: "2026-01-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "24m", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "60m", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 6000, vl_atual: 6000, dt_inicio: "2025-01-01", dt_fim: "2029-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "SEMFIM", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: null, dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "INVERTIDO", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2024-01-01", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "NAOCONF", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2029-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "LIDO", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2029-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "CORRIGIDO", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 9000, vl_atual: 9000, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "FINAL", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "OBRARAMO", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "OBRA", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "obra", sistema_origem: "SICOP", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "ata", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
+      - input: ref('int_contratos_repetidos')
+        rows: []
+      - input: ref('int_contratos_grupo')
+        rows: []
+      - input: ref('int_contratos_valor')
+        rows:
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "CORRIGIDO", vl_conta: 2400, origem_valor: "assinatura"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "FINAL", vl_conta: 700, origem_valor: "final"}
+      - input: ref('stg_conferencia_registro')
+        rows: []
+      - input: ref('int_conferencia_registro')
+        rows: []
+      - input: ref('stg_ficha_assinatura')
+        rows:
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "NAOCONF", tipo: "prazo", dt_fim_assinatura: null, fl_prorrogado: true}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "LIDO", tipo: "prazo", dt_fim_assinatura: "2025-12-31", fl_prorrogado: true}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "CORRIGIDO", tipo: "prazo", dt_fim_assinatura: "2026-12-31", fl_prorrogado: true}
+      - input: ref('int_orgaos')
+        rows:
+          - {cod_unidade_gestora: "1", nm_orgao: "Órgão", slug_orgao: "orgao"}
+      - input: ref('int_contratos_ramo')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "12m", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "13m", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "24m", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "60m", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SEMFIM", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "INVERTIDO", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "NAOCONF", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "LIDO", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CORRIGIDO", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "FINAL", ramo: "Outros", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "OBRARAMO", ramo: "Obras e construção", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "OBRA", ramo: "Obras e construção", slug_ramo: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ATA", ramo: "Outros", slug_ramo: "x"}
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06"}
+    expect:
+      rows:
+        - {nu_contrato: "12m", vl_equivalente: "1200.00", fl_prazo_confirmado: true, fl_prorrogado: false}
+        - {nu_contrato: "13m", vl_equivalente: "1300.00", fl_prazo_confirmado: true, fl_prorrogado: false}
+        - {nu_contrato: "24m", vl_equivalente: "1202.47", fl_prazo_confirmado: true, fl_prorrogado: false}
+        - {nu_contrato: "60m", vl_equivalente: "1200.82", fl_prazo_confirmado: true, fl_prorrogado: false}
+        - {nu_contrato: "SEMFIM", vl_equivalente: "2400.00", fl_prazo_confirmado: false, fl_prorrogado: false}
+        - {nu_contrato: "INVERTIDO", vl_equivalente: "2400.00", fl_prazo_confirmado: false, fl_prorrogado: false}
+        - {nu_contrato: "NAOCONF", vl_equivalente: "2400.00", fl_prazo_confirmado: false, fl_prorrogado: true}
+        - {nu_contrato: "LIDO", vl_equivalente: "2400.00", fl_prazo_confirmado: true, fl_prorrogado: true}
+        - {nu_contrato: "CORRIGIDO", vl_equivalente: "1202.47", fl_prazo_confirmado: true, fl_prorrogado: true}
+        - {nu_contrato: "FINAL", vl_equivalente: "700.00", fl_prazo_confirmado: true, fl_prorrogado: false}
+        - {nu_contrato: "OBRARAMO", vl_equivalente: null, fl_prazo_confirmado: true, fl_prorrogado: false}
+        - {nu_contrato: "OBRA", vl_equivalente: null, fl_prazo_confirmado: true, fl_prorrogado: false}
+        - {nu_contrato: "ATA", vl_equivalente: null, fl_prazo_confirmado: true, fl_prorrogado: false}
 
   - name: mart_orgao_periodo_no_nome_repetido
     description: "Só o nome repetido leva período; com o mesmo período, leva também o código."

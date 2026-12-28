@@ -16,6 +16,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/portal"
 )
 
 const fiscal = "NOME DO FISCAL"
@@ -289,7 +291,7 @@ func TestTentaDeNovoSoEmFalhaDoServidor(t *testing.T) {
 
 	f = &fonte{antes: func(w http.ResponseWriter, _ string, _, _ int) bool { w.WriteHeader(502); return true }}
 	l, _ = montar(t, f)
-	if _, err := l.LerPeriodo(context.Background(), mes("2024-02"), mes("2024-02")); err == nil || len(f.pedidos) != tentativasPorPedido {
+	if _, err := l.LerPeriodo(context.Background(), mes("2024-02"), mes("2024-02")); err == nil || len(f.pedidos) != portal.TentativasPorPedido {
 		t.Fatalf("%v %v", err, f.pedidos)
 	}
 }

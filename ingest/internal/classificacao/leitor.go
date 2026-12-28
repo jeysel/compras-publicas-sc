@@ -7,13 +7,11 @@
 package classificacao
 
 import (
-	"bytes"
 	"context"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -25,18 +23,17 @@ import (
 	"strings"
 	"syscall"
 	"time"
+
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/portal"
 )
 
 const (
-	tentativasPorPedido = 3
-	leiturasPorMes      = 3
-	maximoDaResposta    = 32 << 20
-	formatoDoMes        = "2006-01"
+	leiturasPorMes = 3
+	formatoDoMes   = "2006-01"
 )
 
-// ErrParar indica que a fonte recusou o acesso ou pediu verificação humana. A
-// leitura inteira para e não tenta de novo.
-var ErrParar = errors.New("a fonte recusou o acesso ou pediu verificação humana")
+// ErrParar é o de portal: a leitura inteira para e não tenta de novo.
+var ErrParar = portal.ErrParar
 
 // ErrFormato indica resposta fora do formato conhecido.
 var ErrFormato = errors.New("resposta em formato inesperado")
@@ -103,9 +100,8 @@ type resposta struct {
 }
 
 var (
-	soDigitos      = regexp.MustCompile(`^[0-9]+$`)
-	numeroValido   = regexp.MustCompile(`^[0-9A-Za-z./-]{1,30}$`)
-	verificaHumano = regexp.MustCompile(`(?i)captcha|cf-chl|challenge|verifica[^ ]* humana`)
+	soDigitos    = regexp.MustCompile(`^[0-9]+$`)
+	numeroValido = regexp.MustCompile(`^[0-9A-Za-z./-]{1,30}$`)
 )
 
 // LerPeriodo lê os meses de de até ate. Mês com arquivo pronto é pulado. Mês que
@@ -292,78 +288,17 @@ func (l *Leitor) endereco(de, ate time.Time, pagina int) string {
 	return l.Base + "/contratos?" + q.Encode()
 }
 
-// pagina tenta de novo, com espera crescente, só em falha de rede e 5xx.
 func (l *Leitor) pagina(ctx context.Context, de, ate time.Time, pagina int) (*resposta, error) {
-	var ultimo error
-	for tentativa := 1; tentativa <= tentativasPorPedido; tentativa++ {
-		if tentativa > 1 {
-			if err := esperar(ctx, l.Pausa*time.Duration(5*(tentativa-1))); err != nil {
-				return nil, err
-			}
-		}
-		r, repetir, err := l.pedir(ctx, l.endereco(de, ate, pagina), pagina)
-		if errEspera := esperar(ctx, l.Pausa); errEspera != nil {
-			return nil, errEspera
-		}
-		if err == nil {
-			return r, nil
-		}
-		if !repetir {
-			return nil, err
-		}
-		ultimo = err
-		l.Log.Warn("pedido falhou", "de", de.Format(time.DateOnly), "pagina", pagina, "tentativa", tentativa, "erro", err)
-	}
-	return nil, ultimo
-}
-
-func (l *Leitor) pedir(ctx context.Context, endereco string, pagina int) (r *resposta, repetir bool, err error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endereco, nil)
+	c := portal.Cliente{Agente: l.Agente, Pausa: l.Pausa, HTTP: l.HTTP}
+	corpo, err := c.JSON(ctx, l.endereco(de, ate, pagina), l.Log.With("de", de.Format(time.DateOnly), "pagina", pagina))
 	if err != nil {
-		return nil, false, errors.New("endereço inválido")
+		return nil, err
 	}
-	req.Header.Set("User-Agent", l.Agente)
-	req.Header.Set("Accept", "application/json")
-
-	// Redirecionamento não é seguido: costuma levar a login ou verificação.
-	cliente := *l.HTTP
-	cliente.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	resp, err := cliente.Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
-		}
-		return nil, true, errors.New("sem resposta da fonte")
-	}
-	defer resp.Body.Close()
-
-	switch s := resp.StatusCode; {
-	case s >= 500:
-		// Página de verificação também chega como 503.
-		inicio, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
-		if verificaHumano.Match(inicio) {
-			return nil, false, fmt.Errorf("HTTP %d: %w", s, ErrParar)
-		}
-		return nil, true, fmt.Errorf("HTTP %d", s)
-	case s != http.StatusOK:
-		return nil, false, fmt.Errorf("HTTP %d: %w", s, ErrParar)
-	}
-
-	corpo, err := io.ReadAll(io.LimitReader(resp.Body, maximoDaResposta))
-	if err != nil {
-		if ctx.Err() != nil {
-			return nil, false, ctx.Err()
-		}
-		return nil, true, errors.New("resposta interrompida")
-	}
-	if inicio := bytes.TrimSpace(corpo); len(inicio) == 0 || inicio[0] != '{' {
-		return nil, false, fmt.Errorf("a resposta não é JSON: %w", ErrParar)
-	}
-	r = &resposta{}
+	r := &resposta{}
 	if json.Unmarshal(corpo, r) != nil || !r.valida(pagina) {
-		return nil, false, ErrFormato
+		return nil, ErrFormato
 	}
-	return r, false, nil
+	return r, nil
 }
 
 func (r *resposta) valida(pagina int) bool {
@@ -398,15 +333,4 @@ func (l *Leitor) gravar(mes string, contratos []Contrato) error {
 		return err
 	}
 	return os.Rename(tmp.Name(), l.arquivo(mes))
-}
-
-func esperar(ctx context.Context, d time.Duration) error {
-	t := time.NewTimer(d)
-	defer t.Stop()
-	select {
-	case <-ctx.Done():
-		return ctx.Err()
-	case <-t.C:
-		return nil
-	}
 }

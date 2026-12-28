@@ -37,6 +37,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runLerClassificacao(args[1:], stdout, stderr, logger)
 	case "carregar-classificacao":
 		return runCarregarClassificacao(args[1:], stdout, stderr)
+	case "ler-fichas":
+		return runLerFichas(args[1:], stdout, stderr, logger)
+	case "gerar-assinatura":
+		return runGerarAssinatura(args[1:], stdout, stderr)
 	case "carregar-documentos":
 		return runCarregarDocumentos(args[1:], stdout, stderr, logger)
 	default:
@@ -64,6 +68,12 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  carregar-classificacao <pasta> [--dry-run]")
 	fmt.Fprintln(w, "      Grava os códigos lidos em raw.contratos_classificacao (spec 056).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  ler-fichas --base <url> --pasta <pasta> --lista <csv>")
+	fmt.Fprintln(w, "      Lê valores, datas e alterações da ficha oficial, sem usar o banco (spec 058).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  gerar-assinatura --fichas <jsonl> --base <csv> [--documentos <csv>] --modelo <sql> --relatorio <csv>")
+	fmt.Fprintln(w, "      Calcula o valor na assinatura e grava o modelo do dbt (spec 058).")
 }
 
 func runGenSeed(args []string, stdout, stderr io.Writer, logger *slog.Logger) int {

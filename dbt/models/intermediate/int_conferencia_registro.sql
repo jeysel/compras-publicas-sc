@@ -1,29 +1,122 @@
-{#- Tabela, e sem laço aninhado: são poucas dezenas de linhas, mas procurá-las na
+{#- Tabela, e sem laço aninhado: são algumas centenas de linhas, mas procurá-las na
     base inteira levava minutos em cada modelo que as usa. -#}
 {{ config(materialized='table', pre_hook="set local enable_nestloop = off", post_hook="analyze {{ this }}") }}
 
 -- ─────────────────────────────────────────────────────────────────────────────
 -- int_conferencia_registro.sql
--- A parte da lista conferida (stg_conferencia_registro) que ainda vale: a fonte
--- publica o mesmo original, o mesmo atual e a mesma situação do dia da
--- conferência. No registro em dobro, o que fica precisa contar na soma.
+-- O que foi conferido e vale hoje, uma linha por registro (specs 051 e 058): a lista
+-- lida um a um (stg_conferencia_registro) e as fichas lidas em lote
+-- (stg_ficha_assinatura). Se o registro está nas duas, vale a primeira, salvo quando
+-- ela só avisa (original_alterado) e a ficha traz o valor na assinatura.
+-- A conferência vale até outra ser feita. Se a fonte mudar o original, o atual, a
+-- situação ou a assinatura, o valor conferido fica, e fl_reconferir avisa. Para quem
+-- conta pelo original, fica o original que a fonte publicava na conferência.
+-- No registro em dobro, o que fica precisa contar na soma.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-select conferidos.*
-from {{ ref('stg_conferencia_registro') }} as conferidos
-inner join {{ ref('stg_contratos') }} as stg
-    on conferidos.cod_unidade_gestora = stg.cod_unidade_gestora
-    and conferidos.cod_gestao = stg.cod_gestao
-    and conferidos.nu_contrato = stg.nu_contrato
-    and conferidos.vl_original_conferido = stg.vl_original
-    and conferidos.vl_atual_conferido = stg.vl_atual
-    and conferidos.ds_situacao_conferida = stg.ds_situacao
+with listas as (
+
+    select
+        cod_unidade_gestora,
+        cod_gestao,
+        nu_contrato,
+        tipo,
+        vl_original_conferido,
+        vl_atual_conferido,
+        ds_situacao_conferida,
+        dt_assinatura_conferida,
+        vl_conta,
+        nu_contrato_relacionado,
+        texto,
+        fonte,
+        dt_conferencia,
+        case when tipo = 'original_alterado' then 3 else 1 end as ordem
+    from {{ ref('stg_conferencia_registro') }}
+
+    union all
+
+    select
+        cod_unidade_gestora,
+        cod_gestao,
+        nu_contrato,
+        tipo,
+        vl_original_conferido,
+        vl_atual_conferido,
+        ds_situacao_conferida,
+        dt_assinatura_conferida,
+        vl_assinatura,
+        null,
+        'O valor original publicado já inclui alterações posteriores à assinatura',
+        case
+            when documento is not null
+                then 'Ficha e contrato assinado, no Portal da Transparência de SC'
+            else 'Ficha do contrato no Portal da Transparência de SC'
+        end,
+        dt_leitura,
+        case when tipo = 'original_alterado' then 4 else 2 end
+    from {{ ref('stg_ficha_assinatura') }}
+    where tipo in ('assinatura', 'original_alterado')
+
+),
+
+conferidos as (
+
+    select distinct on (cod_unidade_gestora, cod_gestao, nu_contrato) *
+    from listas
+    order by cod_unidade_gestora, cod_gestao, nu_contrato, ordem
+
+),
+
+comparados as (
+
+    select
+        conferidos.*,
+        stg.vl_original is distinct from conferidos.vl_original_conferido as fl_mudou_original,
+        stg.vl_atual is distinct from conferidos.vl_atual_conferido as fl_mudou_atual,
+        stg.ds_situacao is distinct from conferidos.ds_situacao_conferida as fl_mudou_situacao,
+        coalesce(stg.dt_assinatura <> conferidos.dt_assinatura_conferida, false) as fl_mudou_assinatura
+    from conferidos
+    inner join {{ ref('stg_contratos') }} as stg
+        on conferidos.cod_unidade_gestora = stg.cod_unidade_gestora
+        and conferidos.cod_gestao = stg.cod_gestao
+        and conferidos.nu_contrato = stg.nu_contrato
+
+)
+
+select
+    comparados.cod_unidade_gestora,
+    comparados.cod_gestao,
+    comparados.nu_contrato,
+    comparados.tipo,
+    comparados.vl_original_conferido,
+    comparados.vl_atual_conferido,
+    comparados.ds_situacao_conferida,
+    comparados.dt_assinatura_conferida,
+    comparados.vl_conta,
+    comparados.nu_contrato_relacionado,
+    comparados.texto,
+    comparados.fonte,
+    comparados.dt_conferencia,
+    -- O que entra no lugar do original publicado, na soma e no cálculo do saldo
+    case
+        when comparados.tipo in ('assinatura', 'assinatura_sem_final', 'final') then comparados.vl_conta
+        else comparados.vl_original_conferido
+    end as vl_original_mantido,
+    comparados.fl_mudou_original,
+    comparados.fl_mudou_atual,
+    comparados.fl_mudou_situacao,
+    comparados.fl_mudou_assinatura,
+    comparados.fl_mudou_original
+    or comparados.fl_mudou_atual
+    or comparados.fl_mudou_situacao
+    or comparados.fl_mudou_assinatura as fl_reconferir
+from comparados
 left join {{ ref('stg_contratos') }} as principal
-    on conferidos.cod_unidade_gestora = principal.cod_unidade_gestora
-    and conferidos.cod_gestao = principal.cod_gestao
-    and conferidos.nu_contrato_relacionado = principal.nu_contrato
+    on comparados.cod_unidade_gestora = principal.cod_unidade_gestora
+    and comparados.cod_gestao = principal.cod_gestao
+    and comparados.nu_contrato_relacionado = principal.nu_contrato
 where
-    conferidos.tipo <> 'em_dobro'
+    comparados.tipo <> 'em_dobro'
     or not (
         principal.nu_contrato is null
         or principal.fl_inativo

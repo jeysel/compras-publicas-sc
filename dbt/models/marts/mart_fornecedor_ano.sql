@@ -22,6 +22,11 @@ select
     count(*) as qt_contratos,
     sum(vl_conta) as vl_original,
     count(distinct cod_unidade_gestora) as qt_orgaos,
-    min(dt_assinatura) as dt_primeira_assinatura
+    min(dt_assinatura) as dt_primeira_assinatura,
+    -- Bens e serviços (spec 058)
+    count(*) filter (where fl_bens_servicos) as qt_bens_servicos,
+    coalesce(sum(vl_conta) filter (where fl_bens_servicos), 0) as vl_bens_servicos,
+    coalesce(sum(vl_equivalente), 0) as vl_equivalente,
+    count(*) filter (where fl_bens_servicos and not fl_prazo_confirmado) as qt_prazo_nao_confirmado
 from contratos
 group by cod_fornecedor, ano_assinatura, fl_incompleto

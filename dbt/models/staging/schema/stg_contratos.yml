@@ -226,12 +226,59 @@ models:
         tests: [not_null]
       - name: nu_contrato_relacionado
         description: "Onde o contrato continuou ou o registro que conta no lugar"
+      - name: dt_assinatura_conferida
+        description: "Data de assinatura publicada quando foi conferido"
+
+  - name: stg_ficha_assinatura
+    description: >
+      O que a ficha oficial mostrou nos contratos lidos em lote (spec 058): o valor na
+      assinatura, quando a conta fecha no centavo, o prazo na assinatura e se houve
+      prorrogação. Gerado por `ingest gerar-assinatura`; não é editado à mão.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns:
+              - cod_unidade_gestora
+              - nu_contrato
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(tipo = 'assinatura') = (vl_assinatura is not null)"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "vl_assinatura > 0 and vl_assinatura <> vl_original_conferido"
+          config:
+            where: "tipo = 'assinatura'"
+    columns:
+      - name: tipo
+        description: "assinatura (corrige o valor), original_alterado (só avisa) ou prazo (só prazo e prorrogação)"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [assinatura, original_alterado, prazo]
+      - name: conta
+        description: "O que explica o original publicado: todas_ate_inclusao, positivas ou documento"
+        tests:
+          - accepted_values:
+              arguments:
+                values: [todas_ate_inclusao, positivas, documento]
+      - name: vl_assinatura
+        description: "Atualizado menos todas as alterações ou, com documento, o valor do contrato assinado"
+      - name: dt_fim_assinatura
+        description: "Fim da vigência na assinatura. Nulo quando não foi confirmado"
+      - name: documento
+        description: "Contrato assinado que confirmou o valor, quando foi preciso ler"
+      - name: dt_leitura
+        description: "Dia em que a ficha foi lida"
+        tests: [not_null]
+      - name: alteracoes
+        description: "data;tipo;item;valor de cada alteração de valor ou prazo, separadas por |"
 
   - name: stg_excecao_valor
     description: >
       Contratos com valor conferido um a um e considerado errado na fonte, com
-      motivo, fonte e data (specs 021 e 051). Entram em fl_valor_suspeito enquanto
-      a fonte publicar os valores e a situação do dia da conferência (spec 053).
+      motivo, fonte e data (specs 021 e 051). Ficam em fl_valor_suspeito até uma nova
+      conferência: se a fonte mudar, o registro entra em int_reconferir (spec 058).
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -437,9 +484,8 @@ unit_tests:
 
   - name: stg_contratos_excecao_acompanha_a_fonte
     description: >
-      A exceção vale enquanto a fonte publica o que foi conferido. Se muda, cai:
-      o valor corrigido volta às somas e o que segue errado fica nas regras
-      automáticas. Nos dois casos o registro pede nova conferência.
+      A exceção vale até uma nova conferência. Se a fonte muda o valor ou a
+      situação, ela continua e o registro pede nova conferência (spec 058).
     model: stg_contratos
     given:
       - input: source('raw', 'contratos')
@@ -459,9 +505,9 @@ unit_tests:
     expect:
       rows:
         - {nu_contrato: "2024CT000001", fl_valor_suspeito: true, fl_reconferir: false}
-        - {nu_contrato: "2024CT000002", fl_valor_suspeito: false, fl_reconferir: true}
+        - {nu_contrato: "2024CT000002", fl_valor_suspeito: true, fl_reconferir: true}
         - {nu_contrato: "2024CT000003", fl_valor_suspeito: true, fl_reconferir: true}
-        - {nu_contrato: "2024CT000004", fl_valor_suspeito: false, fl_reconferir: true}
+        - {nu_contrato: "2024CT000004", fl_valor_suspeito: true, fl_reconferir: true}
 
   - name: stg_contratos_registro_sem_contrato
     description: "Em edição, encerrado sem execução e teste; ata e teste de laboratório ficam fora da marca."
