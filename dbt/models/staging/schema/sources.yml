@@ -18,3 +18,9 @@ sources:
             description: "Valor original do contrato"
           - name: vlatual
             description: "Valor atual do contrato"
+      - name: documentos_mes
+        description: >
+          Meses de empenho e de pagamento carregados pelo `ingest
+          carregar-documentos` (spec 055). Não existe antes da primeira carga
+      - name: documentos_contrato
+        description: "Empenhos e pagamentos com número de contrato, somados por mês; sem dado do credor"

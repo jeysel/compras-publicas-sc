@@ -4,9 +4,11 @@
 [x] Nova feature  [ ] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[x] draft  [ ] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
 
-A prova com dados reais (fase 1) está feita. A spec está aprovada. As fases 2 a 4 começam quando forem pedidas.
+A prova (fase 1) está feita. A carga e o modelo existem e foram conferidos em uma cópia local da base,
+com os empenhos de 2016 a 26/12/2026 e os pagamentos de 2016 a 24/12/2026. A API e as telas estão em
+desenvolvimento.
 
 ## Resumo
 Mostrar, ao lado do valor contratado, quanto foi pago em cada contrato e quanto foi
@@ -32,12 +34,21 @@ pagamento feito depois conta no ano em que foi pago.
 
 | Dado | Fonte | Período | Situação |
 |---|---|---|---|
-| Empenhado | dados.sc.gov.br/dataset/empenhos | 2021 a 31/08/2026 | Um CSV por ano. Os seis foram lidos |
-| Empenhado | Portal da Transparência, documentos, visão empenho | antes de 2021 e depois de agosto de 2026 | Um CSV por mês. Lidos janeiro de 2016 e de 2020 |
-| Pago | Portal da Transparência, documentos, visão pagamento | todos | Um CSV por mês. Lidos janeiro de 2016, 2018, 2020 e 2022 e dezembro de 2026 até o dia 24 |
+| Empenhado | Portal da Transparência, documentos, visão empenho | todos | Um CSV por mês. É a fonte da carga |
+| Pago | Portal da Transparência, documentos, visão pagamento | todos | Um CSV por mês. É a fonte da carga |
+| Empenhado | dados.sc.gov.br/dataset/empenhos | 2021 a 31/08/2026 | Um CSV por ano. Só para conferência |
 | Contratos | dados.sc.gov.br/dataset/contratos | todos | A página diz que não inclui a Secretaria da Saúde: conferir antes de usar |
 
-Os Dados Abertos têm licença CC BY: citar a fonte.
+Os empenhos das duas fontes foram comparados em dois meses. Em janeiro de 2021 são idênticos: 10.251
+linhas e o mesmo valor. Em agosto de 2026, o arquivo dos Dados Abertos tem 14.167 linhas e o do portal,
+14.537: faltam 370 no primeiro.
+
+Depois foram comparados os 66 meses de fevereiro de 2021 a julho de 2026. São idênticos em 58. Nos outros:
+
+- **4 meses de 2021** (agosto a novembro) se compensam entre meses vizinhos. O mês do arquivo do portal é o
+  contábil, e 3 linhas têm data de lançamento no mês vizinho. Os Dados Abertos usam a data.
+- **4 meses de 2026** (março, abril, junho e julho) têm as mesmas linhas e o mesmo total. Muda só a ligação
+  com contratos, em até R$ 134 mil por mês: a fonte corrige essa ligação meses depois.
 
 A consulta do portal ficou sem resposta em parte do dia 28/12/2026 e depois voltou.
 
@@ -122,7 +133,56 @@ No arquivo de pagamentos de 1º a 24/12/2026, o pago é a soma de "Líquido", "R
 "Estorno", que vem negativo. No contrato 2026CT008360, essa soma é igual ao "Valor Pago" da
 ficha oficial (R$ 583.999,96).
 
-### Comparação com as fichas oficiais
+### Pagamentos comparados com as fichas oficiais
+
+Foram 424 contratos do SIGEF assinados desde 2016, com a ficha já lida. Em todos, o pago pela unidade
+gestora do documento é igual ao da ficha, no centavo: R$ 5.300.670.208,63. Em 5 deles há mais
+R$ 1.989.587,44 pagos por outra unidade, com a unidade do contrato no empenho original. A ficha oficial
+não soma essa parte. A comparação não teve obras do SICOP.
+
+Depois foram lidas as fichas de 10 obras do SICOP, 5 delas com pagamento por outra unidade. O pago é igual ao
+da ficha nas 10, no total e em cada ano. Nas obras, a ficha oficial soma também o que outra unidade pagou.
+
+### Pagamentos ligados aos contratos
+
+São 132 meses, de janeiro de 2016 a 24/12/2026: 10.307.916 linhas, das quais 2.601.744 têm número de
+contrato.
+
+| Regra | SIGEF, linhas | SIGEF, R$ mi | SICOP, linhas | SICOP, R$ mi |
+|---|---|---|---|---|
+| Mesma unidade no documento e no empenho original (R13.2) | 2.295.326 | 25.306,8 | 273.672 | 12.720,7 |
+| Unidades diferentes, só a do documento tem o contrato (R13.3) | 0 | 0 | 10 | 0,3 |
+| Unidades diferentes, só a do empenho original tem (R13.3) | 5.185 | 34,3 | 0 | 0 |
+| As duas têm: decidido pelo credor (R13.3) | 0 | 0 | 0 | 0 |
+| As duas têm: em dúvida (R13.3) | 0 | 0 | 0 | 0 |
+| Obra em outra unidade (R14) | — | — | 20.772 | 1.233,4 |
+| Sem ligação: número fora da base | 0 | 0 | 6.252 | 407,5 |
+| Sem ligação: obra em mais de uma unidade | — | — | 98 | 12,7 |
+| Sem ligação: obra com outro credor | — | — | 429 | 6,1 |
+
+Cobertura das obras nos pagamentos, por ano:
+
+| Ano | Valor (R$ mi) | Sem a R14, em linhas | Em valor | Com a R14, em linhas | Em valor |
+|---|---|---|---|---|---|
+| 2016 | 1.115,9 | 69,1% | 71,3% | 99,0% | 98,8% |
+| 2017 | 1.224,3 | 83,3% | 78,1% | 98,2% | 99,1% |
+| 2018 | 909,0 | 82,2% | 67,8% | 98,0% | 96,0% |
+| 2019 | 436,5 | 71,8% | 58,9% | 98,4% | 98,5% |
+| 2020 | 440,2 | 70,7% | 84,7% | 99,3% | 98,5% |
+| 2021 | 528,6 | 93,5% | 91,8% | 99,4% | 95,5% |
+| 2022 | 1.641,5 | 96,4% | 94,0% | 98,5% | 96,3% |
+| 2023 | 1.085,7 | 97,5% | 96,3% | 99,5% | 99,0% |
+| 2024 | 1.958,2 | 98,5% | 99,1% | 100% | 100% |
+| 2025 | 2.660,5 | 98,7% | 98,9% | 99,9% | 99,7% |
+| 2026, até 24/12 | 2.380,3 | 91,2% | 87,3% | 92,1% | 89,5% |
+
+### Carga dos empenhos
+
+São 132 meses, de janeiro de 2016 a 26/12/2026: 1.929.308 linhas, das quais 445.881 têm número de contrato.
+Todas as do SIGEF foram ligadas ao contrato. As linhas, as linhas com contrato e o valor com contrato de cada
+ano são iguais aos medidos no download, nos empenhos e nos pagamentos.
+
+### Empenhos comparados com as fichas oficiais
 
 Foram 160 contratos do SIGEF assinados desde 2021, encerrados e com fim até 31/08/2026, com a
 ficha lida em 28/12/2026.
@@ -143,8 +203,8 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 - R1: THE SYSTEM SHALL fazer a primeira carga com arquivos já baixados e validados, listados em um
   manifesto (R7). A carga lê os arquivos originais, e não um resumo pronto. O subcomando de
   download do `ingest` fica para a fase 4. Ele roda na máquina de quem opera, e nunca no cluster.
-- R2: THE SYSTEM SHALL preferir os Dados Abertos e usar o Portal da Transparência só para o
-  que eles não cobrem.
+- R2: THE SYSTEM SHALL usar o Portal da Transparência como fonte dos empenhos e dos pagamentos. Os
+  Dados Abertos ficam só para conferência.
 - R3: THE SYSTEM SHALL fazer um pedido por vez, um mês por arquivo no portal, com pausa de
   pelo menos 5 segundos.
 - R4: WHEN um arquivo já baixado e validado existir, THE SYSTEM SHALL pular o download, para
@@ -164,14 +224,27 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
   sem contrato são só contadas, por modalidade.
 - R10: WHEN um período for carregado de novo, THE SYSTEM SHALL substituir o período inteiro
   em uma única transação.
-- R11: IF faltar coluna obrigatória, houver linha com número de colunas diferente ou data fora
-  do período, THEN THE SYSTEM SHALL recusar o arquivo sem alterar nada.
+- R11: IF faltar coluna obrigatória, ou houver data fora do mês, valor ou tipo de documento fora do
+  formato conhecido, THEN THE SYSTEM SHALL recusar o arquivo sem alterar nada. Data fora do mês só entra
+  com exceção registrada no manifesto, com registro, data e valor iguais aos do arquivo, e dentro do mesmo
+  ano. O mês do arquivo é o contábil, e é ele que vale. Linha com número errado
+  de colunas só entra com reparo registrado no manifesto e de remontagem única: um só jeito de juntar os
+  pedaços, com mudança apenas no texto livre. Sem isso, o arquivo é recusado.
 - R12: THE SYSTEM SHALL ler o arquivo em fluxo, com até 256 MiB de memória.
 
 ### Modelo
-- R13: THE SYSTEM SHALL ligar os documentos ao contrato por unidade gestora e número. Os
-  arquivos não trazem a gestão. Se não achar, usa a unidade gestora do empenho original. Se o
-  mesmo par existir em duas gestões, fica sem ligação e é contado.
+- R13: THE SYSTEM SHALL ligar os documentos ao contrato por unidade gestora e número:
+  1. Números de contrato e de empenho se repetem entre unidades e reiniciam a cada ano. A ligação nunca
+     é feita só pelo número, salvo a R14.
+  2. WHEN a unidade do documento for igual à do empenho original, vale essa unidade e o número.
+  3. WHEN as unidades forem diferentes e só uma tiver o contrato, vale essa. Se as duas tiverem, decide a
+     raiz do documento do credor, comparada na carga e não gravada. Se ainda houver dúvida, o documento
+     fica sem ligação e é contado.
+  4. O pago pela unidade do contrato e o pago por outra unidade ficam separados. O total soma os dois.
+     Na ficha, quando houver: no SIGEF, "Inclui R$ X pagos por outra unidade gestora, que a ficha oficial
+     não soma."; nas obras, só "Inclui R$ X pagos por outra unidade gestora."
+  5. Os arquivos não trazem a gestão. Se o mesmo par existir em duas gestões, fica sem ligação e é
+     contado.
 - R14: WHERE a obra do SICOP não for achada na unidade gestora do documento, THE SYSTEM SHALL
   ligá-la pelo número só quando ele existir em uma única unidade da base e a raiz do documento
   do credor for a do contratado. A comparação é feita na carga, e o documento não é gravado.
@@ -214,13 +287,16 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 
 ## Fases
 1. **Prova:** feita. Resultado acima.
-2. **Download completo:** pagamentos de 2016 em diante e empenhos dos meses que os Dados Abertos
-   não cobrem, com manifesto. Medir a R14 nos pagamentos.
+2. **Download completo:** pagamentos de 2016 em diante e empenhos de 2016 em diante,
+   com manifesto. Medir a R14 nos pagamentos.
 3. **Carga, modelo, API e telas**, com staging e conferência. A comparação do pago com as fichas
    oficiais é ponto de parada: API e telas só começam depois de aprovação. O empenhado e o pago
    vão ao ar juntos.
-4. **Atualização:** criar o subcomando de download e recarregar os dois últimos meses a cada rodada. Avaliar o CSV diário de
-   contratos dos Dados Abertos no lugar do download manual, comparando os dois na mesma data.
+4. **Atualização:** criar o subcomando de download. A cada rodada, recarregar o ano corrente inteiro e, em
+   janeiro e fevereiro, também o ano anterior, porque a fonte corrige a ligação com contratos meses depois.
+   Depois de cada carga nova de contratos, recarregar os documentos: a comparação do credor usa a base do
+   dia. Avaliar o CSV diário de contratos dos Dados Abertos no lugar do download manual, comparando os dois
+   na mesma data.
 
 ## Casos de borda
 - Pagamento de 2026 pode ser de empenho de 2025 (restos a pagar). Conta no ano em que foi pago, e
@@ -228,8 +304,10 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 - O mesmo documento de pagamento aparece em várias linhas. O número sozinho não serve para
   eliminar repetição.
 - Estorno ou anulação pode deixar o mês negativo. É válido.
-- Os arquivos dos Dados Abertos usam aspas simples e UTF-8. Os do portal usam aspas duplas e
-  Latin-1.
+- Documento com número nos dois sistemas (207 linhas de pagamento): vale o do SIGEF.
+- Dezembro de 2026 foi baixado antes do fim do mês e fica marcado como incompleto.
+- A comparação do credor é feita com os contratos da base no dia da carga. Por isso, os documentos são
+  carregados de novo depois de cada carga de contratos.
 
 ## Limites conhecidos
 - **Empenho ligado só à licitação:** pode vir sem o número do contrato e, por isso, não aparece
