@@ -1,0 +1,48 @@
+version: 2
+
+# Empenhado e pago por contrato (spec 055). Nunca entram nas somas do site.
+models:
+  - name: mart_contrato_execucao_ano
+    description: >
+      Empenhado e pago de cada contrato do site em cada ano. O empenhado vale só
+      para o ano e não pode ser somado entre anos.
+    columns:
+      - name: ano
+        description: "Ano do documento, que pode ser depois do fim do contrato"
+        tests: [not_null]
+      - name: vl_empenhado_ano
+        description: "Emissão + reforço + anulação + estorno do ano. Nulo sem empenho no ano"
+      - name: vl_pago_unidade
+        description: "Líquido + retenção + estorno pagos pela unidade gestora do contrato, como na ficha oficial"
+      - name: vl_pago_outra_unidade
+        description: "Pago por outra unidade gestora, que a ficha oficial não soma"
+      - name: vl_pago
+        description: "Soma dos dois. Nulo sem pagamento no ano"
+
+  - name: mart_contrato_pagamento
+    description: "Total pago de cada contrato do site com pagamento no período carregado."
+    columns:
+      - name: nu_contrato
+        description: "Número do contrato, único só dentro da unidade gestora"
+        tests: [not_null]
+      - name: vl_pago
+        description: "vl_pago_unidade + vl_pago_outra_unidade"
+        tests: [not_null]
+
+  - name: mart_documentos_cobertura
+    description: "Documentos com número de contrato, ligados e sem ligação, por etapa, ano, sistema e regra."
+    columns:
+      - name: regra
+        description: "Como foi ligado ou por que não foi; ver int_documentos_ligacao"
+        tests: [not_null]
+
+  - name: mart_documentos_mes
+    description: "Meses carregados de empenho e de pagamento."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [etapa, mes]
+    columns:
+      - name: fl_completo
+        description: "Falso quando o mês ainda não tinha terminado no dia do download"
+        tests: [not_null]

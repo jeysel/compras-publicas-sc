@@ -33,6 +33,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runUpsert(args[1:], stdin, stdout, stderr, logger)
 	case "gen-seed":
 		return runGenSeed(args[1:], stdout, stderr, logger)
+	case "carregar-documentos":
+		return runCarregarDocumentos(args[1:], stdout, stderr, logger)
 	default:
 		fmt.Fprintf(stderr, "subcomando desconhecido: %q\n\n", args[0])
 		printUsage(stderr)
@@ -46,6 +48,9 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w, "Subcomandos:")
 	fmt.Fprintln(w, "  upsert <caminho_csv> [--dry-run] [--yes] [--encoding iso-8859-1]")
 	fmt.Fprintln(w, "      Valida CSV, carrega via COPY e aplica upsert idempotente em raw.contratos.")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  carregar-documentos <manifesto.json> [--dry-run]")
+	fmt.Fprintln(w, "      Soma por contrato os arquivos de empenho e de pagamento do manifesto (spec 055).")
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  gen-seed <destino_csv>")
 	fmt.Fprintln(w, "      Gera o CSV determinístico de seed para testes/CI (spec 033/034).")

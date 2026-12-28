@@ -1,0 +1,77 @@
+version: 2
+
+models:
+  - name: int_documentos_ligacao
+    description: "Cada soma de documentos com o registro do contrato a que foi ligada, ou o motivo de não ter sido."
+    columns:
+      - name: regra
+        description: "Regra que ligou ou motivo de ficar sem ligação"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - mesma_unidade
+                  - so_unidade_documento
+                  - so_unidade_empenho
+                  - credor
+                  - obra_outra_unidade
+                  - duvida
+                  - duas_gestoes
+                  - obra_varias_unidades
+                  - obra_outro_credor
+                  - numero_em_outra_unidade
+                  - fora_da_base
+
+  - name: int_fora_da_soma_com_pagamento
+    description: "Contratos fora da soma do site que têm pagamento, para conferência interna."
+
+unit_tests:
+  - name: int_documentos_ligacao_regras
+    description: >
+      Nunca liga só pelo número, salvo a obra de uma unidade só com o mesmo
+      credor. Unidades diferentes: a única que tem o contrato ou, com as duas, a
+      do credor; sem isso, fica em dúvida.
+    model: int_documentos_ligacao
+    given:
+      - input: ref('stg_contratos_chave')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "A", qt_gestoes: 1}
+          - {cod_unidade_gestora: "2", nu_contrato: "A", qt_gestoes: 1}
+          - {cod_unidade_gestora: "1", nu_contrato: "B", qt_gestoes: 1}
+          - {cod_unidade_gestora: "1", nu_contrato: "G", qt_gestoes: 2}
+          - {cod_unidade_gestora: "1", nu_contrato: "O1", qt_gestoes: 1}
+          - {cod_unidade_gestora: "1", nu_contrato: "O2", qt_gestoes: 1}
+          - {cod_unidade_gestora: "2", nu_contrato: "O2", qt_gestoes: 1}
+      - input: ref('stg_documentos_contrato')
+        rows:
+          - {mes: "2024-01-01", tipo_documento: "a", sistema_origem: "SIGEF", nu_contrato: "A", cod_ug_documento: "1", cod_ug_empenho: "1", fl_credor_ug_documento: false, fl_credor_ug_empenho: false}
+          - {mes: "2024-01-01", tipo_documento: "b", sistema_origem: "SIGEF", nu_contrato: "A", cod_ug_documento: "1", cod_ug_empenho: null}
+          - {mes: "2024-01-01", tipo_documento: "c", sistema_origem: "SIGEF", nu_contrato: "B", cod_ug_documento: "1", cod_ug_empenho: "3"}
+          - {mes: "2024-01-01", tipo_documento: "d", sistema_origem: "SIGEF", nu_contrato: "B", cod_ug_documento: "3", cod_ug_empenho: "1"}
+          - {mes: "2024-01-01", tipo_documento: "e", sistema_origem: "SIGEF", nu_contrato: "A", cod_ug_documento: "1", cod_ug_empenho: "2", fl_credor_ug_documento: false, fl_credor_ug_empenho: true}
+          - {mes: "2024-01-01", tipo_documento: "f", sistema_origem: "SIGEF", nu_contrato: "A", cod_ug_documento: "1", cod_ug_empenho: "2", fl_credor_ug_documento: true, fl_credor_ug_empenho: false}
+          - {mes: "2024-01-01", tipo_documento: "g", sistema_origem: "SIGEF", nu_contrato: "A", cod_ug_documento: "1", cod_ug_empenho: "2", fl_credor_ug_documento: true, fl_credor_ug_empenho: true}
+          - {mes: "2024-01-01", tipo_documento: "h", sistema_origem: "SIGEF", nu_contrato: "A", cod_ug_documento: "1", cod_ug_empenho: "2", fl_credor_ug_documento: true, fl_credor_ug_empenho: null}
+          - {mes: "2024-01-01", tipo_documento: "i", sistema_origem: "SIGEF", nu_contrato: "B", cod_ug_documento: "3", cod_ug_empenho: "3"}
+          - {mes: "2024-01-01", tipo_documento: "j", sistema_origem: "SIGEF", nu_contrato: "G", cod_ug_documento: "1", cod_ug_empenho: "1"}
+          - {mes: "2024-01-01", tipo_documento: "k", sistema_origem: "SICOP", nu_contrato: "O1", cod_ug_documento: "3", cod_ug_empenho: "3", cod_ug_obra: "1"}
+          - {mes: "2024-01-01", tipo_documento: "l", sistema_origem: "SICOP", nu_contrato: "O1", cod_ug_documento: "3", cod_ug_empenho: "3", cod_ug_obra: null}
+          - {mes: "2024-01-01", tipo_documento: "m", sistema_origem: "SICOP", nu_contrato: "O2", cod_ug_documento: "3", cod_ug_empenho: "3", cod_ug_obra: null}
+          - {mes: "2024-01-01", tipo_documento: "n", sistema_origem: "SICOP", nu_contrato: "O3", cod_ug_documento: "3", cod_ug_empenho: "3", cod_ug_obra: null}
+    expect:
+      rows:
+        - {tipo_documento: "a", regra: "mesma_unidade", cod_ug_contrato: "1", fl_outra_unidade: false}
+        - {tipo_documento: "b", regra: "mesma_unidade", cod_ug_contrato: "1", fl_outra_unidade: false}
+        - {tipo_documento: "c", regra: "so_unidade_documento", cod_ug_contrato: "1", fl_outra_unidade: false}
+        - {tipo_documento: "d", regra: "so_unidade_empenho", cod_ug_contrato: "1", fl_outra_unidade: true}
+        - {tipo_documento: "e", regra: "credor", cod_ug_contrato: "2", fl_outra_unidade: true}
+        - {tipo_documento: "f", regra: "credor", cod_ug_contrato: "1", fl_outra_unidade: false}
+        - {tipo_documento: "g", regra: "duvida", cod_ug_contrato: null, fl_outra_unidade: null}
+        - {tipo_documento: "h", regra: "duvida", cod_ug_contrato: null, fl_outra_unidade: null}
+        - {tipo_documento: "i", regra: "numero_em_outra_unidade", cod_ug_contrato: null, fl_outra_unidade: null}
+        - {tipo_documento: "j", regra: "duas_gestoes", cod_ug_contrato: null, fl_outra_unidade: null}
+        - {tipo_documento: "k", regra: "obra_outra_unidade", cod_ug_contrato: "1", fl_outra_unidade: true}
+        - {tipo_documento: "l", regra: "obra_outro_credor", cod_ug_contrato: null, fl_outra_unidade: null}
+        - {tipo_documento: "m", regra: "obra_varias_unidades", cod_ug_contrato: null, fl_outra_unidade: null}
+        - {tipo_documento: "n", regra: "fora_da_base", cod_ug_contrato: null, fl_outra_unidade: null}
