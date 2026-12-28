@@ -35,6 +35,8 @@
 -- vl_diferenca compara o valor na assinatura (o original, salvo o conferido) e o
 -- atual do mesmo registro. É nula em quem
 -- passou o contrato adiante: ali a diferença é saldo, não redução.
+-- vl_assinatura é o valor na assinatura que a página mostra, também quando o registro
+-- conta pelo final ou pelo empenhado: o conferido ou, sem conferência, o original.
 -- fl_valor_suspeito aqui é o valor que segue em conferência: quem foi conferido e
 -- conta, ou passou o saldo adiante, sai dela. Quando o atual publicado não serve
 -- (original_sem_final, assinatura_sem_final), ele também não prova que o contrato ficou sem execução.
@@ -58,6 +60,7 @@ with contratos as (
         coalesce(valor.origem_valor, 'original') as origem_valor,
         valor.nu_contrato_seguinte,
         coalesce(conferencia.tipo = 'em_dobro', false) as fl_em_dobro,
+        case when conferencia.tipo <> 'final' then conferencia.vl_original_mantido end as vl_assinatura_conferido,
         case when conferencia.tipo = 'em_dobro' then conferencia.nu_contrato_relacionado end as nu_contrato_principal,
         coalesce(conferencia.tipo = 'alteracao_unica', false) as fl_alteracao_unica,
         coalesce(conferencia.tipo in ('original_sem_final', 'assinatura_sem_final'), false) as fl_sem_final,
@@ -263,7 +266,11 @@ select
         when contratos.fl_bens_servicos
             then {{ equivalente_12_meses('contratos.vl_conta', 'contratos.qt_meses', 'contratos.origem_valor') }}
     end as vl_equivalente,
-    contratos.fl_prorrogado
+    contratos.fl_prorrogado,
+    case
+        when contratos.tipo_instrumento <> 'ata'
+            then coalesce(contratos.vl_assinatura_conferido, contratos.vl_original)
+    end as vl_assinatura
 from com_prazo as contratos
 inner join {{ ref('int_orgaos') }} as orgaos
     on contratos.cod_unidade_gestora = orgaos.cod_unidade_gestora
