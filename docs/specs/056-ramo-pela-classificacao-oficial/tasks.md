@@ -24,25 +24,26 @@ Só começa com aviso de que a outra leitura do mesmo portal terminou.
 Nível: médio (cerca de 3.200 pedidos).
 Caminhos: nenhum (arquivos fora do repositório).
 Aceite:
-- [ ] Piloto com dois meses seguidos. A leitura para, e só segue se tudo bater:
+- [x] Piloto com dois meses seguidos. A leitura para, e só segue se tudo bater:
   - nenhum contrato aparece nos dois meses. Se aparecer, o filtro pega contratos vigentes, e não os
     iniciados no mês, e a leitura por mês precisa mudar;
   - o total de cada mês é igual ao de contratos únicos. Se a fonte repetir linhas, a conferência é
     ajustada antes de seguir;
   - o tempo por página foi medido, e a duração, recalculada.
-- [ ] 132 meses prontos, ou os pendentes listados com o motivo.
-- [ ] Nomes dos códigos pedidos uma vez.
+- [x] 132 meses prontos, com 78.370 contratos. Em três deles a fonte repete um contrato que tem dois
+  contratados, com o mesmo código (R4a).
+- [x] Nomes dos códigos pedidos uma vez.
 
 ### T4 — Medidas para revisão
 Nível: baixo (cópia local).
 Caminhos: nenhum.
 Aceite:
-- [ ] Cobertura por ano, em contratos e valor, com explicação dos que ficaram sem código.
-- [ ] Tabela por código: nome, contratos, valor, ramo proposto, tipo, ramos aceitos do texto e
+- [x] Cobertura por ano, em contratos e valor, com explicação dos que ficaram sem código.
+- [x] Tabela por código: nome, contratos, valor, ramo proposto, tipo, ramos aceitos do texto e
   percentual que já cai nesse ramo.
-- [ ] Contratos e valor do código 192, para avaliar um ramo próprio.
-- [ ] Nos específicos, os 10 maiores contratos em que o texto indica outro ramo.
-- [ ] Mudança por ramo, em contratos e valor, e na página inicial.
+- [x] Contratos e valor do código 192, para avaliar um ramo próprio.
+- [x] Nos específicos, os 10 maiores contratos em que o texto indica outro ramo.
+- [x] Mudança por ramo, em contratos e valor, e na página inicial.
 - [ ] **Ponto de parada:** a tabela de códigos foi revisada e aprovada.
 
 ### T5 — Regra no dbt, API e Metodologia

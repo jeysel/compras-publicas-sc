@@ -38,7 +38,11 @@ informou 78.373 contratos do SIGEF desde 2016.
 - R3: IF houver falha de rede ou 5xx, THEN THE SYSTEM SHALL tentar o pedido até três vezes, com espera
   crescente, e depois parar.
 - R4: WHEN um mês terminar, THE SYSTEM SHALL comparar os contratos únicos com o total informado. Se não
-  bater, relê o mês, até três leituras. Se ainda não bater, o mês fica pendente e sem arquivo.
+  bater, relê o mês, até três leituras. Se ainda não bater, lê o mês por semanas (R4a).
+- R4a: WHERE a leitura por semanas trouxer todas as linhas informadas e todos os contratos da
+  leitura do mês, THE SYSTEM SHALL aceitar o mês se cada repetição vier na mesma página e com o
+  mesmo código, e registrar o contrato repetido. IF a repetição tiver dois códigos, ou vier em
+  páginas ou semanas diferentes, THEN o mês fica pendente e sem arquivo.
 - R5: WHEN a leitura recomeçar, THE SYSTEM SHALL pular os meses prontos.
 - R6: THE SYSTEM SHALL guardar só unidade gestora, gestão, número, código e data da leitura. O resto da
   resposta é descartado em memória, sem ir para arquivo, log nem mensagem de erro.
@@ -107,6 +111,8 @@ códigos com ramos.
 ## Casos de borda
 - Mês sem contrato: arquivo só com o cabeçalho.
 - Total que muda durante a leitura, ou contrato com dois códigos: o mês é relido.
+- Contrato com dois contratados: a fonte repete a linha, com o mesmo código. Aceito como exceção
+  registrada (R4a).
 - Contrato em mais de um mês: o filtro pegaria contratos vigentes, e não os iniciados no mês. O piloto
   de dois meses confere isso antes de seguir.
 - Contrato novo entre a leitura e a carga: fica sem código e usa o texto até a leitura seguinte.

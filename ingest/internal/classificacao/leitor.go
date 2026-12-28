@@ -155,6 +155,7 @@ func (l *Leitor) LerPeriodo(ctx context.Context, de, ate time.Time) (Resumo, err
 func (l *Leitor) arquivo(mes string) string { return filepath.Join(l.Pasta, mes+".csv") }
 
 func (l *Leitor) lerMesConferido(ctx context.Context, mes time.Time) ([]Contrato, error) {
+	var doMes []Contrato
 	for leitura := 1; leitura <= leiturasPorMes; leitura++ {
 		contratos, linhas, total, err := l.lerMes(ctx, mes)
 		if err != nil && !errors.Is(err, errNaoBate) {
@@ -165,19 +166,85 @@ func (l *Leitor) lerMesConferido(ctx context.Context, mes time.Time) ([]Contrato
 		if err == nil {
 			return contratos, nil
 		}
+		doMes = contratos
 	}
-	return nil, errNaoBate
+	return l.lerPorSemanas(ctx, mes, doMes)
 }
 
-// lerMes lê todas as páginas de um mês. Total que muda no meio da leitura ou
-// contrato com dois códigos também contam como leitura que não bate.
-func (l *Leitor) lerMes(ctx context.Context, mes time.Time) ([]Contrato, int, int, error) {
-	vistos := map[chave]string{}
-	linhas, total, ultima, estavel := 0, 0, 1, true
-	for pagina := 1; pagina <= ultima; pagina++ {
-		r, err := l.pagina(ctx, mes, pagina)
+// lerPorSemanas separa dois casos em que o mês não bate: a fonte repetiu o contrato,
+// ou a paginação mostrou um duas vezes e escondeu outro. Só aceita a repetição que
+// vem na mesma página e com o mesmo código, e registra a exceção. Todo contrato da
+// leitura do mês precisa aparecer nas semanas.
+func (l *Leitor) lerPorSemanas(ctx context.Context, mes time.Time, doMes []Contrato) ([]Contrato, error) {
+	var todos []Contrato
+	var excecoes []chave
+	vistos := map[chave]bool{}
+	fim := mes.AddDate(0, 1, -1)
+	for de := mes; !de.After(fim); de = de.AddDate(0, 0, 7) {
+		ate := de.AddDate(0, 0, 6)
+		if ate.After(fim) {
+			ate = fim
+		}
+		p, err := l.lerPeriodo(ctx, de, ate)
 		if err != nil {
-			return nil, linhas, total, fmt.Errorf("página %d: %w", pagina, err)
+			return nil, err
+		}
+		aceita := p.completo() && len(p.contratos)+p.repetidasNaPagina == p.linhas
+		for _, c := range p.contratos {
+			k := chave{c.UnidadeGestora, c.Gestao, c.Numero}
+			aceita = aceita && !vistos[k]
+			vistos[k] = true
+		}
+		l.Log.Info("semana lida", "de", de.Format(time.DateOnly), "ate", ate.Format(time.DateOnly), "total_informado", p.total,
+			"linhas", p.linhas, "contratos_unicos", len(p.contratos), "aceita", aceita)
+		if !aceita {
+			return nil, errNaoBate
+		}
+		todos = append(todos, p.contratos...)
+		excecoes = append(excecoes, p.repetidos...)
+	}
+	for _, c := range doMes {
+		if !vistos[chave{c.UnidadeGestora, c.Gestao, c.Numero}] {
+			return nil, errNaoBate
+		}
+	}
+	for _, k := range excecoes {
+		l.Log.Warn("contrato repetido na fonte, com o mesmo código", "mes", mes.Format(formatoDoMes),
+			"unidade_gestora", k.ug, "gestao", k.gestao, "contrato", k.numero)
+	}
+	ordenar(todos)
+	return todos, nil
+}
+
+// leitura é o que veio de um período, já sem as linhas repetidas.
+type leitura struct {
+	contratos         []Contrato
+	repetidos         []chave
+	linhas, total     int
+	repetidasNaPagina int
+	estavel           bool
+}
+
+func (p leitura) completo() bool { return p.estavel && p.linhas == p.total }
+
+// lerMes lê o mês inteiro e exige um contrato por linha.
+func (l *Leitor) lerMes(ctx context.Context, mes time.Time) ([]Contrato, int, int, error) {
+	p, err := l.lerPeriodo(ctx, mes, mes.AddDate(0, 1, -1))
+	if err == nil && (!p.estavel || len(p.contratos) != p.total) {
+		err = errNaoBate
+	}
+	return p.contratos, p.linhas, p.total, err
+}
+
+// lerPeriodo lê todas as páginas de um período. Total que muda no meio da leitura ou
+// contrato com dois códigos marcam a leitura como instável.
+func (l *Leitor) lerPeriodo(ctx context.Context, de, ate time.Time) (leitura, error) {
+	vistos, naPagina, repetidos := map[chave]string{}, map[chave]int{}, map[chave]bool{}
+	linhas, total, ultima, estavel, mesmaPagina := 0, 0, 1, true, 0
+	for pagina := 1; pagina <= ultima; pagina++ {
+		r, err := l.pagina(ctx, de, ate, pagina)
+		if err != nil {
+			return leitura{linhas: linhas, total: total}, fmt.Errorf("página %d: %w", pagina, err)
 		}
 		if pagina == 1 {
 			total, ultima = *r.Lista.Total, *r.Lista.Ultima
@@ -188,37 +255,45 @@ func (l *Leitor) lerMes(ctx context.Context, mes time.Time) ([]Contrato, int, in
 		for _, x := range r.Lista.Linhas {
 			linhas++
 			k := chave{string(x.UnidadeGestora), string(x.Gestao), string(x.Numero)}
-			if antes, ok := vistos[k]; ok && antes != string(*x.Codigo) {
-				estavel = false
+			if antes, ok := vistos[k]; ok {
+				estavel = estavel && antes == string(*x.Codigo)
+				repetidos[k] = true
+				if naPagina[k] == pagina {
+					mesmaPagina++
+				}
 			}
-			vistos[k] = string(*x.Codigo)
+			vistos[k], naPagina[k] = string(*x.Codigo), pagina
 		}
 	}
-	contratos := make([]Contrato, 0, len(vistos))
+	p := leitura{linhas: linhas, total: total, repetidasNaPagina: mesmaPagina, estavel: estavel}
 	for k, codigo := range vistos {
-		contratos = append(contratos, Contrato{k.ug, k.gestao, k.numero, codigo})
+		p.contratos = append(p.contratos, Contrato{k.ug, k.gestao, k.numero, codigo})
 	}
+	for k := range repetidos {
+		p.repetidos = append(p.repetidos, k)
+	}
+	ordenar(p.contratos)
+	return p, nil
+}
+
+func ordenar(contratos []Contrato) {
 	sort.Slice(contratos, func(i, j int) bool {
 		a, b := contratos[i], contratos[j]
 		return a.UnidadeGestora+"|"+a.Gestao+"|"+a.Numero < b.UnidadeGestora+"|"+b.Gestao+"|"+b.Numero
 	})
-	if !estavel || len(contratos) != total {
-		return contratos, linhas, total, errNaoBate
-	}
-	return contratos, linhas, total, nil
 }
 
-func (l *Leitor) endereco(mes time.Time, pagina int) string {
+func (l *Leitor) endereco(de, ate time.Time, pagina int) string {
 	q := url.Values{}
 	q.Set("origem", "sigef")
-	q.Set("dtiniciofiltro", mes.Format("2006-1-2"))
-	q.Set("dtfimfiltro", mes.AddDate(0, 1, -1).Format("2006-1-2"))
+	q.Set("dtiniciofiltro", de.Format("2006-1-2"))
+	q.Set("dtfimfiltro", ate.Format("2006-1-2"))
 	q.Set("page", strconv.Itoa(pagina))
 	return l.Base + "/contratos?" + q.Encode()
 }
 
 // pagina tenta de novo, com espera crescente, só em falha de rede e 5xx.
-func (l *Leitor) pagina(ctx context.Context, mes time.Time, pagina int) (*resposta, error) {
+func (l *Leitor) pagina(ctx context.Context, de, ate time.Time, pagina int) (*resposta, error) {
 	var ultimo error
 	for tentativa := 1; tentativa <= tentativasPorPedido; tentativa++ {
 		if tentativa > 1 {
@@ -226,7 +301,7 @@ func (l *Leitor) pagina(ctx context.Context, mes time.Time, pagina int) (*respos
 				return nil, err
 			}
 		}
-		r, repetir, err := l.pedir(ctx, l.endereco(mes, pagina), pagina)
+		r, repetir, err := l.pedir(ctx, l.endereco(de, ate, pagina), pagina)
 		if errEspera := esperar(ctx, l.Pausa); errEspera != nil {
 			return nil, errEspera
 		}
@@ -237,7 +312,7 @@ func (l *Leitor) pagina(ctx context.Context, mes time.Time, pagina int) (*respos
 			return nil, err
 		}
 		ultimo = err
-		l.Log.Warn("pedido falhou", "mes", mes.Format(formatoDoMes), "pagina", pagina, "tentativa", tentativa, "erro", err)
+		l.Log.Warn("pedido falhou", "de", de.Format(time.DateOnly), "pagina", pagina, "tentativa", tentativa, "erro", err)
 	}
 	return nil, ultimo
 }

@@ -26,6 +26,7 @@ type linha struct{ ug, numero, codigo string }
 type fonte struct {
 	mu       sync.Mutex
 	meses    map[string][]linha
+	semanas  map[string][]linha // pelo primeiro dia, quando o período pedido não é o mês
 	pedidos  []string
 	emCurso  int
 	paralelo bool
@@ -51,7 +52,11 @@ func (f *fonte) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if f.antes != nil && f.antes(w, mes, pagina, n) {
 		return
 	}
-	responder(w, f.meses[mes], pagina, len(f.meses[mes]))
+	linhas := f.meses[mes]
+	if q.Get("dtfimfiltro") != d.AddDate(0, 1, -1).Format("2006-1-2") {
+		linhas = f.semanas[q.Get("dtiniciofiltro")]
+	}
+	responder(w, linhas, pagina, len(linhas))
 }
 
 func responder(w http.ResponseWriter, todas []linha, pagina, total int) {
@@ -214,7 +219,7 @@ func TestReleOMesQuandoNaoBate(t *testing.T) {
 		f := &fonte{meses: map[string][]linha{"2024-01": repetida, "2024-02": dados()["2024-02"]}}
 		l, _ := montar(t, f)
 		r, err := l.LerPeriodo(context.Background(), mes("2024-01"), mes("2024-02"))
-		if err != nil || len(r.Pendentes) != 1 || len(r.Lidos) != 1 || len(f.pedidos) != 2*leiturasPorMes+1 {
+		if err != nil || len(r.Pendentes) != 1 || len(r.Lidos) != 1 || len(f.pedidos) != 2*leiturasPorMes+5+1 {
 			t.Fatalf("%+v %v %v", r, err, f.pedidos)
 		}
 		if _, err := os.Stat(l.arquivo("2024-01")); err == nil {
@@ -236,6 +241,36 @@ func TestReleOMesQuandoNaoBate(t *testing.T) {
 			t.Fatalf("%+v %v %v", r, err, f.pedidos)
 		}
 	})
+}
+
+func TestSeparaRepeticaoDaFonteDeContratoEscondido(t *testing.T) {
+	a, b, c := linha{"450001", "2024CT000001", "187"}, linha{"450001", "2024CT000003", "161"}, linha{"450001", "2024CT000005", "192"}
+	outro := linha{a.ug, a.numero, "161"}
+	for _, x := range []struct {
+		nome      string
+		mes       []linha
+		semanas   map[string][]linha
+		contratos int // 0: fica pendente
+		excecao   bool
+	}{
+		{"a fonte repete na mesma página", []linha{a, a, b}, map[string][]linha{"2024-1-1": {a, a}, "2024-1-29": {b}}, 2, true},
+		{"a paginação escondeu um contrato", []linha{a, b, a}, map[string][]linha{"2024-1-1": {a, b}, "2024-1-8": {c}}, 3, false},
+		{"dois códigos no mesmo contrato", []linha{a, outro, b}, map[string][]linha{"2024-1-1": {a, outro}, "2024-1-8": {b}}, 0, false},
+		{"repete em páginas diferentes", []linha{a, b, a}, map[string][]linha{"2024-1-1": {a, b, a}}, 0, false},
+		{"semanas sem um contrato do mês", []linha{a, a, b}, map[string][]linha{"2024-1-1": {a, a}}, 0, false},
+		{"repete em semanas diferentes", []linha{a, b, a}, map[string][]linha{"2024-1-1": {a, b}, "2024-1-8": {a}}, 0, false},
+	} {
+		t.Run(x.nome, func(t *testing.T) {
+			l, log := montar(t, &fonte{meses: map[string][]linha{"2024-01": x.mes}, semanas: x.semanas})
+			r, err := l.LerPeriodo(context.Background(), mes("2024-01"), mes("2024-01"))
+			if err != nil || r.Contratos != x.contratos || (len(r.Pendentes) == 1) != (x.contratos == 0) {
+				t.Fatalf("%+v %v", r, err)
+			}
+			if strings.Contains(log.String(), "repetido na fonte") != x.excecao || strings.Contains(log.String(), "NOME DO") {
+				t.Fatalf("log: %s", log)
+			}
+		})
+	}
 }
 
 func TestTentaDeNovoSoEmFalhaDoServidor(t *testing.T) {
