@@ -4,10 +4,10 @@
 [x] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
-A regra, a carga dos códigos e o site estão prontos e testados em cópia local. A publicação e o acerto
-medido dependem de aprovação.
+Em produção desde 28/12/2026, com os códigos de 78.370 contratos. A soma dos 21 ramos é igual ao total
+do site: 57.660 contratos e R$ 40.374.593.609,39.
 
 ## Resumo
 Usar a classificação que o Estado dá a cada contrato para definir o ramo de atividade, e deixar o
