@@ -20,6 +20,9 @@
 --                    publicado: conta o valor na assinatura (exceção da spec 021).
 --                    Duas contas fecham no centavo: assinatura + todas as alterações
 --                    = atual, e assinatura + alterações até uma data = original
+--   assinatura_sem_final  o mesmo, quando o atual publicado também não serve: uma
+--                    alteração está muito acima do que foi pago. Não há diferença a
+--                    mostrar
 --   original_alterado  o original publicado também já inclui alterações, mas não dá
 --                    para trocar: parte delas pode ser parcela já prevista, a conta
 --                    não fecha em uma data ou o registro já conta pelo final. A
@@ -293,6 +296,28 @@ from (
         '480091', '48091', '2018CT015466', 'assinatura', 149401770.35, 53293532.15, 'Encerrado',
         96024221.61, null,
         'O valor original publicado já inclui R$ 53.377.548,74 em alterações de 22/12/2022 a 09/10/2024'
+    ),
+    (
+        '540096', '54096', '2022CT005403', 'assinatura_sem_final', 6476368432.60, 6474559478.26, 'Encerrado',
+        683672.92, null,
+        'O valor original publicado já inclui alterações de 27/10/2022 a 20/02/2025. Uma delas, de R$ 6,47 bi, não combina '
+        || 'com o pago, de R$ 6,6 mi. Nas somas, entra o valor na assinatura'
+    ),
+    (
+        '160020', '1', '2022CT000803', 'assinatura_sem_final', 276014837.25, 274752894.02, 'Encerrado',
+        2717946.00, null,
+        'O valor original publicado já inclui alterações de 26/05/2022 a 26/10/2023. Uma delas, de R$ 268,5 mi, não combina '
+        || 'com o pago, de R$ 6,7 mi. Nas somas, entra o valor na assinatura'
+    ),
+    (
+        '160091', '16091', '2017CT011676', 'original', 1791.60, 257990.40, 'Encerrado',
+        null, null,
+        'O valor atual inclui prorrogações ou aumentos posteriores. Nas somas, entra o valor original'
+    ),
+    (
+        '540096', '54096', '2020CT004825', 'original', 13412571.61, 90534.82, 'Encerrado',
+        null, null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
     ),
     (
         '450001', '1', '2024CT000790', 'original_alterado', 119249892.79, 45589293.51, 'Encerrado',

@@ -174,7 +174,7 @@ type RegistroDoContrato struct {
 
 // Leitura é o que alguém leu na ficha oficial do contrato, com fonte e data.
 type Leitura struct {
-	Tipo  string `json:"tipo" enum:"empenhado,em_dobro,original,original_sem_final,final,alteracao_unica,assinatura,original_alterado"`
+	Tipo  string `json:"tipo" enum:"empenhado,em_dobro,original,original_sem_final,final,alteracao_unica,assinatura,assinatura_sem_final,original_alterado"`
 	Texto string `json:"texto"`
 	Fonte string `json:"fonte"`
 	Data  string `json:"data"`

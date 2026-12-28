@@ -1131,7 +1131,7 @@ export interface components {
             fonte: string;
             texto: string;
             /** @enum {string} */
-            tipo: "empenhado" | "em_dobro" | "original" | "original_sem_final" | "final" | "alteracao_unica" | "assinatura" | "original_alterado";
+            tipo: "empenhado" | "em_dobro" | "original" | "original_sem_final" | "final" | "alteracao_unica" | "assinatura" | "assinatura_sem_final" | "original_alterado";
         };
         ListaContratos: {
             corte: components["schemas"]["Corte"];

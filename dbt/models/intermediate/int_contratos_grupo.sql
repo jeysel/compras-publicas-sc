@@ -58,7 +58,7 @@ with textos as (
         and not stg.fl_teste
         and (
             not coalesce(stg.fl_valor_suspeito, false)
-            or coalesce(conferencia.tipo in ('original', 'original_sem_final', 'final'), false)
+            or coalesce(conferencia.tipo in ('original', 'original_sem_final', 'final', 'assinatura_sem_final'), false)
             or (
                 stg.ds_situacao = 'Encerrado'
                 and stg.vl_atual > 0

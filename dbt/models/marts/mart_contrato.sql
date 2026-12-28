@@ -37,7 +37,9 @@
 -- passou o contrato adiante: ali a diferença é saldo, não redução.
 -- fl_valor_suspeito aqui é o valor que segue em conferência: quem foi conferido e
 -- conta, ou passou o saldo adiante, sai dela. Quando o atual publicado não serve
--- (original_sem_final), ele também não prova que o contrato ficou sem execução.
+-- (original_sem_final, assinatura_sem_final), ele também não prova que o contrato ficou sem execução.
+-- Registro ainda em edição, ou encerrado com o atual zerado, sai por esse motivo: ali o
+-- valor não chegou a valer, e não há o que conferir.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 with contratos as (
@@ -54,10 +56,12 @@ with contratos as (
         coalesce(conferencia.tipo = 'em_dobro', false) as fl_em_dobro,
         case when conferencia.tipo = 'em_dobro' then conferencia.nu_contrato_relacionado end as nu_contrato_principal,
         coalesce(conferencia.tipo = 'alteracao_unica', false) as fl_alteracao_unica,
-        coalesce(conferencia.tipo = 'original_sem_final', false) as fl_sem_final,
+        coalesce(conferencia.tipo in ('original_sem_final', 'assinatura_sem_final'), false) as fl_sem_final,
         coalesce(stg.fl_valor_suspeito, false)
-        and not coalesce(conferencia.tipo in ('original', 'original_sem_final', 'final'), false)
-        and coalesce(valor.origem_valor, '') <> 'final' as fl_em_conferencia,
+        and not coalesce(conferencia.tipo in ('original', 'original_sem_final', 'final', 'assinatura_sem_final'), false)
+        and coalesce(valor.origem_valor, '') <> 'final'
+        and not coalesce(stg.fl_em_edicao, false)
+        and not (coalesce(stg.fl_sem_execucao, false) and stg.vl_atual = 0) as fl_em_conferencia,
         lista.nu_contrato is not null and conferencia.nu_contrato is null as fl_conferencia_vencida
     from {{ ref('stg_contratos') }} as stg
     left join {{ ref('int_contratos_repetidos') }} as repetidos

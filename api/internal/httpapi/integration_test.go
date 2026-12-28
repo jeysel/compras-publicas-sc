@@ -793,9 +793,11 @@ func TestIntegrationConferidoVoltaParaASoma(t *testing.T) {
 		contratoTeste("X-1", "vl_original, vl_atual, vl_conta, origem_valor", "9000000, 80, 80, 'final'"),
 		contratoTeste("X-2", "vl_original, vl_atual", "100, 900000"),
 		contratoTeste("X-3", "vl_original, vl_atual, vl_conta, origem_valor, nu_contrato_seguinte", "300, 20, 20, 'final', 'X-2'"),
+		contratoTeste("X-4", "vl_original, vl_atual, vl_conta, origem_valor", "8000000, 7000000, 70, 'assinatura'"),
 		`insert into marts.mart_conferencia (tipo, chave, texto, fonte, dt_conferencia) values
 ('final', 'X1|X-1', 'Nas somas, entra o valor final', 'Fonte X', '2026-12-28'),
-('original_sem_final', 'X1|X-2', 'Nas somas, entra o valor original', 'Fonte X', '2026-12-28')`)
+('original_sem_final', 'X1|X-2', 'Nas somas, entra o valor original', 'Fonte X', '2026-12-28'),
+('assinatura_sem_final', 'X1|X-4', 'Nas somas, entra o valor na assinatura', 'Fonte X', '2026-12-28')`)
 	type item struct {
 		Numero    string
 		Soma      float64 `json:"valor_na_soma"`
@@ -806,10 +808,10 @@ func TestIntegrationConferidoVoltaParaASoma(t *testing.T) {
 		Total struct{ Valor float64 }
 		Itens []item
 	}](t, h, "/api/v1/contratos?orgao=orgao-x&ordenar=maior")
-	if l.Total.Valor != 200 || len(l.Itens) != 3 || l.Itens[0].Numero != "X-3" || l.Itens[1].Numero != "X-2" || l.Itens[2].Numero != "X-1" {
-		t.Errorf("lista = %+v, quero soma 200 e a ordem X-3, X-2, X-1", l)
+	if l.Total.Valor != 270 || len(l.Itens) != 4 || l.Itens[0].Numero != "X-3" || l.Itens[1].Numero != "X-2" || l.Itens[2].Numero != "X-1" || l.Itens[3].Numero != "X-4" {
+		t.Errorf("lista = %+v, quero soma 270 e a ordem X-3, X-2, X-1, X-4", l)
 	}
-	for numero, tipo := range map[string]string{"x-1": "final", "x-2": "original_sem_final"} {
+	for numero, tipo := range map[string]string{"x-1": "final", "x-2": "original_sem_final", "x-4": "assinatura_sem_final"} {
 		if f := ler[item](t, h, "/api/v1/contratos/orgao-x/"+numero); f.Diferenca != nil || f.Leitura == nil || f.Leitura.Tipo != tipo {
 			t.Errorf("ficha %s = %+v, quero leitura %s e diferença vazia", numero, f, tipo)
 		}

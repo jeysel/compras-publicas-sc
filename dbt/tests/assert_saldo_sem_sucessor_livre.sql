@@ -11,7 +11,7 @@ with registros as (
         grupo.cod_grupo,
         grupo.exercicio,
         case
-            when conferencia.tipo in ('assinatura', 'final') then conferencia.vl_conta
+            when conferencia.tipo in ('assinatura', 'assinatura_sem_final', 'final') then conferencia.vl_conta
             else stg.vl_original
         end as vl_original,
         stg.vl_atual,

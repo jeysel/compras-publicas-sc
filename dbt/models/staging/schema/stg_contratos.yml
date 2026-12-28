@@ -220,7 +220,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [empenhado, em_dobro, original, original_sem_final, final, alteracao_unica, assinatura, original_alterado]
+                values: [empenhado, em_dobro, original, original_sem_final, final, alteracao_unica, assinatura, assinatura_sem_final, original_alterado]
       - name: texto
         description: "O que a ficha mostra"
         tests: [not_null]

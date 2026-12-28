@@ -37,7 +37,7 @@ with conferidos as (
         grupo.cod_grupo,
         grupo.exercicio,
         case
-            when conferencia.tipo in ('assinatura', 'final') then conferencia.vl_conta
+            when conferencia.tipo in ('assinatura', 'assinatura_sem_final', 'final') then conferencia.vl_conta
             else stg.vl_original
         end as vl_original,
         stg.vl_atual,
@@ -273,4 +273,4 @@ left join finais
     on conferencia.cod_unidade_gestora = finais.cod_unidade_gestora
     and conferencia.cod_gestao is not distinct from finais.cod_gestao
     and conferencia.nu_contrato = finais.nu_contrato
-where conferencia.tipo = 'assinatura' and finais.nu_contrato is null
+where conferencia.tipo in ('assinatura', 'assinatura_sem_final') and finais.nu_contrato is null

@@ -174,7 +174,7 @@ export function contrato(): void {
     const incluiAlteracoes = d.leitura?.tipo === "original_alterado";
     // O original ou o atual publicado não combina com o contrato, e a soma usa o outro.
     const semOriginal = d.leitura?.tipo === "final";
-    const semAtual = d.leitura?.tipo === "original_sem_final";
+    const semAtual = d.leitura?.tipo === "original_sem_final" || d.leitura?.tipo === "assinatura_sem_final";
     const nota = conferencia ? EM_CONFERENCIA : undefined;
     trocar(corpo,
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,

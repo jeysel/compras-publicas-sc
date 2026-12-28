@@ -53,7 +53,7 @@ models:
             combination_of_columns: [cod_unidade_gestora, nu_contrato]
     columns:
       - name: tipo
-        description: "empenhado, em_dobro, original, original_sem_final, final, alteracao_unica, assinatura ou original_alterado"
+        description: "empenhado, em_dobro, original, original_sem_final, final, alteracao_unica, assinatura, assinatura_sem_final ou original_alterado"
         tests: [not_null]
 
   - name: int_contratos_grupo
@@ -325,7 +325,7 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000025", tipo: "assinatura", vl_conta: 700}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000027", tipo: "assinatura", vl_conta: 700}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000029", tipo: "assinatura", vl_conta: 300}
-          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000030", tipo: "assinatura", vl_conta: 50}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000030", tipo: "assinatura_sem_final", vl_conta: 50}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000031", tipo: "final", vl_conta: 100}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000032", tipo: "original_sem_final"}
     expect:
