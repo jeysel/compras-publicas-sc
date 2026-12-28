@@ -74,8 +74,7 @@
       </div>
       <div>
         <strong>Situação dos dados</strong>
-        <p>Portal da Transparência do Poder Executivo de SC.
-          {{- with .Datas }} Bens e serviços (SIGEF): carga de {{ .Sigef }}. Obras (SICOP): carga de {{ .Sicop }}.{{ end }}</p>
+        <p>Portal da Transparência do Poder Executivo de SC.{{ with .Datas }} {{ . }}{{ end }}</p>
       </div>
       <nav aria-label="Rodapé">
         <a href="/metodologia">Metodologia</a>

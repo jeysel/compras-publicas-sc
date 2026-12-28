@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/normalizer"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/seedgen"
@@ -166,6 +167,13 @@ func printPreview(w io.Writer, p sink.UpsertPreview) {
 		"Impacto estimado em raw.contratos (atual=%d): +%d novas | ~%d atualizadas | %d preservadas fora do CSV\n",
 		p.TotalAtual, p.Novas, p.Atualizadas, p.Preservadas,
 	)
+	for _, a := range p.Ausentes {
+		ultima := "não há data de carga anterior dele"
+		if d, err := time.Parse(time.DateOnly, a.UltimaCarga); err == nil {
+			ultima = "a última carga dele é de " + d.Format("02/01/2006")
+		}
+		fmt.Fprintf(w, "AVISO: o arquivo não traz registros do %s; %s. As somas do site param na carga mais antiga dos dois sistemas.\n", a.Nome, ultima)
+	}
 }
 
 // reorderFlagsFirst permite passar flags depois dos argumentos posicionais

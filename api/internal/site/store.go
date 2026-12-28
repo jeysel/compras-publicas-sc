@@ -70,6 +70,9 @@ func (s *Store) Corte(ctx context.Context) (Corte, error) {
 		err := s.pool.QueryRow(ctx, `select ano_corte, to_char(dt_corte, 'YYYY-MM-DD'), coalesce(to_char(dt_carga_sigef, 'YYYY-MM-DD'), ''),
     coalesce(to_char(dt_carga_sicop, 'YYYY-MM-DD'), ''), to_char(dt_corte_ano_anterior, 'YYYY-MM-DD')
 from marts.mart_corte`).Scan(&c.Ano, &c.Data, &c.Sigef, &c.Sicop, &c.Limite)
+		if err == nil {
+			c.Texto = c.texto()
+		}
 		return c, err
 	})
 }

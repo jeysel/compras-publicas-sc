@@ -72,6 +72,32 @@ func (s *PostgresSink) Close(ctx context.Context) error {
 	return s.conn.Close(ctx)
 }
 
+// chaveDaCarga diz de que sistema é cada registro, pelo formato do número.
+const chaveDaCarga = `CASE WHEN nucontrato ~ '^[0-9]{4}CT[0-9]' THEN 'carga_sigef' ELSE 'carga_sicop' END`
+
+// sistemasAusentes compara o arquivo, já na tabela temporária, com os dois
+// sistemas de origem. O corte das somas do site para na carga mais antiga dos
+// dois: quem carrega precisa saber quando um deles não veio.
+func sistemasAusentes(ctx context.Context, tx pgx.Tx) ([]SistemaAusente, error) {
+	var temControle bool
+	if err := tx.QueryRow(ctx, `SELECT to_regclass('control.pipeline_metadata') IS NOT NULL`).Scan(&temControle); err != nil {
+		return nil, fmt.Errorf("erro ao procurar control.pipeline_metadata: %w", err)
+	}
+	ultima := "''"
+	if temControle {
+		ultima = "coalesce((SELECT valor FROM control.pipeline_metadata AS m WHERE m.chave = s.chave), '')"
+	}
+	rows, err := tx.Query(ctx, `
+		SELECT s.nome, `+ultima+`
+		FROM (VALUES (1, 'carga_sigef', 'SIGEF (bens e serviços)'), (2, 'carga_sicop', 'SICOP (obras)')) AS s (ordem, chave, nome)
+		WHERE NOT EXISTS (SELECT 1 FROM tmp_contratos_upsert WHERE `+chaveDaCarga+` = s.chave)
+		ORDER BY s.ordem`)
+	if err != nil {
+		return nil, fmt.Errorf("erro ao conferir os sistemas do arquivo: %w", err)
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[SistemaAusente])
+}
+
 // Upsert carrega os registros em tabela temporária via protocolo COPY e executa
 // INSERT ... ON CONFLICT (cdunidadegestora, nucontrato) DO UPDATE dentro de uma única transação.
 func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts UpsertOptions) (*UpsertResult, error) {
@@ -142,6 +168,9 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 		return nil, fmt.Errorf("erro ao calcular preview de impacto: %w", err)
 	}
 	preview.Preservadas = preview.TotalAtual - preview.Atualizadas
+	if preview.Ausentes, err = sistemasAusentes(ctx, tx); err != nil {
+		return nil, err
+	}
 
 	res := &UpsertResult{Preview: preview}
 
@@ -211,7 +240,7 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO control.pipeline_metadata (chave, valor, atualizado_em)
 			SELECT DISTINCT
-				CASE WHEN nucontrato ~ '^[0-9]{4}CT[0-9]' THEN 'carga_sigef' ELSE 'carga_sicop' END,
+				`+chaveDaCarga+`,
 				to_char(now() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'),
 				now()
 			FROM tmp_contratos_upsert

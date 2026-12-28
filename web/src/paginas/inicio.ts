@@ -1,7 +1,7 @@
 import { pedir } from "../api.ts";
-import { achar, h, link } from "../dom.ts";
-import { data, diaMes, milhoes, reais, reaisPorExtenso } from "../formato.ts";
-import { apoio, manchete, periodoPorExtenso, tituloAnual, tituloOrgaos } from "../frases.ts";
+import { achar, h, link, trocar } from "../dom.ts";
+import { diaMes, milhoes, reais, reaisPorExtenso } from "../formato.ts";
+import { apoio, conferidos, manchete, perguntaDoCorte, periodoPorExtenso, tituloAnual, tituloOrgaos } from "../frases.ts";
 import { graficoAnual } from "../partes/anual.ts";
 import { falha, limpar } from "../partes/estados.ts";
 import { mapaDoDinheiro } from "../partes/mapa.ts";
@@ -25,7 +25,7 @@ function destaques(home: Home): void {
         h("p", { class: "grande" }, `${d.tipo === "maior_aumento" ? "+\u00a0" : ""}${reais(d.valor)}`),
         h("p", { class: "nome" }, link(d.href, d.nome)),
         h("p", { class: "nota" }, d.texto))),
-    h("p", { class: "nota destaques-nota" }, `Conferidos na fonte indicada em ${data(home.destaques[0]?.conferido_em ?? "")}. `, link("/metodologia#destaques", "Como conferimos")));
+    h("p", { class: "nota destaques-nota" }, `${conferidos(home.destaques.map((d) => d.conferido_em))} `, link("/metodologia#destaques", "Como conferimos")));
 }
 
 function orgaos(home: Home): HTMLElement {
@@ -58,7 +58,9 @@ export function iniciar(): void {
     try {
       const home = await pedir<Home>("/api/v1/home/resumo");
       limpar(estado);
-      achar("periodo").textContent = `Governo do Estado, ${periodoPorExtenso(home.corte)}`;
+      const pergunta = perguntaDoCorte(home.corte);
+      trocar(achar("periodo"), `Governo do Estado, ${periodoPorExtenso(home.corte)}`,
+        pergunta !== "" && ". ", pergunta !== "" && link("/metodologia#periodo", pergunta));
       achar("manchete").textContent = manchete(home);
       achar("apoio").textContent = apoio(home);
       mapaDoDinheiro(achar("mapa"), home);

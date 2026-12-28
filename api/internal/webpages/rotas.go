@@ -110,7 +110,7 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 					Modelo: "erro", Titulo: "Dados indisponíveis" + marca, Noindex: true,
 					Descricao: "Os dados não responderam agora.", Cabecalho: "Os dados não responderam",
 					Mensagem: "Tente de novo em um minuto.",
-				}, nil)
+				}, "")
 			}
 		}
 	}
@@ -178,20 +178,10 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 	})
 }
 
-func datas(ctx context.Context, f Fonte) *Datas {
-	c, err := f.Corte(ctx)
-	if err != nil {
-		return nil
-	}
-	return &Datas{Sigef: dataBR(c.Sigef), Sicop: dataBR(c.Sicop)}
-}
-
-func dataBR(iso string) string {
-	p := strings.Split(iso, "-")
-	if len(p) != 3 {
-		return iso
-	}
-	return p[2] + "/" + p[1] + "/" + p[0]
+// datas fica vazio, e o rodapé sem a frase, quando o banco não responde.
+func datas(ctx context.Context, f Fonte) string {
+	c, _ := f.Corte(ctx)
+	return c.Texto
 }
 
 type urlset struct {

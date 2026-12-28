@@ -732,3 +732,22 @@ func TestIntegrationEndpointsAntigosContinuam(t *testing.T) {
 		}
 	}
 }
+
+// O rodapé e a Metodologia dizem as mesmas datas, tiradas do banco.
+func TestIntegrationDatasDosDados(t *testing.T) {
+	for corte, quero := range map[string]string{
+		`dt_carga_sigef = '2026-12-27', dt_carga_sicop = '2026-12-06', dt_corte = '2026-12-06'`: "Bens e serviços até 27/12/2026. Obras até 06/12/2026, última carga com obras. As somas vão até 06/12 para comparar os dois.",
+		`dt_carga_sigef = '2026-12-27', dt_carga_sicop = '2026-12-27', dt_corte = '2026-12-27'`: "Dados até 27/12/2026.",
+	} {
+		t.Run(quero, func(t *testing.T) {
+			h, _ := servidor(t, `update marts.mart_corte set `+corte)
+			if pagina := pedir(t, h, "/orgaos").Body.String(); !strings.Contains(pagina, quero) {
+				t.Errorf("rodapé sem %q", quero)
+			}
+			m := ler[struct{ Corte struct{ Texto string } }](t, h, "/api/v1/metodologia/resumo")
+			if m.Corte.Texto != quero {
+				t.Errorf("metodologia = %q, quero %q", m.Corte.Texto, quero)
+			}
+		})
+	}
+}

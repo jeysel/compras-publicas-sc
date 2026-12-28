@@ -27,7 +27,7 @@ export function iniciar(): void {
     try {
       const m = await pedir<Metodologia>("/api/v1/metodologia/resumo");
       limpar(estado);
-      achar("datas").textContent = `Carga do SIGEF: ${data(m.corte.sigef)}. Carga do SICOP: ${data(m.corte.sicop)}. A data de corte das somas é a menor das duas: ${data(m.corte.data)}.`;
+      achar("datas").textContent = m.corte.texto;
       achar("textos-omitidos").textContent = numero(m.textos_omitidos);
       const linhas: Filho[][] = [
         ...m.regras.map((r) => [

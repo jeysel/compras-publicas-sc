@@ -61,13 +61,7 @@ type dadosLayout struct {
 	MainJS  string
 	MainCSS []string
 	Fonte   string
-	Datas   *Datas
-}
-
-// Datas são as datas de carga do rodapé, já em português.
-type Datas struct {
-	Sigef string
-	Sicop string
+	Datas   string // até quando vão os dados, para o rodapé
 }
 
 // Renderer pré-compila os templates HTML e resolve o manifest do Vite (spec 027).
@@ -140,7 +134,7 @@ func (r *Renderer) StaticFS() fs.FS {
 	return r.staticFS
 }
 
-func (r *Renderer) escrever(w http.ResponseWriter, status int, p Pagina, datas *Datas) {
+func (r *Renderer) escrever(w http.ResponseWriter, status int, p Pagina, datas string) {
 	var buf bytes.Buffer
 	err := r.templates[p.Modelo].ExecuteTemplate(&buf, "layout.html", dadosLayout{
 		Pagina: p, Base: r.base, Itens: Menu, MainJS: r.mainJS, MainCSS: r.mainCSS, Fonte: r.fonte, Datas: datas,

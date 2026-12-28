@@ -718,6 +718,8 @@ export interface components {
             sicop: string;
             /** @description Data da carga de bens e serviços */
             sigef: string;
+            /** @description As datas dos dados em uma frase, como o site mostra */
+            texto: string;
         };
         Destaque: {
             conferido_em: string;

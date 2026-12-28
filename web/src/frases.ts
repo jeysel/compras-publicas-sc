@@ -1,8 +1,8 @@
 // Títulos que afirmam algo, gerados dos dados. Cada função devolve um texto
 // neutro quando a afirmação não vale. Funções puras, cobertas em tests/.
 
-import { diaMes, numero, porcento, reaisPorExtenso } from "./formato.ts";
-import type { Ano, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
+import { data, diaMes, numero, porcento, reaisPorExtenso } from "./formato.ts";
+import type { Ano, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
 
 const ESTAVEL = 0.02;
 
@@ -37,6 +37,17 @@ export function manchete(h: Home): string {
 
 export function periodoPorExtenso(corte: { ano: number; data: string }): string {
   return `1º de janeiro a ${diaMes(corte.data)} de ${corte.ano}`;
+}
+
+/** Pergunta que leva à explicação do corte; vazia quando os dois sistemas têm a mesma data. */
+export function perguntaDoCorte(corte: Pick<Corte, "data" | "sigef" | "sicop">): string {
+  return corte.sigef === "" || corte.sicop === "" || corte.sigef === corte.sicop ? "" : `Por que até ${diaMes(corte.data)}?`;
+}
+
+/** Quando os destaques foram conferidos; com datas diferentes, diz a mais recente. */
+export function conferidos(datas: string[]): string {
+  const ultima = datas.reduce((a, b) => (b > a ? b : a), "");
+  return `Conferidos na fonte indicada${datas.every((d) => d === ultima) ? "" : ", o último"} em ${data(ultima)}.`;
 }
 
 /** Que parte da mudança veio de obras; vazio quando não dá para afirmar. */
