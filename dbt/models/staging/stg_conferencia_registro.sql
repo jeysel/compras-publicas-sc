@@ -402,11 +402,6 @@ from (
         'O valor original publicado já inclui alterações posteriores à assinatura'
     ),
     (
-        '450001', '1', '2023CT005313', 'original_alterado', 97597698.22, 53383672.22, 'Encerrado', '2023-11-14',
-        null, null,
-        'O valor original publicado já inclui alterações posteriores à assinatura'
-    ),
-    (
         '540096', '54096', '2021CT000526', 'original_alterado', 78418090.17, 78418090.17, 'Em Execução Especial', '2021-01-28',
         null, null,
         'O valor original publicado já inclui alterações posteriores à assinatura'

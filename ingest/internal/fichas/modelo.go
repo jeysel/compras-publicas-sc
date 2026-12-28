@@ -66,7 +66,7 @@ func LerDocumentos(caminho string) (map[Chave]Documento, error) {
 		v, err := LerCentavos(x[3])
 		k := Chave{x[0], x[1], x[2]}
 		_, repetido := out[k]
-		conhecida := slices.Contains([]string{DocConfirma, DocValor, DocPrazo, DocSoPrazo, DocDiverge, DocDuvida, DocDesfeito}, x[7])
+		conhecida := slices.Contains([]string{DocConfirma, DocValor, DocPrazo, DocSoPrazo, DocDiverge, DocDuvida, DocDesfeito, DocConferido}, x[7])
 		if err != nil || repetido || !conhecida || (x[7] == DocValor && v <= 0) {
 			return nil, fmt.Errorf("documentos: linha %d fora do formato ou repetida", i+1)
 		}

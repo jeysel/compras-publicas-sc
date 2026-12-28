@@ -57,13 +57,14 @@ type Documento struct {
 
 // O que o documento resolve.
 const (
-	DocConfirma = "confirma" // traz o valor calculado
-	DocValor    = "valor"    // traz o total de todo o período (escrito, ou parcela vezes a vigência), diferente do calculado
-	DocPrazo    = "prazo"    // vigência de até 13 meses: não há parcela de outro ano prevista
-	DocSoPrazo  = "so_prazo" // vigência de vários anos, sem total legível: a ficha decide o valor
-	DocDiverge  = "diverge"  // traz outro valor para o mesmo período
-	DocDuvida   = "duvida"   // o calculado é só um ano de um contrato mais longo
-	DocDesfeito = "desfeito" // a alteração em dúvida foi lançada errado e desfeita: conferido por uma pessoa
+	DocConfirma  = "confirma"  // traz o valor calculado
+	DocValor     = "valor"     // traz o total de todo o período (escrito, ou parcela vezes a vigência), diferente do calculado
+	DocPrazo     = "prazo"     // vigência de até 13 meses: não há parcela de outro ano prevista
+	DocSoPrazo   = "so_prazo"  // vigência de vários anos, sem total legível: a ficha decide o valor
+	DocDiverge   = "diverge"   // traz outro valor para o mesmo período
+	DocDuvida    = "duvida"    // o calculado é só um ano de um contrato mais longo
+	DocDesfeito  = "desfeito"  // a alteração em dúvida foi lançada errado e desfeita: conferido por uma pessoa
+	DocConferido = "conferido" // decisão de uma pessoa, com o motivo na spec 058: vale se for igual ao calculado
 )
 
 // Resultado do cálculo de um contrato.
@@ -146,7 +147,7 @@ func Calcular(f Ficha, b Base, doc *Documento) Resultado {
 		leitura = doc.Leitura
 	}
 	switch {
-	case leitura == DocDuvida:
+	case leitura == DocDuvida, leitura == DocConferido && doc.Valor != r.Calculado:
 		return naoFechou(MotivoParcela)
 	case leitura == DocDiverge:
 		return naoFechou(MotivoDiverge)

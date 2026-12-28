@@ -100,6 +100,10 @@ func TestCalcular(t *testing.T) {
 			nil, nil, nil, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
 		{"desfeito em outra data, conferido", longa(exemplo(1100, 1100, alt("2022-01-11", "Quantidade", 90000), alt("2022-02-11", "Quantidade", -89900))),
 			nil, nil, &Documento{Leitura: DocDesfeito}, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"parcela em dúvida, conferida um a um", longa(exemplo(5000, 5000, alt("2022-01-11", "Quantidade", 4000))),
+			nil, nil, &Documento{Leitura: DocConferido, Valor: 1000}, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"conferida com valor diferente do calculado", longa(exemplo(5000, 5000, alt("2022-01-11", "Quantidade", 4000))),
+			nil, nil, &Documento{Leitura: DocConferido, Valor: 1001}, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
 		{"documento com outro valor", longa(exemplo(2000, 2000, renovada)),
 			nil, nil, &Documento{Leitura: DocDiverge}, NaoFechou, ContaTodasAteInclusao, MotivoDiverge, 0},
 	}

@@ -114,10 +114,10 @@ Fichas lidas em 28/12/2026, somadas às que já estavam guardadas de conferênci
 
 | Resultado | Contratos |
 |---|---:|
-| Corrigido | 549 |
+| Corrigido | 551 |
 | Original certo | 559 |
 | Já corrigido antes, com o mesmo valor | 18 |
-| Não trocado: alteração pode ser parcela já prevista | 79 |
+| Não trocado: alteração pode ser parcela já prevista | 77 |
 | Não trocado: o original publicado não é explicado pelas alterações | 54 |
 | Não trocado: o contrato assinado traz outro valor | 33 |
 | Não trocado: calculado maior que o original anterior | 8 |
@@ -134,11 +134,11 @@ O número de contratos na soma não mudou em nenhum ano. O valor mudou assim, na
 | 2020 | 4436 | 2.346.615.797,23 | 2.053.138.182,72 | 1.542.318.115,47 | 1.422.446.448,33 | 58 |
 | 2021 | 4387 | 4.797.710.154,66 | 4.117.016.694,82 | 2.428.561.523,34 | 2.167.915.994,19 | 38 |
 | 2022 | 5402 | 8.173.862.431,50 | 7.709.344.389,73 | 3.020.937.133,90 | 2.845.284.661,97 | 70 |
-| 2023 | 3798 | 4.585.081.359,03 | 4.041.316.092,44 | 3.098.162.463,62 | 2.821.641.787,73 | 58 |
+| 2023 | 3798 | 4.585.081.359,03 | 3.911.134.973,50 | 2.967.981.344,68 | 2.691.460.668,79 | 58 |
 | 2024 | 3689 | 4.131.939.871,44 | 4.050.088.613,96 | 2.013.015.977,10 | 1.377.503.712,43 | 27 |
 | 2025 | 5367 | 3.929.209.797,26 | 3.884.341.462,55 | 2.573.258.900,32 | 1.760.452.609,46 | 14 |
 | 2026 | 4433 | 4.789.521.215,81 | 4.789.333.823,96 | 2.803.686.072,32 | 1.900.016.211,35 | 2 |
-| **Total** | **57.660** | **40.374.593.609,39** | **37.847.920.945,22** | | | |
+| **Total** | **57.660** | **40.374.593.609,39** | **37.717.739.826,28** | | | |
 
 O ano de 2026 vai até o corte da base. O assinado e o equivalente não incluem obras.
 
@@ -175,6 +175,12 @@ Do documento, o que cada leitura decidiu:
   | 2024CT001013 | 212.454.650,00 desfeitos no mesmo dia | Corrige; o saldo do dia fica abaixo de 50% |
   | 2020CT004866 | Desfeito, mas sobram 65% do calculado | Não troca |
 
+- 2025CT000931 e 2025CT000928 (UG 450001), decididos um a um em 28/12/2026 → contam pelo valor calculado na
+  ficha, R$ 58.874.441,67 e R$ 50.420.818,36. A regra deixava dúvida: o acréscimo de 10/11/2025 passa de 50% do
+  calculado, e o aditivo de prazo é de setembro, fora da janela de 31 dias. Os dois aditivos ficam perto do fim
+  dos 24 meses, como em uma prorrogação. Os contratos assinados de 2023CT005393 e 2023CT005313, que seguiram
+  nestes dois registros, mostram que o valor publicado repetia dinheiro já contado. A janela não muda.
+- O documento confirma o original publicado, como em 2023CT005313 → a ficha não traz aviso.
 - Uma conferência anterior de outro tipo (final, empenhado, original) dá valor diferente do da ficha → vale a
   anterior. São 10 contratos, listados para revisão.
 - Alterações com soma negativa → a conta aparece como "Mais as reduções feitas depois da assinatura".
