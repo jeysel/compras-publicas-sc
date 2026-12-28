@@ -4,11 +4,13 @@
 [x] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 Conferir, pela ficha oficial, o valor na assinatura de contratos em que o original publicado já inclui
 alterações, e mostrar contratos de vários anos de um jeito que dê para comparar.
+
+Em produção desde 28/12/2026. A soma tem 57.660 contratos e R$ 37.717.739.826,28.
 
 ## Contexto
 O valor original de um contrato nunca muda. Aditivo, reajuste e prorrogação mudam só o valor atualizado.

@@ -9,7 +9,8 @@ Projeto end-to-end de **Analytics Engineering** que ingere dados abertos de cont
 
 - **Aplicação em produção:** [contratos-sc.jeysel.dev](https://contratos-sc.jeysel.dev)
 - **Catálogo & Linhagem dbt:** [jeysel.github.io/compras-publicas-sc](https://jeysel.github.io/compras-publicas-sc/)
-- **Fonte:** [Portal de Transparência de SC](https://www.transparencia.sc.gov.br/) — dados abertos ([dataset contratos](https://dados.sc.gov.br/dataset/contratos))
+- **Fontes:** [Portal da Transparência de SC](https://www.transparencia.sc.gov.br/): contratos do SIGEF e obras do SICOP ([dataset contratos](https://dados.sc.gov.br/dataset/contratos)), documentos de empenho e de pagamento desde 2016, classificação oficial de cada contrato e, em casos conferidos, a ficha e o contrato assinado
+- **Quem faz:** [Jeysel](https://github.com/jeysel) especifica, decide e revisa; agentes de IA implementam
 - **Cobertura:** contratos assinados a partir de **2016** ([spec 034](docs/specs/034-fronteira-cobertura-temporal-2016/spec.md))
 
 ![Página inicial do Contratos SC](docs/images/home-compras-publicas.png)
@@ -69,6 +70,21 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 
 ---
 
+## Valores: assinatura, empenhado e pago
+
+| Medida | O que é | Como o site usa |
+|---|---|---|
+| **Valor na assinatura** | O valor do contrato no dia em que foi assinado | É o que entra nas somas, no ano da assinatura |
+| **Valor atualizado** | O valor depois de prorrogações, reajustes e acréscimos | Aparece na página do contrato, com a diferença |
+| **Empenhado** | O dinheiro reservado no orçamento de cada ano | Aparece ano a ano e nunca é somado entre anos |
+| **Pago** | O dinheiro que saiu, menos os estornos | Aparece por ano no contrato, na empresa e no órgão |
+
+- **Original que já inclui alterações:** em alguns contratos, a fonte publica como original um número que já soma aditivos e renovações. Nesses casos, a ficha oficial é lida e a conta é refeita: valor atualizado menos alterações. A troca só vale se a conta fechar no centavo ou se o contrato assinado trouxer o total. Na dúvida, fica o valor publicado, com aviso ([spec 058](docs/specs/058-valor-na-assinatura/spec.md)).
+- **Equivalente a 12 meses:** um contrato de 5 anos conta inteiro no ano da assinatura. Para comparar anos, o site também mostra quanto os contratos de bens e serviços representam em 12 meses. É uma conta do site, não um dado oficial.
+- **Empenhado e pago:** cada documento é ligado ao contrato pela unidade gestora e pelo número ([spec 055](docs/specs/055-empenhado-e-pago-por-contrato/spec.md)).
+
+---
+
 ## Principais Decisões de Engenharia
 
 | Decisão | Motivação | Referência |
@@ -103,7 +119,7 @@ API em Python/FastAPI → API em Go, medidas em 12/12/2026:
 | **Início** (`/`) | Quanto o Estado contratou este ano? Comparação com o mesmo período do ano anterior, um bloco por contrato de R$ 10 milhões ou mais, três destaques conferidos na fonte indicada, evolução anual e órgãos que mais contratam |
 | **Órgãos** (`/orgaos`, `/orgaos/{slug}`) | Quem compra? Total, contrato típico e maior contrato por ano, com a página de cada órgão |
 | **Fornecedores** (`/fornecedores`, `/fornecedores/{raiz}`) | Quem fornece? Empresas com matriz e filiais somadas pela raiz do CNPJ. Pessoas físicas não aparecem |
-| **Contratos** (`/contratos`, `/contratos/{ug}/{slug}`) | O que foi contratado e o que mudou? Busca, filtros na URL, aumentos, reduções e a ficha de cada contrato |
+| **Contratos** (`/contratos`, `/contratos/{ug}/{slug}`) | O que foi contratado e o que mudou? Busca, filtros na URL, aumentos, reduções e a página de cada contrato, com o empenhado e o pago por ano |
 | **Como foi feito** (`/como-foi-feito`) | Do requisito à tela |
 | **Metodologia** (`/metodologia`) | De onde vêm os números, o que sai da conta e o que os dados não permitem concluir |
 
@@ -203,13 +219,15 @@ docker compose up pgadmin -d   # http://localhost:8080
 
 ## Metodologia de Trabalho
 
+Jeysel escreve os requisitos, toma as decisões e aprova cada publicação. Agentes de IA escrevem o código, os testes e a documentação, e o que entra em produção passa pela revisão de Jeysel.
+
 O repositório segue metodologia SDD (*spec-driven*): decisões de arquitetura, requisitos e mudanças de comportamento ficam registradas em [`docs/specs/`](docs/specs/) e consolidadas em [`docs/steering/compras-publicas.md`](docs/steering/compras-publicas.md), respeitando as regras de segurança de repositório público em [`docs/memory/constitution.md`](docs/memory/constitution.md).
 
 ---
 
 ## Autor & Licença
 
-Desenvolvido por [Jeysel](https://github.com/jeysel) como projeto de portfólio em **Analytics / Data Engineering**.
+Especificado e revisado por [Jeysel](https://github.com/jeysel), com implementação por agentes de IA, como projeto de portfólio em **Analytics / Data Engineering**.
 
 - Código, modelos dbt, specs e documentação: licença **[MIT](LICENSE)**.
 - Dados de contratos: [Portal de Transparência do Estado de Santa Catarina](https://dados.sc.gov.br/), publicados como dados abertos sob os termos do próprio portal.

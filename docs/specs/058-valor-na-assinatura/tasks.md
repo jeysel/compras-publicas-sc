@@ -1,6 +1,6 @@
 # Tasks — Spec 058 (valor na assinatura e contratos de vários anos)
 
-Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [ ] em execução  [x] concluído
 
 ### T1 — Leitor de fichas e cálculo
 Nível: médio (acessa a fonte, um pedido por vez).
@@ -42,12 +42,12 @@ Aceite:
 Nível: baixo.
 Caminhos: nenhum.
 Aceite:
-- [ ] Total antes e depois, maiores ajustes, equivalente por ano e casos que não fecharam entregues.
+- [x] Total antes e depois, maiores ajustes, equivalente por ano e casos que não fecharam entregues.
 
 ### T6 — Publicação
 Só depois da aprovação da T5.
 Nível: alto (produção).
 Caminhos: nenhum.
 Aceite:
-- [ ] Backup com restauração testada; pipeline antes da API; totais de produção iguais aos aprovados.
-- [ ] Site público conferido.
+- [x] Backup com restauração testada; pipeline antes da API; totais de produção iguais aos aprovados.
+- [x] Site público conferido.
