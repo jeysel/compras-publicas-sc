@@ -6,7 +6,8 @@
 ## Status
 [x] draft  [ ] em implementação  [ ] implementado  [ ] arquivado
 
-Só a spec e os testes de viabilidade. Nada foi implementado nem mudou em produção.
+Spec e decisões aprovadas em 28/12/2026. A implementação vem depois da correção dos contratos antigos com o
+valor original trocado, que é outra entrega.
 
 ## Resumo
 Um comando baixa os dados do mês, confere tudo em uma cópia local, mostra um resumo e, só depois de um
@@ -59,16 +60,17 @@ alterações. São fichas de contratos grandes, e não uma amostra.
 
 | Conta sobre o original publicado | Fecha no centavo com o atualizado menos todas as alterações |
 |---|---|
-| Menos **todas as alterações positivas** (regra desta spec) | 57 de 131 |
+| Menos todas as alterações positivas ("estrita") | 57 de 131 |
 | Menos as positivas até a data de inclusão | 93 de 131 |
-| Menos **todas as alterações até a data de inclusão** | **124 de 131** |
+| Menos **todas as alterações até a data de inclusão** (regra principal, R30) | **124 de 131** |
 
 A diferença tem explicação: o cadastro refeito já traz as alterações feitas até aquele dia, aumentos e
 reduções, e não as posteriores. Das 13 correções do tipo "assinatura" com ficha guardada, 2 passam na
-regra estrita. Ver "Decisões pendentes".
+conta estrita. Nas 131 fichas, a estrita não fecha nenhuma que a regra principal já não feche; as 7 que
+sobram ficam na lista.
 
 O valor anterior também pode já estar alterado. Em 15 contratos trocados desde março e com ficha lida, a
-regra estrita fecha em 7: em 5 dá o valor de março, e em 2 dá um valor menor que o de março.
+conta estrita fecha em 7: em 5 dá o valor de março, e em 2 dá um valor menor que o de março.
 
 Três fichas lidas em 28/12/2026 mostram os limites das contas:
 
@@ -80,9 +82,11 @@ Três fichas lidas em 28/12/2026 mostram os limites das contas:
 
 - No 2026CT000965, a conta até a data de inclusão devolve o valor anterior. A estrita erra por uma alteração
   de R$ 9,99 feita depois do cadastro.
-- **Fechar a conta não prova sozinho o valor na assinatura.** No 2021CT000206 as contas fecham em
-  R$ 6,84 milhões, mas a primeira alteração, de janeiro de 2022, tem exatamente esse valor, e o contrato já
-  nasceu com fim em dezembro de 2025. Pode ser a parcela de cada ano, já prevista na assinatura.
+- **Fechar a conta não basta em contrato de vários anos.** No 2021CT000206 as contas fecham em R$ 6,84 milhões,
+  e a alteração de janeiro de 2022 tem exatamente esse valor. Poderia ser parcela já prevista. O documento do
+  contrato (166/2020) resolveu: valor total de R$ 6.840.000,00 e 12 meses de vigência. A alteração é renovação.
+- **O fim original também é trocado no cadastro refeito.** O mesmo contrato aparece com fim em dezembro de 2025.
+  Por isso, o prazo publicado não serve de prova.
 - No 2018CT015401, o valor mantido também já trazia alterações.
 
 ### Correções já feitas
@@ -187,21 +191,29 @@ sistema em 31/01.
   original e a data de inclusão de cada contrato, pela chave número + unidade gestora + gestão.
 - R29: IF o valor original mudou, THEN THE SYSTEM SHALL manter o anterior no valor na assinatura e pôr o
   contrato na lista para conferir na ficha oficial. A troca nunca é aceita sozinha.
-- R30: THE SYSTEM SHALL aceitar um valor na assinatura calculado pela ficha só quando estas duas contas
-  derem o mesmo resultado, no centavo:
-  - original publicado menos as alterações positivas;
-  - atualizado menos a soma de todas as alterações.
-- R30a: IF o contrato tiver mais de um ano no prazo original e uma alteração positiva de valor igual ou
-  próximo ao calculado, THEN o resumo avisa que pode ser parcela já prevista, e o valor não é aceito sem
-  leitura do objeto e do prazo.
-- R31: IF as contas não fecharem, ou a ficha não abrir, THEN o contrato continua na lista com o valor
+- R30: THE SYSTEM SHALL calcular o valor na assinatura pela ficha e aceitá-lo só quando uma destas contas for
+  igual, no centavo, ao atualizado menos a soma de todas as alterações:
+  1. original publicado menos **todas** as alterações feitas até a data de inclusão;
+  2. se a primeira não fechar, original publicado menos todas as alterações positivas.
+
+  Nenhuma outra data é tentada para fazer a conta fechar. Só entram alterações aplicadas.
+- R30a: WHERE as alterações puderem ser parcelas já previstas na assinatura, a conta da R30 não basta:
+  - com o documento do contrato no portal, ele decide, pelo valor total e pela vigência;
+  - sem o documento, o valor só é aceito se a ficha descrever a alteração como prorrogação ou renovação;
+  - IF restar dúvida, THEN o valor não é trocado, e o contrato fica na lista.
+- R30b: Há essa possibilidade quando a vigência publicada passa de um ano e uma alteração positiva tem valor
+  igual ou próximo ao calculado, ou se repete a cada ano. O fim original publicado não serve de prova.
+- R30c: O comando abre sozinho as fichas de quem trocou o valor original, um pedido por vez, e traz a conta e os
+  documentos disponíveis no resumo. A leitura do documento é de uma pessoa, e a aceitação depende do "sim".
+- R31: IF nenhuma conta fechar, ou a ficha não abrir, THEN o contrato continua na lista com o valor
   anterior. Quem está na lista não impede a atualização.
 - R32: Uma carga nova não desfaz correção já feita, mesmo que a fonte mude o original, o atual ou a situação.
   A correção continua valendo, e o contrato entra na lista "reconferir". Só uma nova conferência a troca.
 - R33: O valor publicado pela fonte fica guardado como veio. O valor mantido, o motivo e a data ficam em
   tabela própria, com o histórico de cada troca.
 - R34: IF só a data de assinatura, o fim original ou a data de inclusão mudar, THEN o dado novo entra, e o
-  resumo mostra quantos mudaram. Mudança de ano da assinatura aparece à parte, porque muda a soma dos anos.
+  resumo mostra quantos mudaram. O anterior fica no histórico (R33). Mudança de ano da assinatura aparece à
+  parte, porque muda a soma dos anos.
 - R35: IF o mesmo número e unidade gestora vier com outra gestão, THEN o registro anterior não é
   sobrescrito e o caso aparece no resumo. O índice atual, sem a gestão, trocaria um pelo outro.
 - R36: O resumo mostra quantos contratos mudaram o valor original e a diferença em reais: a total e a que
@@ -225,6 +237,8 @@ sistema em 31/01.
 ### Gravação e troca
 - R40: Antes de gravar, THE SYSTEM SHALL fazer o backup do banco, conferir o hash e restaurá-lo na estação.
   Se a restauração não for igual, para.
+- R40a: Antes de gravar, THE SYSTEM SHALL conferir o espaço livre no disco do banco, no do backup e no da
+  estação. IF não houver pelo menos o dobro do que a montagem e o backup vão ocupar, THEN para sem gravar.
 - R41: THE SYSTEM SHALL gravar contratos, depois classificação, depois documentos, e rodar o dbt uma vez só.
 - R42: O dbt monta as tabelas em esquemas novos, ao lado dos atuais. A troca só acontece se `dbt test` passar
   e os números forem iguais aos do resumo. Até lá, o site segue com os dados anteriores completos.
@@ -246,9 +260,12 @@ sistema em 31/01.
   usa, para cada sistema, o mesmo período do ano anterior. O site mostra as duas datas.
 - R50: A página inicial muda de ano quando os dois sistemas tiverem dados do ano novo. Antes disso, a página
   do ano novo mostra só o sistema que já tem dados e diz qual falta.
+- R51: IF um sistema continuar sem dados do ano novo depois de 31 de março, THEN a página inicial muda de ano
+  com o outro sistema, com aviso do que falta. A regra vale para os dois sistemas.
 
 ## Exemplo do resumo
-Ensaio com os dados de 28/12/2026 em cópia local, sem recarregar documentos.
+Ensaio com os dados de 28/12/2026 em cópia local, sem recarregar documentos. As somas ainda usam a data única
+de hoje; com a R49, cada sistema vai até a sua.
 
 ```
 ATUALIZAÇÃO DE 28/12/2026                    nada foi gravado ainda
@@ -273,9 +290,9 @@ CONTRATOS                    novos   alterados   não vieram
 VALOR ORIGINAL TROCADO PELA FONTE
   2 contratos, +R$ 25.353,34 no total, R$ 0,00 nas somas do site
   UG 150001  2018CT015401  mantido 267.253,24   publicado 290.812,18
-             ficha: as duas contas fecham em 26.098,80
+             ficha: fecha em 26.098,80. Falta conferir o documento (R30a)
   UG 450001  2026CT000965  mantido 132.919,56   publicado 134.713,96
-             ficha: as contas não fecham, diferença de 9,99
+             ficha: fecha em 132.919,56, igual ao mantido
   Só a data de inclusão mudou: 1. Assinatura: 0. Fim original: 0.
 
 SOMAS DO SITE                 antes                 depois      diferença
@@ -344,25 +361,21 @@ dependem de quantos contratos mudarem. A média desde março foi de cerca de 70 
 - Contrato em dobro cujo registro principal saiu da soma → a correção não se aplica, como hoje.
 - SICOP vazio → R22: os dados de obras ficam, com a data de 06/12/2026.
 
-## Decisões pendentes
-1. **Conta da ficha (R30).** Manter a regra estrita, que fecha em 57 de 131, ou contar todas as alterações
-   até a data de inclusão, que fecha em 124? A recomendação é a segunda, com a mesma exigência de centavo.
-   Contratos que não fecharem continuam na lista nos dois casos.
-2. **Contrato de vários anos (R30a).** Quando as alterações parecem parcelas anuais já previstas, o valor na
-   assinatura é o do primeiro ano ou o de todo o prazo original? Muda o 2021CT000206: R$ 6,84 milhões ou um
-   valor maior, a conferir no objeto. A recomendação é não trocar até decidir.
-3. **Correções de assinatura já feitas.** Onze das 13 com ficha não passam na regra estrita, mas passam na
-   conta usada quando foram feitas. A recomendação é mantê-las, como pede a R32.
-4. **Obras sem o SICOP (R49 e R50).** Contar cada sistema até a sua data já na próxima carga? A recomendação
-   é sim: sem isso, os contratos novos do SIGEF ficam fora das somas enquanto o SICOP não voltar.
-5. **Se o SICOP não voltar.** Até quando a página inicial espera para mudar de ano?
-   A recomendação é esperar até o fim de março e depois mudar só com bens e serviços, com aviso.
-6. **Leitura das fichas.** O comando pode abrir sozinho a ficha de quem trocou o valor original, um pedido
-   por vez, e trazer a conta pronta no resumo? A recomendação é sim, com a aceitação ainda pelo "sim".
-7. **Montar ao lado.** Usa cerca de 450 MB a mais no banco. A recomendação é adotar.
+## Decisões (28/12/2026)
+| # | Decisão | Onde |
+|---|---|---|
+| 1 | A conta da ficha usa todas as alterações até a data de inclusão. Se não fechar, vale a de todas as positivas. Nenhuma outra data é tentada | R30 |
+| 2 | Em contrato de vários anos, o documento decide. Sem ele, só prorrogação ou renovação descrita na ficha. Na dúvida, não troca | R30a a R30c |
+| 3 | 2021CT000206: valor na assinatura de R$ 6.840.000,00, pelo documento do contrato | Correção dos antigos |
+| 4 | As correções já feitas ficam | R32 |
+| 5 | Cada sistema conta até a sua própria data, a partir da implementação desta spec | R49 |
+| 6 | A página inicial espera o SICOP até o fim de março, e depois muda com aviso | R50 e R51 |
+| 7 | O comando abre as fichas sozinho, um pedido por vez, com a aceitação no "sim" | R30c |
+| 8 | As tabelas novas são montadas ao lado das atuais, depois de conferir o espaço livre | R40a e R42 |
 
 ## Fora do escopo
 - Corrigir os contratos antigos com o original trocado e mudar as páginas de empresa, órgão, ano e contrato.
+  Vem **antes** da implementação desta spec.
 - Agendar a atualização: ela continua sendo iniciada por uma pessoa.
 - Ler as obras ficha por ficha.
 
