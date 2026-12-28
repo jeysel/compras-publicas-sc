@@ -6,7 +6,7 @@
 ## Status
 [x] draft  [ ] em implementação  [ ] implementado  [ ] arquivado
 
-A prova com dados reais (fase 1) está feita. As fases 2 a 4 dependem de aprovação.
+A prova com dados reais (fase 1) está feita. A spec está aprovada. As fases 2 a 4 começam quando forem pedidas.
 
 ## Resumo
 Mostrar, ao lado do valor contratado, quanto foi pago em cada contrato e quanto foi
@@ -140,8 +140,9 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 ## Requirements (EARS)
 
 ### Coleta
-- R1: THE SYSTEM SHALL baixar os arquivos por um subcomando do `ingest`, executado na
-  máquina de quem opera, e nunca no cluster.
+- R1: THE SYSTEM SHALL fazer a primeira carga com arquivos já baixados e validados, listados em um
+  manifesto (R7). A carga lê os arquivos originais, e não um resumo pronto. O subcomando de
+  download do `ingest` fica para a fase 4. Ele roda na máquina de quem opera, e nunca no cluster.
 - R2: THE SYSTEM SHALL preferir os Dados Abertos e usar o Portal da Transparência só para o
   que eles não cobrem.
 - R3: THE SYSTEM SHALL fazer um pedido por vez, um mês por arquivo no portal, com pausa de
@@ -156,8 +157,9 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
   Os arquivos ficam fora do repositório.
 
 ### Carga
-- R8: THE SYSTEM SHALL gravar só o agregado por mês, unidade gestora, contrato, etapa (empenho ou
-  pagamento) e tipo de documento, com valor e quantidade.
+- R8: THE SYSTEM SHALL gravar só o agregado por mês, unidade gestora do documento, unidade
+  gestora do empenho original, contrato, etapa (empenho ou pagamento) e tipo de documento, com
+  valor e quantidade. As duas unidades ficam em colunas separadas, porque a R13 usa as duas.
 - R9: THE SYSTEM SHALL NOT gravar histórico, observações, nome nem documento do credor. Linhas
   sem contrato são só contadas, por modalidade.
 - R10: WHEN um período for carregado de novo, THE SYSTEM SHALL substituir o período inteiro
@@ -173,7 +175,10 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 - R14: WHERE a obra do SICOP não for achada na unidade gestora do documento, THE SYSTEM SHALL
   ligá-la pelo número só quando ele existir em uma única unidade da base e a raiz do documento
   do credor for a do contratado. A comparação é feita na carga, e o documento não é gravado.
-  Os outros casos ficam sem ligação e são contados.
+  Os outros casos ficam sem ligação e são contados. Depois do download completo, a regra é
+  medida também nos pagamentos, por ano, em linhas e em valor, com o registro do que sobra sem
+  ligação. IF a cobertura de obras for baixa em algum ano, THEN as obras desse ano só entram no
+  resumo do ano (R23) depois de aprovação.
 - R15: WHERE uma obra estiver nos dois sistemas, THE SYSTEM SHALL reunir os documentos dos dois
   números.
 - R16: THE SYSTEM SHALL calcular o pago como Líquido + Retenção + Estorno, e o empenhado no ano
@@ -194,8 +199,7 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
   tabela com gráfico, por ano, de "Empenhado no ano" e "Pago no ano". Só a coluna do pago tem
   total.
 - R23: No ano, THE SYSTEM SHALL mostrar "Contratos assinados em AAAA", com o contratado e o pago
-  até a data dos dados, sempre dos mesmos contratos. Se mostrar o empenhado, é por exercício,
-  com o rótulo "Empenhado no ano" e sem total.
+  até a data dos dados, sempre dos mesmos contratos. O empenhado fica só na ficha.
 - R24: WHERE o período carregado não cobrir a vida toda do contrato, THE SYSTEM SHALL escrever o
   período coberto ("Pago de MM/AAAA a MM/AAAA") e não mostrar o valor como total. No resumo do
   ano, só entram anos com cobertura completa.
@@ -211,10 +215,11 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 ## Fases
 1. **Prova:** feita. Resultado acima.
 2. **Download completo:** pagamentos de 2016 em diante e empenhos dos meses que os Dados Abertos
-   não cobrem.
-3. **Carga, modelo, API e telas**, com staging e conferência. O empenhado e o pago vão ao ar
-   juntos.
-4. **Atualização:** recarregar os dois últimos meses a cada rodada. Avaliar o CSV diário de
+   não cobrem, com manifesto. Medir a R14 nos pagamentos.
+3. **Carga, modelo, API e telas**, com staging e conferência. A comparação do pago com as fichas
+   oficiais é ponto de parada: API e telas só começam depois de aprovação. O empenhado e o pago
+   vão ao ar juntos.
+4. **Atualização:** criar o subcomando de download e recarregar os dois últimos meses a cada rodada. Avaliar o CSV diário de
    contratos dos Dados Abertos no lugar do download manual, comparando os dois na mesma data.
 
 ## Casos de borda

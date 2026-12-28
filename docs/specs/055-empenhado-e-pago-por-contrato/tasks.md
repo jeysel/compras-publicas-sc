@@ -1,8 +1,8 @@
 # Tasks — Spec 055 (empenhado e pago por contrato e por ano)
 
-Status: [x] draft  [ ] aprovado  [ ] em execução  [ ] concluído
+Status: [ ] draft  [x] aprovado  [ ] em execução  [ ] concluído
 
-A fase 1 está feita. As tarefas T4 em diante só começam com a spec aprovada.
+A fase 1 está feita. A spec foi aprovada. A T4 em diante só começa quando for pedida.
 
 ### T1 — Prova: arquivos de empenho dos Dados Abertos
 Nível: baixo (só leitura, arquivos fora do repositório).
@@ -31,18 +31,21 @@ Aceite:
 - [x] Número do contrato preenchido desde 2016.
 - [x] Casamento medido, com e sem a unidade gestora do empenho original.
 
-### T4 — Coleta (R1 a R7)
-Nível: médio.
-Caminhos: `ingest/`.
+### T4 — Arquivos da primeira carga (R1 a R7)
+Nível: baixo (só leitura na fonte, arquivos fora do repositório).
+Caminhos: nenhum.
 Aceite:
-- [ ] O subcomando baixa um mês por vez, pula o que já foi validado e continua de onde parou.
-- [ ] Teste com servidor local: 5xx tenta de novo até três vezes; 401, 403, 429 e 444 param tudo.
+- [ ] Todos os meses do período baixados e validados, com endereço, data, tamanho e hash no manifesto.
+- [ ] Regra R14 medida nos pagamentos, por ano, em linhas e em valor, com o que sobra sem ligação.
+- [ ] **Ponto de parada:** se a cobertura de obras for baixa em algum ano, mostrar antes de incluir obras no resumo desse ano.
 - [ ] Nenhum arquivo baixado aparece em `git status`.
 
 ### T5 — Carga (R8 a R12)
 Nível: alto (tabelas novas no banco).
 Caminhos: `ingest/`, scripts de criação das tabelas.
 Aceite:
+- [ ] A carga lê os arquivos originais do manifesto e recusa arquivo com hash diferente.
+- [ ] A unidade gestora do documento e a do empenho original ficam em colunas separadas.
 - [ ] Carregar o mesmo período duas vezes dá o mesmo resultado.
 - [ ] Arquivo com coluna ausente, linha malformada ou data fora do período é recusado, e o banco não muda.
 - [ ] As tabelas não têm coluna de nome, documento, histórico nem observação.
@@ -56,15 +59,17 @@ Aceite:
 - [ ] Mês faltante no meio do período faz o teste falhar.
 - [ ] Todas as linhas de empenhado têm ano, e nenhum modelo soma os anos.
 - [ ] As somas atuais do site ficam iguais antes e depois.
-- [ ] Pago comparado com as fichas oficiais já lidas, com as diferenças listadas.
 - [ ] `dbt run` medido com os limites do Job, em até 300 segundos.
+- [ ] Pago comparado com as fichas oficiais já lidas, com as diferenças listadas.
+- [ ] **Ponto de parada:** a comparação foi revisada e aprovada. A T7 só começa depois.
 
 ### T7 — API e telas (R21 a R28)
+Depende da aprovação no ponto de parada da T6.
 Nível: médio.
 Caminhos: `api/`, `web/`.
 Aceite:
 - [ ] Sem pagamentos carregados, a ficha e o ano não mostram empenhado nem pago.
-- [ ] A coluna "Empenhado no ano" não tem total na tela, na API nem no CSV.
+- [ ] A coluna "Empenhado no ano" aparece só na ficha e não tem total na tela, na API nem no CSV.
 - [ ] Contrato com período incompleto mostra o período coberto, sem total.
 - [ ] A Metodologia traz as três etapas da despesa e os limites da spec.
 - [ ] Telas conferidas em 390 e 1.280 pixels, nos temas claro e escuro.
@@ -75,3 +80,11 @@ Caminhos: `deploy/`.
 Aceite:
 - [ ] Aprovação registrada no PR, backup, `dbt run` e `dbt test` sem falha.
 - [ ] Empenhado e pago vão ao ar juntos, conferidos no endereço público.
+
+### T9 — Subcomando de download (fase 4)
+Não bloqueia T5 a T7.
+Nível: médio.
+Caminhos: `ingest/`.
+Aceite:
+- [ ] O subcomando baixa um mês por vez, pula o que já foi validado e continua de onde parou.
+- [ ] Teste com servidor local: 5xx tenta de novo até três vezes; 401, 403, 429 e 444 param tudo.
