@@ -97,7 +97,7 @@ visual em 390, 768 e 1280 px, nos dois temas.
 | Decisão | Alternativa considerada | Motivo |
 |---------|------------------------|--------|
 | Lista de contratos abre nos mais recentes | Maior valor primeiro | Contrato novo é o que muda entre uma visita e outra |
-| Valor em conferência por último na ordem por valor | Misturado | O maior da lista seria um erro da fonte |
+| Valor em conferência por último na ordem por valor | Misturado | O maior da lista seria um erro da fonte. A exceção é a aba "Fora da soma" ([[053-fora-da-soma]]), em que esse valor é o assunto |
 | Marca "empresa pública estadual" por lista de CNPJ em `nomes.go` | Deduzir pelo nome | O nome não prova o controle do Estado |
 | `/qualidade` leva a `/metodologia?origem=qualidade` | `/metodologia` | A versão anterior respondia `308` de `/metodologia` para `/qualidade` sem `Cache-Control`, e os navegadores guardaram. Com o destino direto, quem já visitou o site entrava em ciclo. O endereço canônico continua `/metodologia` |
 | Respostas sem `$schema` nem `Link` | Padrão do Huma | Os dois trazem o host do pedido, que é o nome interno do servidor |

@@ -5,6 +5,8 @@
 -- Um nome por unidade gestora (spec 051): o mais recente, sem espaço sobrando e
 -- com a sigla em coluna própria. O endereço (slug) vem do nome; se dois órgãos
 -- ficarem com o mesmo, todos os que repetem levam o código no fim.
+-- Nome que é só sigla ganha uma forma por extenso; o endereço continua o do nome
+-- publicado, para não quebrar link.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 {% set padrao_sigla = '\s*(?:\(([A-Z][A-Za-z/-]+)\)|[-–]\s*([A-Z]{2,}))$' %}
@@ -59,15 +61,30 @@ com_sigla as (
         and escolhidos.nm_orgao = separados.nm_orgao
     group by escolhidos.cod_unidade_gestora, escolhidos.nm_orgao, escolhidos.sigla
 
+),
+
+por_extenso (cod_unidade_gestora, nm_orgao) as (
+
+    values
+    ('520101', 'Secretaria de Estado da Fazenda, Profisco II: Secretaria da Administração'),
+    ('520201', 'Secretaria de Estado da Fazenda, Profisco II: Procuradoria-Geral do Estado'),
+    ('520301', 'Secretaria de Estado da Fazenda, Profisco II: Controladoria-Geral do Estado'),
+    ('520401', 'Secretaria de Estado da Fazenda, Profisco II: Secretaria do Planejamento'),
+    ('410101', 'Secretaria Executiva de Articulação Nacional'),
+    ('410201', 'Secretaria Executiva da Comunicação'),
+    ('410301', 'Secretaria Executiva da Casa Militar')
+
 )
 
 select
-    cod_unidade_gestora,
-    nm_orgao,
-    sigla_orgao,
-    {{ slug('nm_orgao') }}
+    com_sigla.cod_unidade_gestora,
+    coalesce(por_extenso.nm_orgao, com_sigla.nm_orgao) as nm_orgao,
+    com_sigla.sigla_orgao,
+    {{ slug('com_sigla.nm_orgao') }}
     || case
-        when count(*) over (partition by {{ slug('nm_orgao') }}) > 1 then '-' || cod_unidade_gestora
+        when count(*) over (partition by {{ slug('com_sigla.nm_orgao') }}) > 1
+            then '-' || com_sigla.cod_unidade_gestora
         else ''
     end as slug_orgao
 from com_sigla
+left join por_extenso on com_sigla.cod_unidade_gestora = por_extenso.cod_unidade_gestora

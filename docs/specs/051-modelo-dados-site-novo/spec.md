@@ -11,6 +11,9 @@ Tabelas prontas para o site novo: contratos sem contagem dupla, corte por
 sistema de origem, ramo reclassificado e nomes tratados. As telas do site atual
 continuam nas marts antigas, sem coluna a menos.
 
+> A [[053-fora-da-soma]] acrescenta sinais à regra dos repetidos, muda o principal do
+> recadastro e cria três motivos para ficar fora da soma. Valem as regras de lá.
+
 ## Contexto
 A base junta dois sistemas: o SIGEF (contratos, autorizações e atas) e o SICOP
 (obras). A leitura dela mostrou o que distorce uma soma simples:

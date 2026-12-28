@@ -4,19 +4,30 @@
 -- Fonte: raw.contratos (Transparência SC — 2016 a 2026)
 -- ─────────────────────────────────────────────────────────────────────────────
  
-with source as (
- 
+with com_acentos as (
+
     select
         contratos.*,
         pessoa_fisica.cod_pessoa_fisica,
-        {{ corrigir_acentos('contratos.contratado') }} as contratado_corrigido,
-        {{ corrigir_acentos('contratos.objeto') }} as objeto_corrigido,
-        {{ corrigir_acentos('contratos.resumo') }} as resumo_corrigido,
+        {{ corrigir_acentos('contratos.contratado') }} as contratado_com_acento,
+        {{ corrigir_acentos('contratos.objeto') }} as objeto_com_acento,
+        {{ corrigir_acentos('contratos.resumo') }} as resumo_com_acento,
         {{ corrigir_acentos('contratos.nmlocalexecucao') }} as local_execucao_corrigido
     from {{ source('raw', 'contratos') }} as contratos
     left join {{ ref('stg_codigo_pessoa_fisica') }} as pessoa_fisica
         on contratos.idcontratado = pessoa_fisica.id_origem
- 
+
+),
+
+source as (
+
+    select
+        com_acentos.*,
+        {{ trocar_interrogacao('contratado_com_acento', 'contratado') }} as contratado_corrigido,
+        {{ trocar_interrogacao('objeto_com_acento', 'objeto') }} as objeto_corrigido,
+        {{ trocar_interrogacao('resumo_com_acento', 'resumo') }} as resumo_corrigido
+    from com_acentos
+
 ),
 
 com_texto_integral as (
@@ -195,9 +206,40 @@ com_flags as (
             when vl_atual > {{ var('valor_suspeito_teto_atual') }}
                 and abs(vl_original / nullif(vl_atual, 0) - 1) >= {{ var('valor_suspeito_tolerancia_razao') }}
                                                                      then true
-            when excecao.nu_contrato is not null                     then true
+            when
+                excecao.nu_contrato is not null
+                and (vl_original, vl_atual, ds_situacao)
+                is not distinct from (excecao.vl_original_conferido, excecao.vl_atual_conferido, excecao.ds_situacao_conferida)
+                                                                     then true
             else false
         end                                              as fl_valor_suspeito,
+
+        -- A exceção vale para o que a fonte publicava no dia da conferência.
+        -- Se o valor ou a situação mudar, ela cai, o registro passa pelas
+        -- regras automáticas acima e volta à fila de conferência.
+        coalesce(
+            excecao.nu_contrato is not null
+            and (vl_original, vl_atual, ds_situacao)
+            is distinct from (excecao.vl_original_conferido, excecao.vl_atual_conferido, excecao.ds_situacao_conferida),
+            false
+        )                                                as fl_reconferir,
+
+        -- ── Registro que não virou contrato (spec 053) ───────────────────
+        -- Ata fica fora: nela, valor atual zero é só saldo não usado.
+        coalesce(
+            ds_situacao = 'Em edição' and de_tipo_documento_legal is distinct from 'Ata de Registro de Preço', false
+        )                                                as fl_em_edicao,
+        coalesce(
+            ds_situacao in ('Encerrado', 'Rescindido')
+            and vl_atual <= {{ var('valor_sem_execucao_max') }}
+            and de_tipo_documento_legal is distinct from 'Ata de Registro de Preço',
+            false
+        )                                                as fl_sem_execucao,
+        -- Cadastro de teste: resumo e objeto trazem só a palavra "teste".
+        -- "Teste de covid" e semelhantes são contratos reais.
+        coalesce(
+            {{ sem_acento('btrim(ds_resumo)') }} = 'teste' and {{ sem_acento('btrim(ds_objeto)') }} = 'teste', false
+        )                                                as fl_teste,
 
         -- ── Classificação do registro (spec 051) ─────────────────────────
         -- As marcações que comparam um contrato com outro (repetido entre

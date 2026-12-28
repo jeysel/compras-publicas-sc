@@ -87,24 +87,28 @@ func TestTermosERaiz(t *testing.T) {
 func TestMotivo(t *testing.T) {
 	casos := []struct {
 		m      marcas
-		tipo   string
 		codigo string
 		texto  string
 		href   string
 	}{
-		{marcas{inativo: true, repetido: true}, "obra", "inativo", "Registro inativo", ""},
-		{marcas{repetido: true, outroNumero: "CT-1/2026", outroSlug: "ct-1-2026"}, "contrato", "repetido", "Já contado na obra CT-1/2026", "/contratos/orgao/ct-1-2026"},
-		{marcas{recadastrado: true, outroNumero: "2020CT1", outroSlug: "2020ct1"}, "contrato", "recadastro", "Recadastro do contrato 2020CT1", "/contratos/orgao/2020ct1"},
-		{marcas{valor: true, regra: "negativo"}, "contrato", "em_conferencia", "Valor em conferência", ""},
-		{marcas{depois: true}, "contrato", "depois_do_corte", "Entra na soma quando os dois sistemas chegarem a essa data", ""},
+		{marcas{codigo: "inativo"}, "inativo", "Registro inativo", ""},
+		{marcas{codigo: "repetido", outroNumero: "CT-1/2026", outroOrgao: "outro-orgao", outroSlug: "ct-1-2026"}, "repetido", "Já contado na obra CT-1/2026", "/contratos/outro-orgao/ct-1-2026"},
+		{marcas{codigo: "repetido"}, "repetido", "Já contado na obra", ""},
+		{marcas{codigo: "recadastro", outroNumero: "2020CT1", outroOrgao: "orgao", outroSlug: "2020ct1"}, "recadastro", "Recadastro do contrato 2020CT1", "/contratos/orgao/2020ct1"},
+		{marcas{codigo: "em_conferencia", regra: "negativo"}, "em_conferencia", "Valor em conferência", ""},
+		{marcas{codigo: "em_edicao"}, "em_edicao", "Registro ainda em edição na fonte", ""},
+		{marcas{codigo: "sem_execucao"}, "sem_execucao", "Encerrado sem execução: a fonte zerou o valor", ""},
+		{marcas{codigo: "teste"}, "teste", "Cadastro de teste na fonte", ""},
+		{marcas{codigo: "ata"}, "ata", "Ata de registro de preço: é limite de compra, não contrato", ""},
+		{marcas{codigo: "depois_do_corte"}, "depois_do_corte", "Entra na soma quando os dois sistemas chegarem a essa data", ""},
 	}
 	for _, c := range casos {
-		got := c.m.motivo("orgao", c.tipo)
+		got := c.m.motivo()
 		if got == nil || got.Codigo != c.codigo || got.Texto != c.texto || got.Href != c.href {
 			t.Errorf("motivo(%+v) = %+v", c.m, got)
 		}
 	}
-	if (marcas{}).motivo("orgao", "contrato") != nil {
+	if (marcas{}).motivo() != nil {
 		t.Error("contrato comum não pode ter motivo")
 	}
 }

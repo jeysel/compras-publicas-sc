@@ -946,9 +946,16 @@ export interface components {
             empresa_publica_estadual: boolean;
             /** Format: int64 */
             estabelecimentos: number;
+            /**
+             * Format: int64
+             * @description Registros da aba fora-da-soma
+             */
+            fora_da_soma: number;
             no_ano: components["schemas"]["Periodo"];
             nome: string;
             orgaos: components["schemas"]["OrgaoValor"][];
+            /** @description Nomes que a fonte publica com esta raiz e que não parecem variação do nome da empresa */
+            outros_nomes: string[];
             primeiro_contrato: string;
             /** Format: int64 */
             qt_orgaos: number;
@@ -1014,6 +1021,8 @@ export interface components {
         ListaContratos: {
             corte: components["schemas"]["Corte"];
             itens: components["schemas"]["Contrato"][];
+            /** @description Na aba fora-da-soma, quantos registros há por motivo com os outros filtros */
+            motivos?: components["schemas"]["RegraFora"][] | null;
             /** Format: int64 */
             pagina: number;
             /** Format: int64 */
@@ -1115,7 +1124,7 @@ export interface components {
         };
         Motivo: {
             /** @enum {string} */
-            codigo: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "ata" | "depois_do_corte";
+            codigo: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "ata" | "depois_do_corte";
             detalhe?: string;
             href?: string;
             /** @description Outro registro do mesmo contrato */
@@ -1193,6 +1202,11 @@ export interface components {
             /** Format: int64 */
             contratos: number;
             corte: components["schemas"]["Corte"];
+            /**
+             * Format: int64
+             * @description Registros da aba fora-da-soma
+             */
+            fora_da_soma: number;
             fornecedores: components["schemas"]["FornecedorValor"][];
             maior_contrato?: components["schemas"]["Contrato"];
             /** Format: double */
@@ -1269,6 +1283,11 @@ export interface components {
             contratos: number;
             /** Format: double */
             diferenca: number;
+            /**
+             * Format: int64
+             * @description Registros da aba fora-da-soma
+             */
+            fora_da_soma: number;
             /** Format: int64 */
             registros: number;
             /**
@@ -1414,7 +1433,9 @@ export interface operations {
                 ano?: number;
                 /** @description Sem este filtro, as atas de registro de preço ficam de fora */
                 tipo?: "contrato" | "autorizacao" | "obra" | "ata";
-                aba?: "todos" | "aumentos" | "reducoes";
+                aba?: "todos" | "aumentos" | "reducoes" | "fora-da-soma";
+                /** @description Por que o registro não é somado; só vale na aba fora-da-soma */
+                motivo?: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao";
                 ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
                 pagina?: number;
             };
@@ -1502,7 +1523,9 @@ export interface operations {
                 ano?: number;
                 /** @description Sem este filtro, as atas de registro de preço ficam de fora */
                 tipo?: "contrato" | "autorizacao" | "obra" | "ata";
-                aba?: "todos" | "aumentos" | "reducoes";
+                aba?: "todos" | "aumentos" | "reducoes" | "fora-da-soma";
+                /** @description Por que o registro não é somado; só vale na aba fora-da-soma */
+                motivo?: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao";
                 ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
             };
             header?: never;

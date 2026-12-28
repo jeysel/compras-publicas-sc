@@ -1,17 +1,10 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, type Filho } from "../dom.ts";
 import { data, numero, reais } from "../formato.ts";
+import { foraDaSoma, MOTIVOS } from "../partes/contratos.ts";
 import { falha, limpar } from "../partes/estados.ts";
 import { lista, quadro } from "../partes/tabela.ts";
 import type { Metodologia } from "../tipos.ts";
-
-const REGRAS: Record<string, string> = {
-  ata: "Atas de registro de preço",
-  inativo: "Registros inativos",
-  repetido: "Repetidos entre SIGEF e SICOP",
-  recadastro: "Recadastros do mesmo contrato",
-  em_conferencia: "Valores em conferência",
-};
 
 const VALORES: Record<string, string> = {
   conferido: "Lidos um a um, na tabela abaixo",
@@ -19,7 +12,7 @@ const VALORES: Record<string, string> = {
   negativo: "Valor negativo",
   zerado: "Valor original acima de R$ 100 milhões com valor atual zerado",
   muito_alto: "Valor atual acima de R$ 500 milhões que não combina com o original",
-  outra: "Atas com limite fora das mesmas regras",
+  outra: "Outras diferenças entre os valores publicados",
 };
 
 const DESTAQUES = {
@@ -37,7 +30,9 @@ export function iniciar(): void {
       achar("datas").textContent = `Carga do SIGEF: ${data(m.corte.sigef)}. Carga do SICOP: ${data(m.corte.sicop)}. A data de corte das somas é a menor das duas: ${data(m.corte.data)}.`;
       achar("textos-omitidos").textContent = numero(m.textos_omitidos);
       const linhas: Filho[][] = [
-        ...m.regras.map((r) => [REGRAS[r.codigo] ?? r.codigo, numero(r.registros)]),
+        ...m.regras.map((r) => [
+          r.codigo === "ata" ? link("/contratos?tipo=ata", "Atas de registro de preço") : link(foraDaSoma({ motivo: r.codigo }), MOTIVOS[r.codigo] ?? r.codigo),
+          numero(r.registros)]),
         ["Assinados depois da data de corte", numero(m.depois_do_corte)],
         [h("strong", {}, "Entram nas somas"), h("strong", {}, numero(m.na_soma))],
         ["Total de registros desde 2016", numero(m.registros)],

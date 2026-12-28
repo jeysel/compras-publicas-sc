@@ -230,7 +230,7 @@ func (s *Store) destaques(ctx context.Context, corte Corte) ([]Destaque, error) 
     coalesce(h.slug_orgao, ''), coalesce(h.slug_contrato, ''),
     coalesce(h.ds_conferencia, ''), coalesce(h.fonte_conferencia, ''), coalesce(h.url_conferencia, ''),
     coalesce(to_char(h.dt_conferencia, 'YYYY-MM-DD'), ''),
-    coalesce(nullif(c.ds_resumo, ''), c.ds_objeto, ''), coalesce(c.nm_orgao, ''),
+    coalesce(c.ds_titulo, ''), coalesce(c.nm_orgao, ''),
     coalesce(to_char(c.dt_assinatura, 'DD/MM'), ''), coalesce(f.qt, 0), coalesce(f.orgao, '')
 from marts.mart_home as h
 left join marts.mart_contrato as c on c.slug_orgao = h.slug_orgao and c.slug_contrato = h.slug_contrato
@@ -323,7 +323,7 @@ func (s *Store) Filtros(ctx context.Context) (Filtros, error) {
 		if f.Ramos, err = opcoes(`select slug_ramo, max(ramo) from marts.mart_contrato group by slug_ramo order by slug_ramo = 'outros', max(ramo)`); err != nil {
 			return f, err
 		}
-		if f.Orgaos, err = opcoes(`select slug_orgao, nm_orgao from marts.mart_orgao order by not fl_ativo, nm_orgao, slug_orgao`); err != nil {
+		if f.Orgaos, err = opcoes(`select slug_orgao, nm_orgao_lista from marts.mart_orgao order by not fl_ativo, nm_orgao_lista`); err != nil {
 			return f, err
 		}
 		f.Anos, err = s.listaDeAnos(ctx)
@@ -350,23 +350,16 @@ from marts.mart_contrato as c`).Scan(&m.Registros, &m.NaSoma, &m.DepoisDoCorte, 
 			}
 			return pgx.CollectRows(rows, pgx.RowToStructByPos[RegraFora])
 		}
-		if m.Regras, err = contar(`select codigo, count(*) from (
-    select case
-        when c.fl_inativo then 'inativo'
-        when c.fl_repetido_outro_sistema then 'repetido'
-        when c.fl_recadastrado then 'recadastro'
-        when c.fl_valor_suspeito then 'em_conferencia'
-        else 'ata'
-    end as codigo
-    from marts.mart_contrato as c
-    where not c.fl_conta_no_total
-) as t group by codigo order by count(*) desc, codigo`); err != nil {
+		if m.Regras, err = contar(`select coalesce(c.motivo_fora, 'ata'), count(*)
+from marts.mart_contrato as c
+where not c.fl_conta_no_total
+group by 1 order by count(*) desc, 1`); err != nil {
 			return m, err
 		}
 		if m.RegrasValor, err = contar(`select codigo, count(*) from (
     select ` + regraDeValor + ` as codigo
     from marts.mart_contrato as c` + juntasContrato + `
-    where c.fl_valor_suspeito
+    where c.motivo_fora = 'em_conferencia'
 ) as t group by codigo order by count(*) desc, codigo`); err != nil {
 			return m, err
 		}

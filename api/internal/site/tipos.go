@@ -79,7 +79,7 @@ type Home struct {
 
 // Motivo explica, em uma frase, por que um registro não entra nas somas.
 type Motivo struct {
-	Codigo  string `json:"codigo" enum:"inativo,repetido,recadastro,em_conferencia,ata,depois_do_corte"`
+	Codigo  string `json:"codigo" enum:"inativo,repetido,recadastro,em_conferencia,teste,em_edicao,sem_execucao,ata,depois_do_corte"`
 	Texto   string `json:"texto"`
 	Detalhe string `json:"detalhe,omitempty"`
 	Numero  string `json:"numero,omitempty" doc:"Outro registro do mesmo contrato"`
@@ -129,6 +129,7 @@ type Ficha struct {
 type TotalLista struct {
 	Registros int64   `json:"registros"`
 	Contratos int64   `json:"contratos" doc:"Registros que entram na soma"`
+	Fora      int64   `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
 	Valor     float64 `json:"valor" doc:"Valor na assinatura, ou limite das atas"`
 	Diferenca float64 `json:"diferenca"`
 }
@@ -152,6 +153,7 @@ type ListaContratos struct {
 	Pagina    int         `json:"pagina"`
 	PorPagina int         `json:"por_pagina"`
 	Ramo      *RamoResumo `json:"ramo,omitempty"`
+	Motivos   []RegraFora `json:"motivos,omitempty" doc:"Na aba fora-da-soma, quantos registros há por motivo com os outros filtros"`
 	Itens     []Contrato  `json:"itens" nullable:"false"`
 }
 
@@ -203,6 +205,7 @@ type OrgaoResumo struct {
 	Ativo        bool              `json:"ativo"`
 	Primeiro     string            `json:"primeiro_contrato"`
 	Ultimo       string            `json:"ultimo_contrato"`
+	Fora         int64             `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
 	Contratos    int64             `json:"contratos"`
 	Valor        float64           `json:"valor"`
 	NoAno        Periodo           `json:"no_ano"`
@@ -249,7 +252,9 @@ type FornecedorResumo struct {
 	RaizCNPJ         string       `json:"raiz_cnpj"`
 	Estadual         bool         `json:"empresa_publica_estadual"`
 	Estabelecimentos int64        `json:"estabelecimentos"`
+	OutrosNomes      []string     `json:"outros_nomes" nullable:"false" doc:"Nomes que a fonte publica com esta raiz e que não parecem variação do nome da empresa"`
 	Registros        int64        `json:"registros"`
+	Fora             int64        `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
 	Contratos        int64        `json:"contratos"`
 	Valor            float64      `json:"valor"`
 	Primeiro         string       `json:"primeiro_contrato"`

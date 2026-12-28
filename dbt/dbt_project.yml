@@ -28,6 +28,8 @@ vars:
   valor_suspeito_teto_atual: 500000000
   valor_suspeito_teto_zero: 100000000
   valor_suspeito_tolerancia_razao: 0.01
+  # Encerrado ou rescindido com valor atual até este limite não foi executado (spec 053)
+  valor_sem_execucao_max: 1
 
 models:
   compras_publicas:

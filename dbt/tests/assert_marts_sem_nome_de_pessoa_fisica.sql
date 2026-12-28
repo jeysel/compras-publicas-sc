@@ -4,7 +4,7 @@
 -- coluna e contagem, nunca o nome.
 
 {% set campos = [
-    ('mart_contrato', ['ds_resumo', 'ds_objeto', 'nm_local_execucao', 'texto_busca']),
+    ('mart_contrato', ['ds_resumo', 'ds_objeto', 'ds_titulo', 'nm_local_execucao', 'texto_busca']),
     ('fct_contratos', ['ds_objeto', 'nm_local_execucao']),
     ('fct_contratos_ramo', ['ds_objeto']),
 ] %}

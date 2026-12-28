@@ -10,7 +10,7 @@ import (
 // conteúdo vem do endpoint de resumo.
 
 func (s *Store) NomeOrgao(ctx context.Context, slug string) (nome string, err error) {
-	err = s.pool.QueryRow(ctx, `select nm_orgao from marts.mart_orgao where slug_orgao = $1`, slug).Scan(&nome)
+	err = s.pool.QueryRow(ctx, `select nm_orgao_lista from marts.mart_orgao where slug_orgao = $1`, slug).Scan(&nome)
 	return nome, err
 }
 

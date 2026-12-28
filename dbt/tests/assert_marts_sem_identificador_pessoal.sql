@@ -9,7 +9,7 @@
     'mart_concentracao_fornecedor', 'mart_contratos_temporal',
     'mart_diversidade_vencedores', 'mart_escalada_custo', 'mart_pipeline_metadata',
     'mart_ano', 'mart_conferencia', 'mart_contrato', 'mart_corte', 'mart_fornecedor',
-    'mart_fornecedor_ano', 'mart_home', 'mart_orgao', 'mart_orgao_ano',
+    'mart_fornecedor_ano', 'mart_fornecedor_outro_nome', 'mart_home', 'mart_orgao', 'mart_orgao_ano',
 ] %}
 
 {% if execute %}

@@ -1,6 +1,7 @@
 import { h, link, type Filho } from "../dom.ts";
 import { comSinal, contar, data, raizCNPJ, reais } from "../formato.ts";
 import type { Contrato, FornecedorValor } from "../tipos.ts";
+import { montarBusca, type Estado } from "../url.ts";
 import { lista, type Coluna } from "./tabela.ts";
 
 export const TIPOS: Record<Contrato["tipo"], string> = {
@@ -9,6 +10,20 @@ export const TIPOS: Record<Contrato["tipo"], string> = {
   obra: "Obra",
   ata: "Ata de registro de preço",
 };
+
+/** Nome de cada regra que tira um registro da soma, no filtro da aba e na Metodologia. */
+export const MOTIVOS: Record<string, string> = {
+  em_edicao: "Ainda em edição na fonte",
+  sem_execucao: "Encerrados sem execução",
+  recadastro: "Recadastros do mesmo contrato",
+  repetido: "Repetidos entre SIGEF e SICOP",
+  em_conferencia: "Valores em conferência",
+  teste: "Cadastros de teste",
+  inativo: "Registros inativos",
+};
+
+/** Endereço da aba "Fora da soma", já com os filtros. */
+export const foraDaSoma = (filtros: Estado = {}): string => `/contratos${montarBusca({ aba: "fora-da-soma", ...filtros })}`;
 
 export const dinheiro = (v: number | null): string => (v === null ? "Não informado" : reais(v));
 
@@ -28,7 +43,9 @@ export function nomeFornecedor(nome: string, raiz: string | undefined): Filho {
   return raiz ? link(`/fornecedores/${raiz}`, nome) : nome;
 }
 
-export type Visao = "todos" | "aumentos" | "reducoes" | "atas";
+export type Visao = "todos" | "aumentos" | "reducoes" | "atas" | "fora-da-soma";
+
+const TITULO_DO_VALOR: Partial<Record<Visao, string>> = { atas: "Limite da ata", "fora-da-soma": "Valor publicado" };
 
 export function tabelaContratos(legenda: string, itens: readonly Contrato[], visao: Visao, mostrar: { orgao?: boolean; fornecedor?: boolean } = {}): HTMLElement {
   const comOrgao = mostrar.orgao ?? true;
@@ -50,7 +67,7 @@ export function tabelaContratos(legenda: string, itens: readonly Contrato[], vis
     mudou && { titulo: "Na assinatura", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_original) },
     mudou && { titulo: "Valor atual", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_atual) },
     {
-      titulo: mudou ? "Diferença" : visao === "atas" ? "Limite da ata" : "Valor na assinatura",
+      titulo: mudou ? "Diferença" : TITULO_DO_VALOR[visao] ?? "Valor na assinatura",
       papel: "valor",
       celula: (c) => mudou
         ? [h("strong", {}, c.diferenca === null ? "" : comSinal(c.diferenca)),
