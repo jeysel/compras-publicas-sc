@@ -31,6 +31,7 @@ const (
 	MotivoMarco         = "calculado maior que o original anterior"
 	MotivoMudou         = "a ficha e a base trazem valores diferentes"
 	MotivoOutraLeitura  = "diferente da conferência já aceita"
+	MotivoDiverge       = "o contrato assinado traz outro valor"
 	MotivoOutro         = "o original publicado não é explicado pelas alterações"
 )
 
@@ -50,9 +51,19 @@ type Documento struct {
 	Valor       Centavos
 	Inicio, Fim string
 	Referencia  string
-	// Duvida: o documento foi lido e não resolve.
-	Duvida bool
+	// Leitura diz o que o documento resolve.
+	Leitura string
 }
+
+// O que o documento resolve.
+const (
+	DocConfirma = "confirma" // traz o valor calculado
+	DocValor    = "valor"    // traz o total de todo o período, diferente do calculado
+	DocPrazo    = "prazo"    // vigência de até 13 meses: não há parcela de outro ano prevista
+	DocSoPrazo  = "so_prazo" // vigência de vários anos, sem total legível: a ficha decide o valor
+	DocDiverge  = "diverge"  // traz outro valor para o mesmo período
+	DocDuvida   = "duvida"   // o calculado é só um ano de um contrato mais longo
+)
 
 // Resultado do cálculo de um contrato.
 type Resultado struct {
@@ -128,19 +139,22 @@ func Calcular(f Ficha, b Base, doc *Documento) Resultado {
 
 	r.Suspeitas, r.Descrita = suspeitas(f, r.Calculado)
 	r.Situacao, r.Assinatura = Corrigir, r.Calculado
+	leitura := ""
+	if doc != nil {
+		leitura = doc.Leitura
+	}
 	switch {
-	case doc != nil && doc.Duvida:
+	case leitura == DocDuvida:
 		return naoFechou(MotivoParcela)
-	case doc != nil && doc.Valor != r.Calculado:
-		if doc.Valor <= 0 {
-			return naoFechou(MotivoParcela)
-		}
+	case leitura == DocDiverge:
+		return naoFechou(MotivoDiverge)
+	case leitura == DocValor && doc.Valor != r.Calculado:
 		// O contrato já nasceu com o valor de vários anos.
 		r.Conta, r.Assinatura = ContaDocumento, doc.Valor
 		if doc.Valor == f.Original {
 			r.Situacao = Certo
 		}
-	case doc == nil && len(r.Suspeitas) > 0 && !r.Descrita:
+	case (leitura == "" || leitura == DocSoPrazo) && len(r.Suspeitas) > 0 && !r.Descrita:
 		return naoFechou(MotivoParcela)
 	}
 	return r
@@ -207,7 +221,7 @@ func abs(n int) int { return max(n, -n) }
 // nenhuma alteração de prazo foi feita até a inclusão do cadastro. A ficha não diz
 // quantos dias cada alteração acrescentou, e por isso não dá para voltar atrás nela.
 func prazoNaAssinatura(f Ficha, doc *Documento) (bool, string) {
-	if doc != nil && !doc.Duvida && doc.Fim != "" {
+	if doc != nil && doc.Fim != "" {
 		return true, doc.Fim
 	}
 	for _, a := range f.Alteracoes {

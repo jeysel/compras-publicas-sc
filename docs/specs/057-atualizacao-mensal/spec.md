@@ -391,3 +391,5 @@ dependem de quantos contratos mudarem. A média desde março foi de cerca de 70 
 - [[051-modelo-dados-site-novo]] — corte, valor que conta e correções.
 - [[055-empenhado-e-pago-por-contrato]] — carga dos documentos. A T9 dela passa para cá.
 - [[056-ramo-pela-classificacao-oficial]] — leitura da classificação.
+- [[058-valor-na-assinatura]] — correção dos contratos antigos, com a mesma conta do valor original (R30) e a
+  correção que persiste (R32).

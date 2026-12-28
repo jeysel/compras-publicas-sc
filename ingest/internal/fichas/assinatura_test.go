@@ -69,13 +69,19 @@ func TestCalcular(t *testing.T) {
 		{"vários anos, descrita como prorrogação", longa(exemplo(2000, 2000, descrita)),
 			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
 		{"vários anos, documento confirma", longa(exemplo(2000, 2000, renovada)),
-			nil, nil, &Documento{Valor: 1000, Inicio: "2021-01-01", Fim: "2021-12-31"}, Corrigir, ContaTodasAteInclusao, "", 1000},
+			nil, nil, &Documento{Leitura: DocConfirma, Valor: 1000, Inicio: "2021-01-01", Fim: "2021-12-31"}, Corrigir, ContaTodasAteInclusao, "", 1000},
 		{"documento já trazia vários anos", longa(exemplo(2500, 2500, renovada, alt("2023-01-01", "Valor Unitário", 500))),
-			nil, nil, &Documento{Valor: 2000, Inicio: "2021-01-01", Fim: "2022-12-31"}, Corrigir, ContaDocumento, "", 2000},
+			nil, nil, &Documento{Leitura: DocValor, Valor: 2000, Inicio: "2021-01-01", Fim: "2022-12-31"}, Corrigir, ContaDocumento, "", 2000},
 		{"documento igual ao original", longa(exemplo(2000, 2000, descrita)),
-			nil, nil, &Documento{Valor: 2000, Inicio: "2021-01-01", Fim: "2025-12-31"}, Certo, ContaDocumento, "", 2000},
+			nil, nil, &Documento{Leitura: DocValor, Valor: 2000, Inicio: "2021-01-01", Fim: "2025-12-31"}, Certo, ContaDocumento, "", 2000},
 		{"documento não resolve, mesmo descrita", longa(exemplo(2000, 2000, descrita)),
-			nil, nil, &Documento{Duvida: true}, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
+			nil, nil, &Documento{Leitura: DocDuvida}, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
+		{"documento com vigência de um ano tira a dúvida", longa(exemplo(2000, 2000, renovada)),
+			nil, nil, &Documento{Leitura: DocPrazo, Fim: "2021-12-31"}, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"documento de vários anos sem total: a ficha decide", longa(exemplo(2000, 2000, renovada)),
+			nil, nil, &Documento{Leitura: DocSoPrazo, Fim: "2022-12-31"}, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
+		{"documento com outro valor", longa(exemplo(2000, 2000, renovada)),
+			nil, nil, &Documento{Leitura: DocDiverge}, NaoFechou, ContaTodasAteInclusao, MotivoDiverge, 0},
 	}
 	for _, k := range casos {
 		t.Run(k.nome, func(t *testing.T) {
@@ -111,7 +117,6 @@ func TestPrazoNaAssinatura(t *testing.T) {
 		"prazo alterado depois do cadastro":  {prazoDepois, nil, "2021-12-31"},
 		"prazo alterado antes: não confirma": {prazoAntes, nil, ""},
 		"documento confirma":                 {prazoAntes, &Documento{Fim: "2021-06-30"}, "2021-06-30"},
-		"documento em dúvida não confirma":   {prazoAntes, &Documento{Fim: "2021-06-30", Duvida: true}, ""},
 	} {
 		if ok, fim := prazoNaAssinatura(k.f, k.doc); fim != k.fim || ok != (k.fim != "") {
 			t.Errorf("%s: %v %q", nome, ok, fim)
@@ -129,7 +134,7 @@ func TestConferirEEscrever(t *testing.T) {
 		}
 	}
 	gravar(base, "1,1,2021CT000001,20.00,20.00,Vencido,,,15.00,t,A1\n1,1,2021CT000002,10.00,10.00,Vencido,,,,t,A1\n")
-	gravar(docs, "cod_unidade_gestora,cod_gestao,nu_contrato,valor,inicio,fim,referencia,duvida\n1,1,2021CT000001,10.00,2021-01-01,2021-12-31,CT d'1 {{x}},\n")
+	gravar(docs, "cod_unidade_gestora,cod_gestao,nu_contrato,valor,inicio,fim,referencia,leitura\n1,1,2021CT000001,10.00,2021-01-01,2021-12-31,CT d'1 {{x}},confirma\n")
 	b, err := LerBase(base)
 	if err != nil {
 		t.Fatal(err)

@@ -19,6 +19,7 @@ type Conferido struct {
 	Grupo      string
 	NaSoma     bool
 	Referencia string
+	Leitura    string // o que o documento resolveu
 }
 
 // LerBase lê o CSV exportado do banco: chave, valores publicados, situação, conferência
@@ -54,7 +55,7 @@ func LerBase(caminho string) (map[Chave]Conferido, error) {
 }
 
 // LerDocumentos lê o que foi conferido nos contratos assinados: chave, valor total,
-// início, fim, referência e "duvida" quando o documento não resolve.
+// início, fim, referência e o que o documento resolve (DocConfirma e seguintes).
 func LerDocumentos(caminho string) (map[Chave]Documento, error) {
 	linhas, err := lerCSV(caminho, 8)
 	if err != nil {
@@ -64,10 +65,12 @@ func LerDocumentos(caminho string) (map[Chave]Documento, error) {
 	for i, x := range linhas {
 		v, err := LerCentavos(x[3])
 		k := Chave{x[0], x[1], x[2]}
-		if _, repetido := out[k]; err != nil || repetido {
+		_, repetido := out[k]
+		conhecida := slices.Contains([]string{DocConfirma, DocValor, DocPrazo, DocSoPrazo, DocDiverge, DocDuvida}, x[7])
+		if err != nil || repetido || !conhecida || (x[7] == DocValor && v <= 0) {
 			return nil, fmt.Errorf("documentos: linha %d fora do formato ou repetida", i+1)
 		}
-		out[k] = Documento{Valor: v, Inicio: x[4], Fim: x[5], Referencia: x[6], Duvida: x[7] == "duvida"}
+		out[k] = Documento{Valor: v, Inicio: x[4], Fim: x[5], Referencia: x[6], Leitura: x[7]}
 	}
 	return out, nil
 }
@@ -103,7 +106,7 @@ func Conferir(fichas []Ficha, base map[Chave]Conferido, docs map[Chave]Documento
 		c.Ficha = f
 		var doc *Documento
 		if d, ok := docs[k]; ok {
-			doc, c.Referencia = &d, d.Referencia
+			doc, c.Referencia, c.Leitura = &d, d.Referencia, d.Leitura
 		}
 		c.Resultado = Calcular(f, c.Publicado, doc)
 		out = append(out, c)
@@ -227,7 +230,7 @@ func EscreverRelatorio(w io.Writer, conferidos []Conferido) error {
 		"cod_unidade_gestora", "cod_gestao", "nu_contrato", "grupo", "conta_na_soma", "resultado", "conta", "motivo",
 		"original_publicado", "atualizado", "soma_das_alteracoes", "atualizado_menos_alteracoes", "valor_na_assinatura",
 		"original_em_marco", "dt_assinatura", "dt_inclusao", "dt_inicio", "fim_original_publicado", "fim_na_assinatura",
-		"prazo_confirmado", "alteracoes_que_podem_ser_parcela", "prorrogacao_descrita", "documento", "conferencia_ja_aceita", "dt_leitura",
+		"prazo_confirmado", "alteracoes_que_podem_ser_parcela", "prorrogacao_descrita", "documento", "leitura_do_documento", "conferencia_ja_aceita", "dt_leitura",
 	})
 	for _, c := range conferidos {
 		valor, anterior := "", ""
@@ -241,7 +244,7 @@ func EscreverRelatorio(w io.Writer, conferidos []Conferido) error {
 			c.Ficha.UnidadeGestora, c.Ficha.Gestao, c.Ficha.Numero, c.Grupo, simNao(c.NaSoma), c.Resultado.Situacao, c.Resultado.Conta, c.Resultado.Motivo,
 			c.Ficha.Original.String(), c.Ficha.Atual.String(), c.Resultado.Alteracoes.String(), c.Resultado.Calculado.String(), valor,
 			anterior, c.Ficha.Assinatura, c.Inclusao, c.Inicio, c.Ficha.Fim, c.Resultado.FimNaAssinatura,
-			simNao(c.Resultado.PrazoConfirmado), strings.Join(c.Resultado.Suspeitas, " "), simNao(c.Resultado.Descrita), c.Referencia, c.Tipo, c.Lida,
+			simNao(c.Resultado.PrazoConfirmado), strings.Join(c.Resultado.Suspeitas, " "), simNao(c.Resultado.Descrita), c.Referencia, c.Leitura, c.Tipo, c.Lida,
 		})
 	}
 	out.Flush()

@@ -39,3 +39,31 @@ macros:
       - name: column_name
         type: string
         description: "Nome da coluna SQL contendo o objeto do contrato (ex.: ds_objeto)."
+
+  - name: meses_do_prazo
+    description: >
+      Meses entre o início e o fim da vigência: dias divididos por 30,4375 (spec 058).
+    arguments:
+      - name: inicio
+        type: string
+        description: "Expressão SQL com a data de início da vigência."
+      - name: fim
+        type: string
+        description: "Expressão SQL com a data de fim da vigência na assinatura."
+
+  - name: equivalente_12_meses
+    description: >
+      Valor na assinatura dividido pelos meses do prazo e multiplicado por 12, só quando o
+      prazo confirmado passa de `prazo_longo_meses` e o contrato conta pelo valor na
+      assinatura. Nos outros casos devolve o próprio valor. É uma conta do site, não um
+      dado oficial (spec 058).
+    arguments:
+      - name: valor
+        type: string
+        description: "Expressão SQL com o valor pelo qual o contrato conta."
+      - name: meses
+        type: string
+        description: "Expressão SQL com os meses do prazo na assinatura; nulo se não confirmado."
+      - name: origem
+        type: string
+        description: "Expressão SQL com a origem do valor (original, assinatura, final ou empenhado)."
