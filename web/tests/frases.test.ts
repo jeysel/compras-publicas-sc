@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { conferidos, perguntaDoCorte, aberturaFornecedores, aberturaOrgaos, apoio, manchete, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos } from "../src/frases.ts";
+import { conferidos, perguntaDoCorte, aberturaFornecedores, aberturaOrgaos, apoio, manchete, origemDoRamo, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos } from "../src/frases.ts";
 import type { Ano, Home, OrgaoHome, Periodo } from "../src/tipos.ts";
 
 const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
@@ -79,4 +79,13 @@ test("a pergunta do corte só aparece com datas diferentes", () => {
 test("a data da conferência é a mais recente", () => {
   assert.equal(conferidos(["2026-12-27", "2026-12-28", "2026-12-27"]), "Conferidos na fonte indicada, o último em 28/12/2026.");
   assert.equal(conferidos(["2026-12-27", "2026-12-27"]), "Conferidos na fonte indicada em 27/12/2026.");
+});
+
+test("a ficha diz de onde veio o ramo", () => {
+  const classificacao = { codigo: "161", nome: "Prestação de Serviços Terceirizados" };
+  assert.equal(origemDoRamo({ ramo_origem: "oficial", classificacao }), "Classificação do Estado: Prestação de Serviços Terceirizados");
+  assert.equal(origemDoRamo({ ramo_origem: "oficial_e_texto", classificacao }),
+    "Classificação do Estado: Prestação de Serviços Terceirizados. Ela é ampla, e o texto do contrato definiu o ramo");
+  assert.equal(origemDoRamo({ ramo_origem: "texto" }), "Classificação automática pelo texto do contrato");
+  assert.equal(origemDoRamo({ ramo_origem: "obra" }), "Registro do sistema de obras do Estado");
 });

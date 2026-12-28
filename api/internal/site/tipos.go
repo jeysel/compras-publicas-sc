@@ -198,8 +198,16 @@ type Execucao struct {
 	Anos     []ExecucaoAno `json:"anos" nullable:"false"`
 }
 
+// Classificacao é o código que o órgão escolheu ao cadastrar o contrato (spec 056).
+type Classificacao struct {
+	Codigo string `json:"codigo"`
+	Nome   string `json:"nome" doc:"Como na fonte. Vazio quando o código ainda não está na tabela do site"`
+}
+
 type Ficha struct {
 	Contrato
+	RamoOrigem     string               `json:"ramo_origem" enum:"oficial,oficial_e_texto,texto,obra" doc:"O que definiu o ramo: a classificação oficial, ela e o texto do contrato, só o texto, ou o sistema de obras"`
+	Classificacao  *Classificacao       `json:"classificacao,omitempty" doc:"Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida"`
 	Execucao       *Execucao            `json:"execucao,omitempty" doc:"Ausente enquanto não houver pagamentos carregados"`
 	ObjetoCompleto string               `json:"objeto_completo"`
 	Modalidade     string               `json:"modalidade"`

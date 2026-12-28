@@ -1,7 +1,7 @@
-{#- Tabelas de empenho e pagamento (spec 055). Quem as cria é o `ingest
-    carregar-documentos`. Antes da primeira carga elas não existem, e o modelo
-    sai vazio, com os mesmos tipos, para o `dbt run` não falhar. -#}
-{% macro documentos_carregados(tabela, colunas) -%}
+{#- Tabela que o `ingest` cria na primeira carga: empenhos e pagamentos (spec
+    055) e classificação oficial (spec 056). Antes disso ela não existe, e o
+    modelo sai vazio, com os mesmos tipos, para o `dbt run` não falhar. -#}
+{% macro tabela_da_carga(tabela, colunas) -%}
 {%- set relacao = none -%}
 {%- if execute -%}
     {%- set fonte = source('raw', tabela) -%}

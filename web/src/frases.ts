@@ -143,3 +143,14 @@ export function somaVariosAnos(d: Pick<Ficha, "tipo" | "inicio" | "fim" | "fim_a
   if (antes <= 0 || agora - antes < 180 || agora < 700) return false;
   return d.valor_atual / d.valor_original - 1 >= (agora / antes - 1) / 2;
 }
+
+/** De onde veio o ramo de um contrato (spec 056). */
+export function origemDoRamo(d: Pick<Ficha, "ramo_origem" | "classificacao">): string {
+  const oficial = `Classificação do Estado: ${d.classificacao?.nome ?? ""}`;
+  switch (d.ramo_origem) {
+    case "oficial": return oficial;
+    case "oficial_e_texto": return `${oficial}. Ela é ampla, e o texto do contrato definiu o ramo`;
+    case "obra": return "Registro do sistema de obras do Estado";
+    case "texto": return "Classificação automática pelo texto do contrato";
+  }
+}

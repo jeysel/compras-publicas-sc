@@ -129,8 +129,16 @@
 
 <section id="ramo">
   <h2>7. Ramo de atividade</h2>
-  <p>A fonte não informa o ramo. O site classifica cada contrato por palavras do texto do objeto, com regras escritas à mão. O que não casa com nenhuma regra fica em "Outros".</p>
-  <p>Na primeira medida, com uma amostra de contratos lidos e rotulados por um agente de IA, sem ver a resposta da regra, o acerto foi de 84,2%. Depois as regras foram ajustadas com a mesma amostra, e o acerto nela subiu para 92,6%. Esse segundo número é otimista, porque a amostra que corrigiu as regras é a mesma que as avaliou.</p>
+  <p>Ao cadastrar um contrato no Portal da Transparência, o órgão escolhe um código de classificação, como "Gêneros Alimentícios" ou "Serviços de Refeições". O site liga cada código a um ramo. A página do contrato mostra a classificação e diz o que definiu o ramo.</p>
+  <ul>
+    <li><strong>Código que indica um ramo só:</strong> vale o ramo do código.</li>
+    <li><strong>Código amplo</strong>, como "Prestação de Serviços Terceirizados": o texto do contrato pode escolher outro ramo, dentro de uma lista definida para aquele código. Se o texto não indicar nenhum da lista, vale o ramo do código.</li>
+    <li><strong>Contrato sem código lido:</strong> vale o texto.</li>
+    <li><strong>Obras do SICOP:</strong> ficam sempre em "Obras e construção".</li>
+  </ul>
+  <p>Quem escolhe o código é o órgão. Ele pode não descrever bem o que foi contratado, e o site não o corrige. A ligação entre os 157 códigos e os ramos foi feita por este site, não pelo Estado. A classificação foi lida em dezembro de 2026. Um contrato mais novo usa o texto até a leitura seguinte.</p>
+  <p>A leitura do texto é automática: procura palavras no resumo e no objeto, com regras escritas à mão, e erra parte dos casos. O que não casa com nenhuma regra fica em "Outros".</p>
+  <p>As medidas a seguir são só da regra do texto, de antes do uso da classificação oficial. Na primeira, com uma amostra de contratos lidos e rotulados por um agente de IA, sem ver a resposta da regra, o acerto foi de 84,2%. Depois as regras foram ajustadas com a mesma amostra, e o acerto nela subiu para 92,6%. Esse segundo número é otimista, porque a amostra que corrigiu as regras é a mesma que as avaliou.</p>
 </section>
 
 <section id="pessoas">

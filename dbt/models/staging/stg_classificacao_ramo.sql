@@ -1,0 +1,263 @@
+-- ─────────────────────────────────────────────────────────────────────────────
+-- stg_classificacao_ramo.sql
+-- Ramo de cada código da classificação oficial (spec 056). A tabela revisada está
+-- em docs/specs/056-ramo-pela-classificacao-oficial/codigos.md. Os nomes estão
+-- como na fonte. É modelo, e não seed, porque `dbt seed` nunca roda em base real.
+-- Colunas da lista: código, nome, ramo do código e ramos que o texto do contrato
+-- pode escolher. Lista vazia: o código define o ramo. '*': o texto pode escolher
+-- qualquer um. Na saída, os ramos da lista vêm separados por '|'.
+-- ─────────────────────────────────────────────────────────────────────────────
+
+{% set codigos = [
+    ('1', 'CAPACITAÇÃO EM TECNOLOGIA DA INFORMAÇÃO', 'Equipamentos e outros serviços de TI', [
+        'Licenças de software', 'Desenvolvimento de software', 'Manutenção e suporte de software',
+        'Educação e capacitação',
+    ]),
+    ('2', 'CUSTEIO E MANUTENÇÃO - SAÚDE', 'Saúde e medicamentos', [
+        'Alimentação', 'Limpeza e higiene', 'Material de escritório e equipamentos',
+        'Equipamentos e outros serviços de TI', 'Serviços terceirizados',
+    ]),
+    ('41', 'Aquisição de Veículos para Transporte Escolar', 'Veículos e manutenção', []),
+    ('42', 'Ampliação e Reforma de Unidade Escolar', 'Obras e construção', []),
+    ('61', 'Festival de Música', 'Outros', []),
+    ('81', 'Eventos Esportivos', 'Outros', ['Educação e capacitação', 'Alimentação']),
+    ('121', 'Evento Turístico', 'Outros', ['Locação de imóveis', 'Transporte e logística', 'Alimentação', 'Educação e capacitação']),
+    ('122', 'Evento Cultural', 'Outros', ['Educação e capacitação', 'Alimentação', 'Locação de imóveis']),
+    ('123', 'Restauração de Patrimônio Móvel', 'Outros', ['Material de escritório e equipamentos', 'Veículos e manutenção']),
+    ('124', 'Restauração de Patrimônio Imóvel', 'Obras e construção', []),
+    ('125', 'Reforma de Telhado', 'Obras e construção', []),
+    ('126', 'Reforma de Quadra Esportiva', 'Obras e construção', []),
+    ('131', 'Festas Tradicionais', 'Outros', []),
+    ('134', 'FEIRAS CULTURAIS', 'Outros', ['Educação e capacitação']),
+    ('135', 'EQUIPE ESPORTIVA', 'Outros', []),
+    ('137', 'APOIO A ATLETAS', 'Outros', []),
+    ('138', 'PRODUÇÃO DE DOCUMENTÁRIO', 'Outros', []),
+    ('143', 'APOIA A ARTE-EDUCAÇÃO', 'Educação e capacitação', []),
+    ('161', 'Prestação de Serviços Terceirizados', 'Serviços terceirizados', [
+        'Limpeza e higiene', 'Segurança pública', 'Saúde e medicamentos',
+        'Alimentação', 'Transporte e logística', 'Veículos e manutenção',
+        'Combustíveis e energia',
+    ]),
+    ('162', 'Serviços de Vigilância Eletrônica', 'Segurança pública', []),
+    ('163', 'Serviços de Lavanderia', 'Limpeza e higiene', []),
+    ('164', 'Serviços de Refeições', 'Alimentação', []),
+    ('165', 'Serviços de Propaganda e Marketing', 'Outros', []),
+    ('166', 'Serviços de Comunicação Visual', 'Outros', [
+        'Material de escritório e equipamentos', 'Educação e capacitação', 'Segurança pública',
+        'Veículos e manutenção',
+    ]),
+    ('167', 'Serviços de Comunicação de Dados', 'Equipamentos e outros serviços de TI', [
+        'Licenças de software', 'Manutenção e suporte de software', 'Desenvolvimento de software',
+        'Segurança pública',
+    ]),
+    ('168', 'Materiais de Escritório, Escolar e de Treinamento', 'Material de escritório e equipamentos', [
+        'Educação e capacitação', 'Equipamentos e outros serviços de TI',
+    ]),
+    ('169', 'Serviços de Eventos, Sonorização e Imagem', 'Outros', [
+        'Educação e capacitação', 'Alimentação', 'Locação de imóveis',
+        'Equipamentos e outros serviços de TI',
+    ]),
+    ('170', 'Formulários e Impressos', 'Material de escritório e equipamentos', [
+        'Educação e capacitação', 'Saúde e medicamentos', 'Segurança pública',
+    ]),
+    ('171', 'Serviços de Assessoria, Auditoria, Consultoria e Projetos', 'Outros', [
+        'Obras e construção', 'Meio ambiente e recursos hídricos', 'Educação e capacitação',
+        'Desenvolvimento de software', 'Equipamentos e outros serviços de TI', 'Combustíveis e energia',
+    ]),
+    ('172', 'Documentos e Publicações', 'Outros', ['Educação e capacitação', 'Material de escritório e equipamentos']),
+    ('173', 'Serviços de Treinamento, Desenvolvimento e Atividades Educacional/Profissionalizante', 'Educação e capacitação', []),
+    ('174', 'Equipamentos, Programas e Suprimentos de Informática', 'Equipamentos e outros serviços de TI', [
+        'Licenças de software', 'Manutenção e suporte de software',
+    ]),
+    ('176', 'Mobiliário', 'Material de escritório e equipamentos', []),
+    ('177', 'Serviços de Comercialização de Passagens', 'Transporte e logística', []),
+    ('178', 'Cozinhas e Refeitórios', 'Material de escritório e equipamentos', ['Alimentação', 'Combustíveis e energia']),
+    ('179', 'Serviços de Hotelaria', 'Outros', ['Alimentação', 'Educação e capacitação', 'Transporte e logística']),
+    ('180', 'Serviços de Transporte', 'Transporte e logística', []),
+    ('181', 'Artigos de Uso Doméstico', 'Material de escritório e equipamentos', ['Limpeza e higiene', 'Alimentação', 'Educação e capacitação']),
+    ('184', 'Serviços de Desenvolvimento e Manutenção de Software', 'Desenvolvimento de software', [
+        'Manutenção e suporte de software', 'Licenças de software', 'Equipamentos e outros serviços de TI',
+        'Saúde e medicamentos',
+    ]),
+    ('185', 'Conservação e Limpeza', 'Limpeza e higiene', []),
+    ('186', 'Serviços de Suporte à Informática', 'Equipamentos e outros serviços de TI', [
+        'Licenças de software', 'Manutenção e suporte de software', 'Desenvolvimento de software',
+    ]),
+    ('187', 'Gêneros Alimentícios', 'Alimentação', []),
+    ('188', 'Serviços de Telefonia e Telecomunicações', 'Equipamentos e outros serviços de TI', []),
+    ('189', 'Vestuário, Calçados e Complementos', 'Outros', ['Educação e capacitação', 'Segurança pública', 'Saúde e medicamentos']),
+    ('190', 'Serviços de Provimento de Acesso à Internet', 'Equipamentos e outros serviços de TI', []),
+    ('191', 'Recreação, Desporto e Material Artístico', 'Outros', ['Educação e capacitação']),
+    ('192', 'Serviços de Gráfica', 'Outros', []),
+    ('193', 'Serviços de Microfilmagem', 'Outros', ['Equipamentos e outros serviços de TI', 'Material de escritório e equipamentos']),
+    ('194', 'Condecorações, Bandeiras e Galhardetes', 'Outros', ['Educação e capacitação', 'Segurança pública']),
+    ('195', 'Serviços de Radiocomunicação', 'Equipamentos e outros serviços de TI', ['Segurança pública']),
+    ('196', 'Mecanografia, Tipografia e Gráfica', 'Material de escritório e equipamentos', [
+        'Equipamentos e outros serviços de TI', 'Educação e capacitação',
+    ]),
+    ('197', 'Serviços de Controle Eletrônico de Ponto e Acesso', 'Equipamentos e outros serviços de TI', [
+        'Segurança pública', 'Manutenção e suporte de software',
+    ]),
+    ('198', 'Serviços de Estatística e Pesquisa', 'Outros', [
+        'Educação e capacitação', 'Meio ambiente e recursos hídricos', 'Equipamentos e outros serviços de TI',
+    ]),
+    ('199', 'Serviços Bancários', 'Serviços bancários e financeiros', []),
+    ('200', 'Fotografia, Cinematografia e Fonografia', 'Material de escritório e equipamentos', [
+        'Equipamentos e outros serviços de TI', 'Segurança pública', 'Educação e capacitação',
+    ]),
+    ('201', 'Serviços de Avaliação de Imóvel', 'Locação de imóveis', []),
+    ('202', 'Acondicionadores e Embalagens', 'Outros', [
+        'Limpeza e higiene', 'Saúde e medicamentos', 'Alimentação',
+        'Material de escritório e equipamentos',
+    ]),
+    ('204', 'Serviços de Bordado e Confecção de Vestuário', 'Outros', ['Educação e capacitação', 'Segurança pública']),
+    ('205', 'Serviços de Cartografia e Geoprocessamento', 'Obras e construção', []),
+    ('206', 'Serviços de Administração Penitenciária, Prisional e Centros Educacionais de Recuperação', 'Segurança pública', []),
+    ('207', 'Serviços de Guincho', 'Veículos e manutenção', []),
+    ('208', 'Serviços de Reforma em Mobiliários', 'Material de escritório e equipamentos', []),
+    ('209', 'Iluminação', 'Material de escritório e equipamentos', ['Combustíveis e energia', 'Obras e construção', 'Segurança pública']),
+    ('210', 'Ferramentas', 'Material de escritório e equipamentos', [
+        'Obras e construção', 'Limpeza e higiene', 'Agropecuária',
+        'Veículos e manutenção',
+    ]),
+    ('211', 'Serviços de Manutenção Predial', 'Obras e construção', []),
+    ('212', 'Veículos Rodoviários', 'Veículos e manutenção', []),
+    ('213', 'Serviços de Manutenção de Jardins', 'Limpeza e higiene', ['Meio ambiente e recursos hídricos']),
+    ('214', 'Serviços de Manutenção em Geral', 'Outros', [
+        'Veículos e manutenção', 'Obras e construção', 'Limpeza e higiene',
+        'Saúde e medicamentos', 'Segurança pública', 'Material de escritório e equipamentos',
+        'Equipamentos e outros serviços de TI', 'Manutenção e suporte de software', 'Meio ambiente e recursos hídricos',
+        'Combustíveis e energia',
+    ]),
+    ('215', 'Terraplenagem, Pavimentação e Perfuração', 'Obras e construção', []),
+    ('216', 'Serviços de Dedetização e Desratização', 'Limpeza e higiene', []),
+    ('217', 'Movimentação de Cargas', 'Transporte e logística', ['Veículos e manutenção']),
+    ('218', 'Serviços Eletro Eletrônicos', 'Outros', [
+        'Material de escritório e equipamentos', 'Saúde e medicamentos', 'Equipamentos e outros serviços de TI',
+        'Segurança pública', 'Combustíveis e energia',
+    ]),
+    ('219', 'Aeronaves e Equipamentos Áereos', 'Veículos e manutenção', []),
+    ('220', 'Embarcações', 'Veículos e manutenção', []),
+    ('221', 'Serviços de Restauração e Conservação', 'Outros', [
+        'Obras e construção', 'Veículos e manutenção', 'Limpeza e higiene',
+        'Material de escritório e equipamentos',
+    ]),
+    ('222', 'Ferrovias', 'Obras e construção', []),
+    ('223', 'Serviços Médico-hospitalares, Laboratoriais e Análises Clínicas', 'Saúde e medicamentos', []),
+    ('224', 'Combustíveis e Lubrificantes Não Veiculares', 'Combustíveis e energia', []),
+    ('225', 'Serviços de Manutenção de Veículos e Equipamentos à Combustão', 'Veículos e manutenção', ['Combustíveis e energia']),
+    ('226', 'Motores, Bombas, Moto-Bombas e Compressores', 'Outros', [
+        'Água e saneamento', 'Agropecuária', 'Combustíveis e energia',
+        'Veículos e manutenção',
+    ]),
+    ('227', 'Seguros', 'Serviços bancários e financeiros', []),
+    ('228', 'Condicionamento e Refrigeração', 'Material de escritório e equipamentos', []),
+    ('229', 'Locações em Geral', 'Outros', [
+        'Locação de imóveis', 'Veículos e manutenção', 'Saúde e medicamentos',
+        'Material de escritório e equipamentos', 'Equipamentos e outros serviços de TI',
+    ]),
+    ('230', 'Fornos, Caldeiras e Equipamentos para Secagem', 'Outros', [
+        'Alimentação', 'Saúde e medicamentos', 'Material de escritório e equipamentos',
+    ]),
+    ('231', 'Telecomunicações', 'Equipamentos e outros serviços de TI', ['Segurança pública', 'Meio ambiente e recursos hídricos']),
+    ('232', 'Locações de Veículos', 'Veículos e manutenção', []),
+    ('233', 'Locações de Imóveis', 'Locação de imóveis', []),
+    ('234', 'Equipamentos e Artigos para Costura, Estofamentos e Calçados', 'Outros', ['Educação e capacitação', 'Segurança pública', 'Agropecuária']),
+    ('235', 'Outros', 'Outros', ['*']),
+    ('236', 'Retentores, Adesivos e Materiais para Vedação', 'Outros', ['Obras e construção', 'Veículos e manutenção']),
+    ('238', 'Materiais para Construção Civil', 'Obras e construção', []),
+    ('239', 'Equipamentos e Aparelhos Hidráulico-Sanitários', 'Obras e construção', ['Água e saneamento', 'Limpeza e higiene']),
+    ('241', 'Estruturas e Edificações', 'Obras e construção', []),
+    ('242', 'Tubos, Mangueiras e Conexôes', 'Obras e construção', ['Água e saneamento', 'Agropecuária', 'Segurança pública']),
+    ('243', 'Material de Pintura e Preservação', 'Obras e construção', []),
+    ('244', 'Materiais Metálicos para Transformação', 'Outros', ['Obras e construção']),
+    ('245', 'Materiais Não Metálicos para Transformação', 'Outros', ['Obras e construção', 'Saúde e medicamentos']),
+    ('247', 'Transmissão e Distribuição de Energia Elétrica', 'Combustíveis e energia', []),
+    ('249', 'Materiais e Componentes Elétricos e Eletrônicos', 'Material de escritório e equipamentos', [
+        'Equipamentos e outros serviços de TI', 'Segurança pública', 'Combustíveis e energia',
+    ]),
+    ('250', 'Sinalização, Controle e Alarme', 'Segurança pública', [
+        'Veículos e manutenção', 'Transporte e logística', 'Material de escritório e equipamentos',
+        'Obras e construção',
+    ]),
+    ('251', 'Segurança, Busca e Salvamento', 'Segurança pública', []),
+    ('252', 'Armas, Munições, Produtos Pirotécnicos e Utensílios para Uso Policial', 'Segurança pública', []),
+    ('253', 'Balança', 'Outros', ['Saúde e medicamentos', 'Agropecuária', 'Material de escritório e equipamentos', 'Alimentação']),
+    ('254', 'Laboratório, Equipamentos e Instrumentação', 'Saúde e medicamentos', [
+        'Material de escritório e equipamentos', 'Agropecuária', 'Meio ambiente e recursos hídricos',
+        'Segurança pública', 'Educação e capacitação',
+    ]),
+    ('255', 'Produtos e Componentes Químicos e Biológicos', 'Saúde e medicamentos', [
+        'Agropecuária', 'Limpeza e higiene', 'Água e saneamento',
+        'Meio ambiente e recursos hídricos',
+    ]),
+    ('256', 'Agropecuária, Apicultura e Pesca', 'Agropecuária', []),
+    ('257', 'Veterinária', 'Agropecuária', []),
+    ('258', 'Medicamentos', 'Saúde e medicamentos', []),
+    ('259', 'Materiais de Uso em Enfermaria e Cirurgia', 'Saúde e medicamentos', []),
+    ('260', 'Equipamentos, Instrumentos e Materiais de Uso Médico', 'Saúde e medicamentos', ['Combustíveis e energia']),
+    ('261', 'Equipamentos, Instrumentos e Materiais Odontológico', 'Saúde e medicamentos', []),
+    ('265', 'Peças e Acessórios para Veículos Leves - GVE', 'Veículos e manutenção', []),
+    ('266', 'Peças e Acessórios para Veículos Pesados - GVE', 'Veículos e manutenção', []),
+    ('267', 'Peças e Acessórios para Motocicleta - GVE', 'Veículos e manutenção', []),
+    ('268', 'Materiais para Serviços e Manutenção de Veículos - GVE', 'Veículos e manutenção', []),
+    ('269', 'Combustíveis, Óleos, Lubrificantes e Aditivos - GVE', 'Combustíveis e energia', []),
+    ('270', 'Pneus e Câmaras de Ar - GVE', 'Veículos e manutenção', []),
+    ('271', 'Imóveis', 'Outros', ['*']),
+    ('302', 'Aquisição de Veículos', 'Veículos e manutenção', []),
+    ('321', 'Máquinas e Equipamentos para uso em estradas', 'Obras e construção', ['Veículos e manutenção', 'Agropecuária']),
+    ('322', 'Recuperação de Margens de Rio', 'Meio ambiente e recursos hídricos', []),
+    ('341', 'Capacitação e Treinamento', 'Educação e capacitação', []),
+    ('361', 'Custeio e Manutenção - Assitência Social', 'Outros', ['Saúde e medicamentos', 'Educação e capacitação', 'Alimentação']),
+    ('381', 'Serviços de Recuperadção de Estradas', 'Obras e construção', []),
+    ('421', 'Reforma de Centro de Atendimento', 'Obras e construção', []),
+    ('441', 'Aquisição de materiais e equipamentos esportivos', 'Outros', [
+        'Educação e capacitação', 'Saúde e medicamentos', 'Material de escritório e equipamentos',
+    ]),
+    ('442', 'Aquisição de instrumentos musicais', 'Educação e capacitação', []),
+    ('461', 'Reforma de Ginásio Esportivo', 'Obras e construção', []),
+    ('481', 'Exposição/Feira', 'Outros', ['Educação e capacitação', 'Locação de imóveis', 'Alimentação', 'Agropecuária']),
+    ('501', 'Aquisição de equipamentos agrícolas', 'Agropecuária', []),
+    ('542', 'Elaboração de Plano de Intervenção de Resíduos Sólidos', 'Limpeza e higiene', []),
+    ('561', 'Equipamentos e Mobiliários', 'Material de escritório e equipamentos', [
+        'Educação e capacitação', 'Saúde e medicamentos', 'Alimentação',
+        'Equipamentos e outros serviços de TI', 'Segurança pública', 'Agropecuária',
+    ]),
+    ('601', 'Drenagem Pluvial', 'Água e saneamento', []),
+    ('641', 'Ações de prevenção e preparação para desastres', 'Meio ambiente e recursos hídricos', ['Obras e construção']),
+    ('642', 'Ações de reabilitação e recuperação de desastres', 'Meio ambiente e recursos hídricos', []),
+    ('681', 'Doação de material para construção e reforma', 'Obras e construção', []),
+    ('741', 'Serviços de Fornecimento de Água e/ou Esgoto', 'Água e saneamento', []),
+    ('761', 'Serviços de Fornecimento de Energia Elétrica', 'Combustíveis e energia', []),
+    ('781', 'Publicação de Impressos Oficiais', 'Outros', ['Material de escritório e equipamentos', 'Transporte e logística']),
+    ('801', 'Serviços de condomínio', 'Locação de imóveis', []),
+    ('821', 'Serviços de reprodução de cópias', 'Equipamentos e outros serviços de TI', []),
+    ('841', 'IMPLANTAÇÃO SISTEMA IRRIGAÇÃO', 'Agropecuária', []),
+    ('922', 'Projeto de Abastecimento de Água e Esgoto Sanitário', 'Água e saneamento', []),
+    ('924', 'Aquisição de Materiais e Equipamentos de Saúde', 'Saúde e medicamentos', []),
+    ('925', 'Manutenção de Vias e Rodovias', 'Obras e construção', []),
+    ('927', 'Construção Centro Multiuso', 'Obras e construção', []),
+    ('929', 'Apoio ao desenvolvimento tecnológico às Micro, Pequenas e Médias Empresas', 'Outros', []),
+    ('930', 'Construção muro de contenção', 'Obras e construção', []),
+    ('932', 'Aquisição de equipamento para parque infantil', 'Outros', ['Educação e capacitação']),
+    ('933', 'Festival Artístico e Cultural', 'Outros', []),
+    ('934', 'Construção de rampa de acesso', 'Obras e construção', []),
+    ('940', 'Serviços de Processo Seletivo', 'Outros', ['Educação e capacitação']),
+    ('941', 'Aquisição de equipamentos de segurança', 'Segurança pública', []),
+    ('943', 'Construção de Infraestrutura Predial - Saúde', 'Obras e construção', []),
+    ('946', 'Aquisição de Equipamentos e Insumos para compor Usinas de Asfalto', 'Obras e construção', []),
+    ('947', 'Insumos Agricolas', 'Agropecuária', []),
+    ('948', 'Serviço de Sondagem', 'Obras e construção', []),
+] %}
+
+select
+    cod_classificacao::varchar as cod_classificacao,
+    nm_classificacao::text as nm_classificacao,
+    ramo::text as ramo,
+    ramos_do_texto::text as ramos_do_texto
+from (
+    values
+    {%- for codigo, nome, ramo, do_texto in codigos %}
+    ('{{ codigo }}', '{{ nome }}', '{{ ramo }}', '{{ do_texto | join('|') }}'){{ ',' if not loop.last }}
+    {%- endfor %}
+) as codigos (cod_classificacao, nm_classificacao, ramo, ramos_do_texto)

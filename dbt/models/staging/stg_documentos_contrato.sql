@@ -6,7 +6,7 @@
 -- Vazio enquanto não houver carga.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-{{ documentos_carregados('documentos_contrato', {
+{{ tabela_da_carga('documentos_contrato', {
     'etapa': 'varchar',
     'mes': 'date',
     'cod_ug_documento': 'varchar',

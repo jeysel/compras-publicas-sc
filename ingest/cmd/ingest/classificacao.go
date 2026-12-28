@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/classificacao"
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/sink"
 )
 
 // pausaMinima vale para a fonte real; não há opção para diminuir.
@@ -68,4 +69,39 @@ func listaOuNenhum(meses []string) string {
 		return "nenhum"
 	}
 	return strings.Join(meses, ", ")
+}
+
+// runCarregarClassificacao grava os códigos da pasta em uma transação. Se algum
+// arquivo for recusado, nada muda. Nunca apaga código já guardado.
+func runCarregarClassificacao(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("carregar-classificacao", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	dryRun := fs.Bool("dry-run", false, "Lê, valida e compara com o banco sem gravar")
+	if err := fs.Parse(reorderFlagsFirst(args, nil)); err != nil {
+		return 1
+	}
+	if fs.NArg() != 1 {
+		fmt.Fprintln(stderr, "uso: ingest carregar-classificacao <pasta> [--dry-run]")
+		return 1
+	}
+	codigos, meses, semCodigo, err := classificacao.LerPasta(fs.Arg(0))
+	if err != nil {
+		fmt.Fprintf(stderr, "RECUSADO: %v\n", err)
+		return 1
+	}
+	ctx := context.Background()
+	pg, err := sink.NewPostgresSink(ctx, sink.PostgresConfigFromEnv())
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	defer pg.Close(ctx)
+	r, err := pg.GuardarClassificacao(ctx, codigos, *dryRun)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Meses: %d | contratos com código: %d | sem código: %d | novos: %d | com outro código: %d | fora da base: %d | guardados: %d | gravado: %t\n",
+		meses, len(codigos), semCodigo, r.Novos, r.Alterados, r.ForaDaBase, r.Total, !*dryRun)
+	return 0
 }

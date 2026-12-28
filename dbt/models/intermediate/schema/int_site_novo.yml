@@ -3,8 +3,8 @@ version: 2
 models:
   - name: int_contratos_ramo
     description: >
-      Ramo de atividade de cada contrato (spec 051), pela macro classificar_ramo.
-      Medido em tests/assert_ramo_amostra_rotulada.sql. O modelo
+      Ramo de atividade de cada contrato (specs 051 e 056), pela classificação
+      oficial e, quando ela é ampla ou falta, pelo texto. O modelo
       int_contratos_por_ramo segue com a classificação antiga, para os endpoints
       que o site deixou de usar.
     tests:
@@ -18,6 +18,19 @@ models:
       - name: slug_ramo
         description: "Trecho de endereço do ramo"
         tests: [not_null]
+      - name: origem_ramo
+        description: >
+          O que definiu o ramo: oficial (o código), oficial_e_texto (código amplo,
+          e o texto escolheu um dos ramos aceitos), texto (sem código) ou obra (SICOP)
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["oficial", "oficial_e_texto", "texto", "obra"]
+      - name: cod_classificacao
+        description: "Código da classificação oficial. Nulo em obra e em contrato ainda sem leitura"
+      - name: nm_classificacao
+        description: "Nome do código. Nulo quando o código não está em stg_classificacao_ramo"
 
   - name: int_contratos_repetidos
     description: >
@@ -443,3 +456,68 @@ unit_tests:
         - {cod_unidade_gestora: "4", nm_orgao: "Fundo Rotativo Sul (FR-02)", sigla_orgao: null, slug_orgao: "fundo-rotativo-sul-fr-02"}
         - {cod_unidade_gestora: "5", nm_orgao: "Fundo Estadual", sigla_orgao: null, slug_orgao: "fundo-estadual-5"}
         - {cod_unidade_gestora: "6", nm_orgao: "Fundo Estadual", sigla_orgao: null, slug_orgao: "fundo-estadual-6"}
+
+  - name: int_contratos_ramo_escolhe
+    description: >
+      Os quatro primeiros são os contratos que motivaram a spec 056. Código amplo
+      só aceita os ramos da lista; sem código, vale o texto; uniforme escolar é de
+      educação.
+    model: int_contratos_ramo
+    given:
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2018CT015481", sistema_origem: "SIGEF", ds_resumo_original: "Cursos", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT001460", sistema_origem: "SIGEF", ds_resumo_original: "Licença de software", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2023CT001225", sistema_origem: "SIGEF", ds_resumo_original: "Licença de software", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2022CT000693", sistema_origem: "SIGEF", ds_resumo_original: "Impressos gráficos", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SIM", sistema_origem: "SIGEF", ds_resumo_original: "Serviço de limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SEM-TEXTO", sistema_origem: "SIGEF", ds_resumo_original: "Postos de trabalho", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ESPECIFICO", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "QUALQUER", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SELETIVO", sistema_origem: "SIGEF", ds_resumo_original: "Seleção de professores", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SEM-CODIGO", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CODIGO-NOVO", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "OBRA", sistema_origem: "SICOP", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-1", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de uniformes escolares", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-2", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de uniformes para os alunos", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-3", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de uniformes", ds_objeto_original: "Uniformes para a Polícia Militar, usados em visita a escolas"}
+      - input: ref('stg_contratos_classificacao')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2018CT015481", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT001460", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2023CT001225", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2022CT000693", cod_classificacao: "192"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SIM", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SEM-TEXTO", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ESPECIFICO", cod_classificacao: "187"}
+          - {cod_unidade_gestora: "1", nu_contrato: "QUALQUER", cod_classificacao: "235"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SELETIVO", cod_classificacao: "940"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CODIGO-NOVO", cod_classificacao: "99999"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-1", cod_classificacao: "189"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-2", cod_classificacao: "189"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-3", cod_classificacao: "189"}
+      - input: ref('stg_classificacao_ramo')
+        rows:
+          - {cod_classificacao: "161", nm_classificacao: "Prestação de Serviços Terceirizados", ramo: "Serviços terceirizados", ramos_do_texto: "Limpeza e higiene|Segurança pública|Saúde e medicamentos|Alimentação|Transporte e logística|Veículos e manutenção|Combustíveis e energia"}
+          - {cod_classificacao: "187", nm_classificacao: "Gêneros Alimentícios", ramo: "Alimentação", ramos_do_texto: ""}
+          - {cod_classificacao: "189", nm_classificacao: "Vestuário, Calçados e Complementos", ramo: "Outros", ramos_do_texto: "Educação e capacitação|Segurança pública|Saúde e medicamentos"}
+          - {cod_classificacao: "192", nm_classificacao: "Serviços de Gráfica", ramo: "Outros", ramos_do_texto: ""}
+          - {cod_classificacao: "235", nm_classificacao: "Outros", ramo: "Outros", ramos_do_texto: "*"}
+          - {cod_classificacao: "940", nm_classificacao: "Serviços de Processo Seletivo", ramo: "Outros", ramos_do_texto: "Educação e capacitação"}
+    expect:
+      rows:
+        - {nu_contrato: "2018CT015481", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "2020CT001460", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "2023CT001225", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "2022CT000693", ramo: "Outros", slug_ramo: "outros", origem_ramo: "oficial", cod_classificacao: "192"}
+        - {nu_contrato: "AMPLO-SIM", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "oficial_e_texto", cod_classificacao: "161"}
+        - {nu_contrato: "AMPLO-SEM-TEXTO", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "ESPECIFICO", ramo: "Alimentação", slug_ramo: "alimentacao", origem_ramo: "oficial", cod_classificacao: "187"}
+        - {nu_contrato: "QUALQUER", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "oficial_e_texto", cod_classificacao: "235"}
+        - {nu_contrato: "SELETIVO", ramo: "Educação e capacitação", slug_ramo: "educacao-e-capacitacao", origem_ramo: "oficial_e_texto", cod_classificacao: "940"}
+        - {nu_contrato: "SEM-CODIGO", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "texto", cod_classificacao: null}
+        - {nu_contrato: "CODIGO-NOVO", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "texto", cod_classificacao: "99999"}
+        - {nu_contrato: "OBRA", ramo: "Obras e construção", slug_ramo: "obras-e-construcao", origem_ramo: "obra", cod_classificacao: null}
+        - {nu_contrato: "UNIFORME-1", ramo: "Educação e capacitação", slug_ramo: "educacao-e-capacitacao", origem_ramo: "oficial_e_texto", cod_classificacao: "189"}
+        - {nu_contrato: "UNIFORME-2", ramo: "Educação e capacitação", slug_ramo: "educacao-e-capacitacao", origem_ramo: "oficial_e_texto", cod_classificacao: "189"}
+        - {nu_contrato: "UNIFORME-3", ramo: "Segurança pública", slug_ramo: "seguranca-publica", origem_ramo: "oficial_e_texto", cod_classificacao: "189"}

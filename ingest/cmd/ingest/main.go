@@ -35,6 +35,8 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runGenSeed(args[1:], stdout, stderr, logger)
 	case "ler-classificacao":
 		return runLerClassificacao(args[1:], stdout, stderr, logger)
+	case "carregar-classificacao":
+		return runCarregarClassificacao(args[1:], stdout, stderr)
 	case "carregar-documentos":
 		return runCarregarDocumentos(args[1:], stdout, stderr, logger)
 	default:
@@ -59,6 +61,9 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  ler-classificacao --base <url> --pasta <pasta> --de AAAA-MM [--ate AAAA-MM]")
 	fmt.Fprintln(w, "      Lê a classificação oficial dos contratos, um CSV por mês, sem usar o banco (spec 056).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  carregar-classificacao <pasta> [--dry-run]")
+	fmt.Fprintln(w, "      Grava os códigos lidos em raw.contratos_classificacao (spec 056).")
 }
 
 func runGenSeed(args []string, stdout, stderr io.Writer, logger *slog.Logger) int {

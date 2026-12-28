@@ -44,25 +44,26 @@ Aceite:
 - [x] Contratos e valor do código 192, para avaliar um ramo próprio.
 - [x] Nos específicos, os 10 maiores contratos em que o texto indica outro ramo.
 - [x] Mudança por ramo, em contratos e valor, e na página inicial.
-- [ ] **Ponto de parada:** a tabela de códigos foi revisada e aprovada.
+- [x] **Ponto de parada:** a tabela de códigos foi revisada e aprovada, com o 940 como amplo.
 
 ### T5 — Regra no dbt, API e Metodologia
 Depende da aprovação no ponto de parada da T4.
 Nível: alto (muda a página de ramos).
 Caminhos: `ingest/`, `dbt/`, `api/`, `web/`.
 Aceite:
-- [ ] Os quatro contratos do contexto são casos de teste, com o ramo esperado da spec.
-- [ ] Código amplo com ramo do texto fora da lista fica com o ramo da tabela, por teste.
-- [ ] A soma dos ramos é igual ao total do site, por teste do dbt.
-- [ ] Sem nenhum código guardado, a carga termina e todos os ramos vêm do texto.
-- [ ] A origem do ramo está na tabela e na ficha.
-- [ ] `dbt run` medido com os limites do Job, em até 300 segundos.
+- [x] Os quatro contratos do contexto são casos de teste, com o ramo esperado da spec.
+- [x] Código amplo com ramo do texto fora da lista fica com o ramo da tabela, por teste.
+- [x] A soma dos ramos é igual ao total do site, por teste do dbt.
+- [x] Sem nenhum código guardado, a carga termina e todos os ramos vêm do texto.
+- [x] A origem do ramo está na tabela e na ficha.
+- [x] `dbt run` medido com os limites do Job, em até 300 segundos: 90 segundos na
+  estação.
 
 ### T6 — Medição
 Nível: médio.
 Caminhos: `api/webembed/templates/metodologia.html`.
 Aceite:
-- [ ] CSV com número, objeto e ramo aplicado dos 300 contratos, sem nome de pessoa física e com os
+- [x] CSV com número, objeto e ramo aplicado dos 300 contratos, sem nome de pessoa física e com os
   textos omitidos mantidos assim.
 - [ ] **Ponto de parada:** o CSV foi revisado.
 - [ ] Acerto publicado em separado: 200 sorteados, 64 maiores com ficha já lida e 36 maiores inéditos.

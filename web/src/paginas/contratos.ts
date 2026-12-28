@@ -33,7 +33,7 @@ function resumoDoRamo(d: ListaContratos): void {
   trocar(onde,
     h("div", { class: "larga" },
       h("h2", {}, `${r.nome}: ${reaisPorExtenso(d.total.valor)} em ${contar(d.total.contratos, "contrato", "contratos")}`),
-      h("p", { class: "nota" }, "Classificação automática pelo texto do contrato. ", link("/metodologia#ramo", "Como calculamos"))),
+      h("p", { class: "nota" }, "Pela classificação do Estado e, quando ela é ampla ou falta, pelo texto do contrato. ", link("/metodologia#ramo", "Como calculamos"))),
     m && h("div", {},
       h("h3", {}, "Maior contrato"),
       h("p", {}, link(m.href, reais(m.valor_na_soma ?? 0)), `, com ${m.fornecedor.replace(/\.$/, "")}. ${m.objeto}`),

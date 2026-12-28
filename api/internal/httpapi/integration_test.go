@@ -99,9 +99,9 @@ func contratoTeste(numero, campos, valores string) string {
 	return fmt.Sprintf(`insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao,
     nm_contratado, raiz_cnpj, cod_fornecedor, fl_pessoa_fisica, ds_objeto, ds_titulo, ramo, slug_ramo, tipo_instrumento, sistema_origem, ds_situacao,
     dt_assinatura, ano_assinatura, fl_conta_no_total, fl_depois_do_corte, fl_inativo, fl_repetido_outro_sistema, fl_em_dobro,
-    fl_valor_suspeito, fl_texto_omitido, texto_busca, %[2]s)
+    fl_valor_suspeito, fl_texto_omitido, texto_busca, origem_ramo, %[2]s)
 select 'X1', '%[1]s', lower('%[1]s'), 'Órgão X', 'orgao-x', 'EMPRESA X LTDA', '99999999', '99999999', false, 'objeto xisto', 'objeto xisto', 'Ramo X',
-    'ramo-x', 'contrato', 'SIGEF', 'Ativo', date '2024-02-01', 2024, true, false, false, false, false, false, false, lower('%[1]s') || ' empresa x xisto', %[3]s`,
+    'ramo-x', 'contrato', 'SIGEF', 'Ativo', date '2024-02-01', 2024, true, false, false, false, false, false, false, lower('%[1]s') || ' empresa x xisto', 'texto', %[3]s`,
 		numero, campos, valores)
 }
 
@@ -688,6 +688,39 @@ func TestIntegrationTextoOmitido(t *testing.T) {
 	}
 }
 
+// A ficha diz de onde veio o ramo, e o CSV traz a classificação oficial. Um
+// filtro de ramo que ficou sem contrato continua respondendo.
+func TestIntegrationOrigemDoRamo(t *testing.T) {
+	oficial := func(numero, origem, cod, nome string) string {
+		return fmt.Sprintf(`update marts.mart_contrato set origem_ramo = '%s', cod_classificacao = nullif('%s', ''), nm_classificacao = nullif('%s', '')
+where nu_contrato = '%s' and cod_unidade_gestora = 'X1'`, origem, cod, nome, numero)
+	}
+	h, _ := servidor(t, contratoTeste("X-1", "vl_original", "10"), contratoTeste("X-2", "vl_original", "10"), contratoTeste("X-3", "vl_original", "10"),
+		oficial("X-1", "oficial", "187", "Gêneros Alimentícios"), oficial("X-2", "texto", "99999", ""))
+	type ficha struct {
+		Origem        string `json:"ramo_origem"`
+		Classificacao *struct{ Codigo, Nome string }
+	}
+	if f := ler[ficha](t, h, "/api/v1/contratos/orgao-x/x-1"); f.Origem != "oficial" || f.Classificacao == nil || f.Classificacao.Nome != "Gêneros Alimentícios" {
+		t.Errorf("ficha com código = %+v", f)
+	}
+	if f := ler[ficha](t, h, "/api/v1/contratos/orgao-x/x-2"); f.Origem != "texto" || f.Classificacao == nil || f.Classificacao.Codigo != "99999" || f.Classificacao.Nome != "" {
+		t.Errorf("ficha com código fora da tabela = %+v", f)
+	}
+	if f := ler[ficha](t, h, "/api/v1/contratos/orgao-x/x-3"); f.Origem != "texto" || f.Classificacao != nil {
+		t.Errorf("ficha sem código = %+v", f)
+	}
+	csv := pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String()
+	for _, fim := range []string{";187;Gêneros Alimentícios\r\n", ";99999;\r\n"} {
+		if !strings.Contains(csv, fim) {
+			t.Errorf("CSV sem %q: %s", fim, csv)
+		}
+	}
+	if l := ler[listaContratos](t, h, "/api/v1/contratos?ramo=ramo-que-nao-existe-mais"); l.Total.Registros != 0 {
+		t.Errorf("ramo sem contrato = %+v", l.Total)
+	}
+}
+
 func TestIntegrationPaginacaoECSV(t *testing.T) {
 	h, _ := servidor(t, `insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao, nm_contratado, fl_pessoa_fisica,
     ds_objeto, ds_titulo, ramo, slug_ramo, tipo_instrumento, sistema_origem, dt_assinatura, ano_assinatura, vl_original, fl_conta_no_total, fl_depois_do_corte,
@@ -855,16 +888,16 @@ var semDocumentos = []string{
 	`update marts.mart_contrato set dt_assinatura = '2017-05-02', ano_assinatura = 2017 where nu_contrato = 'X-3' and cod_unidade_gestora = 'X1'`,
 }
 
-// ultimasColunas devolve valor_pago e pago_ate de cada contrato do CSV.
-func ultimasColunas(t *testing.T, h http.Handler) map[string]string {
+// colunasDoPago devolve valor_pago e pago_ate de cada contrato do CSV.
+func colunasDoPago(t *testing.T, h http.Handler) map[string]string {
 	t.Helper()
 	out := map[string]string{}
 	for i, l := range strings.Split(strings.TrimSpace(pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String()), "\r\n") {
 		c := strings.Split(l, ";")
-		if i == 0 && !strings.HasSuffix(l, ";valor_pago;pago_ate") {
+		if i == 0 && !strings.HasSuffix(l, ";valor_pago;pago_ate;codigo_classificacao_oficial;classificacao_oficial") {
 			t.Errorf("cabeçalho do CSV = %s", l)
 		}
-		out[c[0]] = strings.Join(c[len(c)-2:], ";")
+		out[c[0]] = strings.Join(c[len(c)-4:len(c)-2], ";")
 	}
 	return out
 }
@@ -878,7 +911,7 @@ func TestIntegrationSemPagamentosCarregados(t *testing.T) {
 	if a.PagoAte != "" || len(a.Grupos) != 3 || a.Grupos[2].Pago != nil || a.Grupos[2].Contratado != 1330 || a.Grupos[2].Contratos != 4 {
 		t.Errorf("ano sem carga = %+v", a)
 	}
-	if c := ultimasColunas(t, h)["X-1"]; c != ";" {
+	if c := colunasDoPago(t, h)["X-1"]; c != ";" {
 		t.Errorf("CSV sem carga = %q", c)
 	}
 }
@@ -930,7 +963,7 @@ func TestIntegrationEmpenhadoEPago(t *testing.T) {
 		t.Errorf("ano = %+v", a)
 	}
 
-	csv := ultimasColunas(t, h)
+	csv := colunasDoPago(t, h)
 	for numero, quero := range map[string]string{"X-1": "110,5;2026-12-24", "X-2": ";2026-12-24", "X-3": ";"} {
 		if csv[numero] != quero {
 			t.Errorf("CSV de %s = %q, quero %q", numero, csv[numero], quero)

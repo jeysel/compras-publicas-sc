@@ -389,7 +389,7 @@ func (l *Leitor) gravar(mes string, contratos []Contrato) error {
 	}
 	defer os.Remove(tmp.Name())
 	w := csv.NewWriter(tmp)
-	linhas := [][]string{{"cod_unidade_gestora", "cod_gestao", "nu_contrato", "cod_classificacao", "dt_leitura"}}
+	linhas := [][]string{cabecalho}
 	data := l.Agora().Format(time.DateOnly)
 	for _, c := range contratos {
 		linhas = append(linhas, []string{c.UnidadeGestora, c.Gestao, c.Numero, c.Codigo, data})

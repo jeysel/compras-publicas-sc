@@ -6,8 +6,8 @@
 ## Status
 [ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
 
-Nesta etapa, só o leitor, os testes e o rascunho da tabela de códigos. A leitura da fonte, a tabela
-no banco e o site dependem de aprovação.
+A regra, a carga dos códigos e o site estão prontos e testados em cópia local. A publicação e o acerto
+medido dependem de aprovação.
 
 ## Resumo
 Usar a classificação que o Estado dá a cada contrato para definir o ramo de atividade, e deixar o
@@ -58,10 +58,13 @@ informou 78.373 contratos do SIGEF desde 2016.
 - R11: IF o contrato não tiver código, ou o código não estiver na tabela, THEN THE SYSTEM SHALL usar o
   texto.
 - R12: No texto, o resumo que já define o ramo prevalece sobre uma palavra solta do objeto. Uniforme
-  escolar é "Educação e capacitação"; uniforme de forças de segurança é "Segurança pública".
+  escolar, ou para alunos e escolas, é "Educação e capacitação"; os demais são "Segurança pública".
 - R13: THE SYSTEM SHALL criar os ramos "Serviços terceirizados" e "Serviços bancários e financeiros".
 - R14: Obras do SICOP seguem em "Obras e construção".
-- R15: THE SYSTEM SHALL guardar a origem do ramo de cada contrato: classificação oficial ou texto.
+- R15: THE SYSTEM SHALL guardar e mostrar na ficha a origem do ramo de cada contrato: classificação
+  oficial, classificação oficial e texto, só o texto, ou sistema de obras.
+- R15a: THE SYSTEM SHALL manter os endereços e filtros de ramo que já existiam, e trazer o código e o
+  nome da classificação oficial no fim do CSV de contratos.
 - R16: A soma dos ramos é igual ao total do site.
 
 Ramo esperado dos quatro contratos do contexto, que viram casos de teste:
@@ -94,6 +97,8 @@ Ramo esperado dos quatro contratos do contexto, que viram casos de teste:
 | Subcomando `ingest ler-classificacao` | script avulso | mesmos testes e mesma imagem da carga |
 | Um CSV por mês, gravado só depois de conferido | gravar direto no banco | recomeçar é ver que arquivos existem, e a leitura não depende do banco |
 | Endereço da fonte passado como argumento | endereço fixo no código | o endereço pode mudar sem nova versão |
+| Uma tabela para o código de cada contrato (`raw.contratos_classificacao`) e outra para código e ramo (`stg_classificacao_ramo`) | coluna em `raw.contratos` | a carga de contratos não muda, e a revisão de um ramo é uma mudança de código |
+| Carga que só acrescenta ou atualiza | trocar a tabela inteira | uma leitura parcial não apaga código já guardado |
 | Pausa mínima de 2 segundos sem opção para diminuir | pausa livre | evita engano na linha de comando |
 
 ### Amostra da medição
@@ -129,7 +134,10 @@ códigos com ramos.
 ## Referências de código
 - `ingest/internal/classificacao/` — leitor e testes
 - `ingest/cmd/ingest/classificacao.go` — subcomando
-- `dbt/macros/classificar_ramo.sql` — regra atual, pelo texto
+- `ingest/internal/classificacao/pasta.go` e `ingest/internal/sink/classificacao.go` — carga dos códigos
+- `dbt/models/staging/stg_classificacao_ramo.sql` — ramo de cada código
+- `dbt/models/intermediate/int_contratos_ramo.sql` — regra do ramo e origem
+- `dbt/macros/classificar_ramo.sql` — regra do texto
 
 ## Ver também
 - [[051-modelo-dados-site-novo]] — ramo de atividade pelo texto

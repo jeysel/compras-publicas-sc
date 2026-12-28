@@ -1,6 +1,7 @@
 # Código da classificação para ramo
 
-Proposta para revisão, com os 157 códigos lidos. Nada disto está em uso.
+Tabela revisada e aprovada em 28/12/2026, com os 157 códigos lidos. O modelo
+`stg_classificacao_ramo` tem os mesmos códigos.
 
 - **Específico:** o código define o ramo.
 - **Amplo:** se o texto indicar um ramo da lista, vale o texto. Se indicar outro, ou nenhum, vale o ramo
@@ -9,8 +10,8 @@ Proposta para revisão, com os 157 códigos lidos. Nada disto está em uso.
 - **Não mudam:** contratos que ficam no mesmo ramo com a regra nova.
 
 Contratos e valor são os que contam na soma. Os dois percentuais deixam de fora os 200 contratos
-sorteados e os 36 inéditos da medição. Os nomes estão como na fonte. O asterisco marca os 8 códigos do
-rascunho anterior com mudança proposta.
+sorteados e os 36 inéditos da medição. Os nomes estão como na fonte. O asterisco marca os 8 códigos que
+mudaram em relação ao rascunho. Os percentuais do 940 são de antes de ele passar a amplo.
 
 | Código | Nome na fonte | Tipo | Ramo da tabela | Ramos que o texto pode escolher | Contratos | R$ milhões | No ramo hoje | Não mudam |
 |---|---|---|---|---|---:|---:|---:|---:|
@@ -66,7 +67,7 @@ rascunho anterior com mudança proposta.
 | 941 | Aquisição de equipamentos de segurança | Específico | Segurança pública | — | 492 | 55,06 | 45% | 45% |
 | 238 | Materiais para Construção Civil | Específico | Obras e construção | — | 541 | 54,01 | 47% | 47% |
 | 256 | Agropecuária, Apicultura e Pesca | Específico | Agropecuária | — | 572 | 51,64 | 66% | 66% |
-| 940 | Serviços de Processo Seletivo | Específico | Educação e capacitação | — | 189 | 46,78 | 44% | 44% |
+| 940 | Serviços de Processo Seletivo | Amplo | Outros | Educação e capacitação | 189 | 46,78 | 44% | 44% |
 | 195 | Serviços de Radiocomunicação | Amplo | Equipamentos e outros serviços de TI | Segurança pública | 39 | 45,39 | 0% | 92% |
 | 211 | Serviços de Manutenção Predial | Específico | Obras e construção | — | 300 | 43,51 | 35% | 35% |
 | 341 | Capacitação e Treinamento | Específico | Educação e capacitação | — | 515 | 41,59 | 83% | 83% |

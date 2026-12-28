@@ -2,7 +2,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
-import { comparacao, rumo, somaVariosAnos } from "../frases.ts";
+import { comparacao, origemDoRamo, rumo, somaVariosAnos } from "../frases.ts";
 import { completarAnos, graficoAnual } from "../partes/anual.ts";
 import { dinheiro, foraDaSoma, motivo, naAssinatura, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
@@ -155,7 +155,7 @@ export function contrato(): void {
       ["Órgão", link(`/orgaos/${d.orgao_slug}`, d.orgao)],
       ["Fornecedor", d.raiz_cnpj ? [link(`/fornecedores/${d.raiz_cnpj}`, d.fornecedor), h("small", {}, `CNPJ com raiz ${raizCNPJ(d.raiz_cnpj)}`)] : d.fornecedor],
       ["Tipo", TIPOS[d.tipo]],
-      ["Ramo", [link(`/contratos?ramo=${d.ramo_slug}`, d.ramo), h("small", {}, "Classificação automática pelo texto do contrato")]],
+      ["Ramo", [link(`/contratos?ramo=${d.ramo_slug}`, d.ramo), h("small", {}, origemDoRamo(d))]],
       ["Situação na fonte", d.situacao],
       ["Assinatura", [data(d.assinatura), h("small", {}, link(`/anos/${d.assinatura.slice(0, 4)}`, `Contratos assinados em ${d.assinatura.slice(0, 4)}`))]],
       ["Início", data(d.inicio)],

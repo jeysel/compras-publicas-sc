@@ -423,7 +423,7 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(c.ds_situacao, ''), c.sistema_origem,
     coalesce(to_char(c.dt_inicio, 'YYYY-MM-DD'), ''), coalesce(to_char(c.dt_fim, 'YYYY-MM-DD'), ''),
     coalesce(to_char(c.dt_fim_atual, 'YYYY-MM-DD'), ''),
-    coalesce(c.cod_grupo, ''),
+    coalesce(c.cod_grupo, ''), c.origem_ramo, coalesce(c.cod_classificacao, ''), coalesce(c.nm_classificacao, ''),
     coalesce(lido.tipo, ''), coalesce(lido.texto, ''), coalesce(lido.fonte, ''),
     coalesce(to_char(lido.dt_conferencia, 'YYYY-MM-DD'), '')
 from marts.mart_contrato as c`+juntasContrato+`
@@ -438,9 +438,10 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 	f, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Ficha, error) {
 		f := Ficha{Corte: corte}
 		var lido Leitura
+		var oficial Classificacao
 		c, detalhe, err := lerContratoCom(row,
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
-			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data)
+			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data)
 		if err != nil {
 			return f, err
 		}
@@ -448,6 +449,9 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		f.PessoaFisica = c.Fornecedor == "Pessoa física"
 		f.ObjetoCompleto = limparTexto(f.ObjetoCompleto)
 		f.Local, f.Modalidade = limparTexto(f.Local), limparTexto(f.Modalidade)
+		if oficial.Codigo != "" {
+			f.Classificacao = &oficial
+		}
 		if lido.Tipo != "" {
 			f.Leitura = &lido
 		}
