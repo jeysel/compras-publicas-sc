@@ -27,17 +27,17 @@ order by a.vl_original desc nulls last, o.nm_orgao_lista`
 		if ano == 0 {
 			args = nil
 			sql = `with t as (
-    select c.cod_unidade_gestora, count(*) as qt, sum(c.vl_original) as vl,
-        percentile_cont(0.5) within group (order by c.vl_original) as mediana
+    select c.cod_unidade_gestora, count(*) as qt, sum(c.vl_conta) as vl,
+        percentile_cont(0.5) within group (order by c.vl_conta) as mediana
     from marts.mart_contrato as c where ` + naSoma + ` group by c.cod_unidade_gestora
 ), maiores as (
-    select distinct on (c.cod_unidade_gestora) c.cod_unidade_gestora, c.nu_contrato, c.slug_contrato, c.vl_original
+    select distinct on (c.cod_unidade_gestora) c.cod_unidade_gestora, c.nu_contrato, c.slug_contrato, c.vl_conta
     from marts.mart_contrato as c where ` + naSoma + `
-    order by c.cod_unidade_gestora, c.vl_original desc nulls last, c.nu_contrato
+    order by c.cod_unidade_gestora, c.vl_conta desc nulls last, c.nu_contrato
 )
 select o.nm_orgao_lista, o.nm_orgao, coalesce(o.sigla_orgao, ''), o.slug_orgao, coalesce(o.fl_ativo, false),
     coalesce(to_char(o.dt_ultimo_contrato, 'YYYY-MM-DD'), ''),
-    coalesce(t.qt, 0), coalesce(t.vl, 0)::float8, t.mediana::float8, m.vl_original::float8,
+    coalesce(t.qt, 0), coalesce(t.vl, 0)::float8, t.mediana::float8, m.vl_conta::float8,
     coalesce(m.nu_contrato, ''), coalesce(m.slug_contrato, '')
 from marts.mart_orgao as o
 left join t on t.cod_unidade_gestora = o.cod_unidade_gestora
@@ -127,7 +127,7 @@ from %s where %s = $2 and ano = $1`, campo, tabela, coluna), ano, chave).Scan(&p
 		return p, nil, err
 	}
 	// O mesmo período do ano anterior sai dos contratos, para valer igual nos dois.
-	err = s.pool.QueryRow(ctx, fmt.Sprintf(`select count(*), coalesce(sum(c.vl_original), 0)::float8
+	err = s.pool.QueryRow(ctx, fmt.Sprintf(`select count(*), coalesce(sum(c.vl_conta), 0)::float8
 from marts.mart_contrato as c
 where %s and c.%s = $2 and c.ano_assinatura = $1 - 1
     and c.dt_assinatura <= (select dt_corte_ano_anterior from marts.mart_corte)`, naSoma, coluna), ano, chave).
@@ -158,7 +158,7 @@ from marts.mart_orgao as o where slug_orgao = $1`, slug).
 	if out.Anos, err = s.anosDe(ctx, doOrgao, cod); err != nil {
 		return out, err
 	}
-	maior, err := s.contratos(ctx, naSoma+" and "+doOrgao, ordens["maior"], 1, 0, cod)
+	maior, err := s.contratos(ctx, naSoma+" and "+doOrgao, ordens["soma"], 1, 0, cod)
 	if err != nil {
 		return out, err
 	}
@@ -289,12 +289,12 @@ from marts.mart_fornecedor where raiz_cnpj = $1 and cod_fornecedor = $1`, raiz).
 	if out.Anos, err = s.anosDe(ctx, dele, raiz); err != nil {
 		return out, err
 	}
-	rows, err := s.pool.Query(ctx, `select max(o.nm_orgao_lista), max(c.slug_orgao), count(*), coalesce(sum(c.vl_original), 0)::float8
+	rows, err := s.pool.Query(ctx, `select max(o.nm_orgao_lista), max(c.slug_orgao), count(*), coalesce(sum(c.vl_conta), 0)::float8
 from marts.mart_contrato as c
 inner join marts.mart_orgao as o on o.cod_unidade_gestora = c.cod_unidade_gestora
 where `+naSoma+` and `+dele+`
 group by c.cod_unidade_gestora
-order by sum(c.vl_original) desc nulls last, c.cod_unidade_gestora
+order by sum(c.vl_conta) desc nulls last, c.cod_unidade_gestora
 limit 10`, raiz)
 	if err != nil {
 		return out, err

@@ -169,11 +169,12 @@ func (s *Store) registrarCSV(api huma.API) {
 			cabecalho := []string{
 				"numero", "orgao", "codigo_unidade_gestora", "fornecedor", "raiz_cnpj", "objeto", "ramo", "tipo", "situacao",
 				"data_assinatura", "valor_original", "valor_atual", "diferenca", "limite_ata", "entra_na_soma", "motivo_fora_da_soma",
-				"sistema", "link_oficial",
+				"sistema", "link_oficial", "valor_na_soma", "origem_do_valor",
 			}
 			sql := `select ` + strings.NewReplacer(
 				"c.vl_original::float8", "c.vl_original::text",
-				"c.vl_atual)::float8", "c.vl_atual)::text",
+				"c.vl_atual::float8", "c.vl_atual::text",
+				"c.vl_conta::float8", "c.vl_conta::text",
 				"c.vl_diferenca::float8", "c.vl_diferenca::text",
 				"c.vl_limite_ata::float8", "c.vl_limite_ata::text",
 			).Replace(colunasContrato) + `, coalesce(c.ds_situacao, ''), c.sistema_origem
@@ -202,13 +203,13 @@ from (select * from marts.mart_contrato as c where ` + onde + ` order by ` + in.
 			nome := "orgaos-sc_portal-transparencia-sc_" + sufixoAno(ano) + "_corte-" + corte.Data + ".csv"
 			return s.transmitir(nome, func(ctx context.Context) (pgx.Rows, error) {
 				return s.pool.Query(ctx, `select max(c.nm_orgao), coalesce(max(c.sigla_orgao), ''), c.cod_unidade_gestora, count(*),
-    sum(c.vl_original)::text, round((percentile_cont(0.5) within group (order by c.vl_original))::numeric, 2)::text,
-    max(c.vl_original)::text
+    sum(c.vl_conta)::text, round((percentile_cont(0.5) within group (order by c.vl_conta))::numeric, 2)::text,
+    max(c.vl_conta)::text
 from marts.mart_contrato as c
 where `+naSoma+` and ($1 = 0 or c.ano_assinatura = $1)
 group by c.cod_unidade_gestora
-order by sum(c.vl_original) desc nulls last, c.cod_unidade_gestora`, ano)
-			}, []string{"orgao", "sigla", "codigo_unidade_gestora", "contratos", "valor_original", "contrato_tipico_mediana", "maior_contrato"},
+order by sum(c.vl_conta) desc nulls last, c.cod_unidade_gestora`, ano)
+			}, []string{"orgao", "sigla", "codigo_unidade_gestora", "contratos", "valor_na_soma", "contrato_tipico_mediana", "maior_contrato"},
 				func(rows pgx.Rows, e *escritorCSV) error {
 					var nome, sigla, cod string
 					var qt int64
@@ -246,7 +247,7 @@ order by sum(c.vl_original) desc nulls last, c.cod_unidade_gestora`, ano)
 from r where ` + cond + ` order by r.posicao limit ` + fmt.Sprint(linhasDoCSV)
 			nome := "fornecedores-sc_portal-transparencia-sc_" + sufixoAno(ano) + "_corte-" + corte.Data + ".csv"
 			return s.transmitir(nome, func(ctx context.Context) (pgx.Rows, error) { return s.pool.Query(ctx, sql, args...) },
-				[]string{"posicao", "fornecedor", "raiz_cnpj", "empresa_publica_estadual", "contratos", "orgaos", "valor_original"},
+				[]string{"posicao", "fornecedor", "raiz_cnpj", "empresa_publica_estadual", "contratos", "orgaos", "valor_na_soma"},
 				func(rows pgx.Rows, e *escritorCSV) error {
 					var nome, raiz string
 					var pos, qt, orgaos int64
@@ -269,11 +270,12 @@ func linhaContrato(rows pgx.Rows, e *escritorCSV) error {
 		m                                                           marcas
 		slugO, slugC, numero, ug, gestao, orgao, fornecedor, raiz   string
 		objeto, ramo, slugRamo, tipo, assinatura, situacao, sistema string
-		original, atual, diferenca, limite                          *string
+		original, atual, diferenca, limite, conta                   *string
+		origem                                                      string
 		pessoa, omitido                                             bool
 	)
 	if err := rows.Scan(&slugO, &slugC, &numero, &ug, &gestao, &orgao, &fornecedor, &raiz, &pessoa, &objeto, &ramo, &slugRamo,
-		&tipo, &assinatura, &original, &atual, &diferenca, &limite,
+		&tipo, &assinatura, &original, &atual, &diferenca, &limite, &conta, &origem,
 		&m.codigo, &m.outroNumero, &m.outroOrgao, &m.outroSlug, &m.conferencia, &m.regra, &omitido, &situacao, &sistema); err != nil {
 		return err
 	}
@@ -283,9 +285,11 @@ func linhaContrato(rows pgx.Rows, e *escritorCSV) error {
 	entra, texto := "sim", ""
 	if fora := m.motivo(); fora != nil {
 		entra, texto = "não", fora.Texto
+		conta, origem = nil, ""
 	}
 	link, _ := linkOficial(omitido, tipo, numero, ug, gestao)
 	e.linha(numero, orgao, ug, fornecedor, raiz, objeto, ramo, tipo, situacao, assinatura,
-		dinheiroCSV(original), dinheiroCSV(atual), dinheiroCSV(diferenca), dinheiroCSV(limite), entra, texto, sistema, link)
+		dinheiroCSV(original), dinheiroCSV(atual), dinheiroCSV(diferenca), dinheiroCSV(limite), entra, texto, sistema, link,
+		dinheiroCSV(conta), origem)
 	return nil
 }

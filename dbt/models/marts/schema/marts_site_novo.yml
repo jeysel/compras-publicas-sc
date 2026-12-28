@@ -43,27 +43,44 @@ models:
         description: "Ramo de atividade"
         tests: [not_null]
       - name: vl_original
-        description: "Valor na assinatura: a medida oficial entre anos. Nulo em ata"
+        description: "Valor original como a fonte publica. Nulo em ata"
       - name: vl_atual
         description: "Valor com aditivos. Nulo em ata"
       - name: vl_limite_ata
         description: "Limite de compra da ata de registro de preços; nunca é somado a contrato"
-      - name: vl_atual_recente
-        description: "No recadastro, o valor atual do registro mais recente, quando comparável"
+      - name: vl_conta
+        description: "O valor que as somas usam: o original, o final ou o empenhado, conforme origem_valor. Nulo em ata"
+      - name: origem_valor
+        description: "original, final (o saldo seguiu para outro registro) ou empenhado (conferido um a um)"
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [original, final, empenhado]
       - name: vl_diferenca
-        description: "Quanto o valor mudou desde a assinatura; nulo em ata, valor suspeito e recadastro"
+        description: "Quanto o valor do próprio registro mudou; nulo em ata, valor em conferência e registro que passou o contrato adiante"
+      - name: cod_grupo
+        description: "Igual nos registros do mesmo contrato; nulo em quem não tem outro"
+      - name: nu_contrato_seguinte
+        description: "Onde o contrato continuou, quando o registro não conta pelo original"
+      - name: nu_contrato_principal
+        description: "No registro em dobro, o que conta no lugar dele"
+      - name: vl_atual_recente
+        description: "Sempre nulo: lido só pela versão anterior da API"
+      - name: nu_contrato_recente
+        description: "Sempre nulo: lido só pela versão anterior da API"
       - name: fl_conta_no_total
         description: "Entra nas somas: não é ata e não tem motivo_fora"
         tests: [not_null]
       - name: motivo_fora
         description: >
           Por que o registro não conta (spec 053), um motivo só, nesta ordem:
-          inativo, repetido, recadastro, em_conferencia, teste, em_edicao,
+          inativo, repetido, em_dobro, em_conferencia, teste, em_edicao,
           sem_execucao. Nulo no que conta e em ata
         tests:
           - accepted_values:
               arguments:
-                values: [inativo, repetido, recadastro, em_conferencia, teste, em_edicao, sem_execucao]
+                values: [inativo, repetido, em_dobro, em_conferencia, teste, em_edicao, sem_execucao]
       - name: ds_titulo
         description: "Título de lista e ficha: o resumo ou, se ele não diz o que foi contratado, o objeto"
       - name: cod_unidade_gestora_outro_sistema
@@ -78,13 +95,16 @@ models:
         description: "Encerrado ou rescindido com o valor atual zerado pela fonte"
         tests: [not_null]
       - name: fl_depois_do_corte
-        description: "Assinado depois do corte: aparece na lista e fica fora das somas do ano"
+        description: "Conta em data depois do corte: aparece na lista e fica fora das somas do ano"
         tests: [not_null]
       - name: fl_repetido_outro_sistema
         description: "Mesma obra já lançada no SICOP"
         tests: [not_null]
-      - name: fl_recadastrado
-        description: "Recadastro do contrato em nu_contrato_principal"
+      - name: fl_em_dobro
+        description: "Mesmo contrato já registrado em nu_contrato_principal, conferido um a um"
+        tests: [not_null]
+      - name: fl_alteracao_unica
+        description: "Uma alteração responde por quase todo o aumento: não vira destaque"
         tests: [not_null]
       - name: fl_aditivo_inconsistente
         description: "Só informativo: o valor aditado da fonte não fecha com a diferença"
@@ -100,13 +120,13 @@ models:
             combination_of_columns: [ano, tipo_instrumento]
     columns:
       - name: ano
-        description: "Ano da assinatura"
+        description: "Ano da assinatura ou, em quem continua outro registro, o exercício do número"
         tests: [not_null]
       - name: tipo_instrumento
         description: "ata, autorizacao, obra ou contrato"
         tests: [not_null]
       - name: vl_original
-        description: "Soma do valor original; nula nas atas"
+        description: "Soma de vl_conta; nula nas atas"
       - name: vl_limite_ata
         description: "Soma do limite das atas; nula nos demais"
       - name: vl_original_mesmo_periodo
@@ -145,11 +165,11 @@ models:
             combination_of_columns: [cod_unidade_gestora, ano]
     columns:
       - name: vl_original
-        description: "Soma do valor original"
+        description: "Soma de vl_conta"
       - name: vl_mediana
-        description: "Mediana do valor original"
+        description: "Mediana de vl_conta"
       - name: vl_maior_contrato
-        description: "Maior valor original do ano"
+        description: "Maior vl_conta do ano"
 
   - name: mart_fornecedor
     description: >
@@ -226,8 +246,9 @@ models:
 unit_tests:
   - name: mart_contrato_valores_e_total
     description: >
-      Ata só tem limite; suspeito, repetido, recadastro e inativo não contam; o
-      aumento do recadastro usa o registro recente; pessoa física não tem código.
+      Ata só tem limite; em conferência, repetido, em dobro e inativo não contam; quem
+      passou o contrato adiante conta pelo final e não tem diferença; quem continua
+      outro conta no exercício do número; pessoa física não tem código.
     model: mart_contrato
     given:
       - input: ref('stg_contratos')
@@ -237,17 +258,28 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000003", id_contratado: "PF-000001", nm_contratado: "X", raiz_cnpj: null, fl_pessoa_fisica: true, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000004", id_contratado: "EX 123", nm_contratado: "X", raiz_cnpj: null, fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 900, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: true}
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 150, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
-          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 130, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
-          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 400, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 60, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000007", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 130, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", vl_original: 100, vl_atual: 400, dt_inicio: "2026-12-20", dt_inclusao: "2026-12-20", dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
           - {cod_unidade_gestora: "1", nu_contrato: "CT 1", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "obra", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: true, fl_valor_suspeito: false}
           - {cod_unidade_gestora: "1", nu_contrato: "CT-1", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "obra", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
       - input: ref('int_contratos_repetidos')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", nu_contrato_sicop: "CT-1"}
-      - input: ref('int_contratos_recadastro')
+      - input: ref('int_contratos_grupo')
         rows:
-          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", nu_contrato_principal: "2020CT000006", fl_recadastrado: false, vl_atual_recente: 400}
-          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", nu_contrato_principal: "2020CT000006", fl_recadastrado: true, vl_atual_recente: 400}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", cod_grupo: "1|1|2020CT000006"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", cod_grupo: "1|1|2020CT000006"}
+      - input: ref('int_contratos_valor')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", vl_conta: 60, origem_valor: "final", nu_contrato_seguinte: "2021CT000006"}
+      - input: ref('stg_conferencia_registro')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000007", tipo: "em_dobro"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000001", tipo: "empenhado"}
+      - input: ref('int_conferencia_registro')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000007", tipo: "em_dobro", nu_contrato_relacionado: "2020CT000001"}
       - input: ref('int_orgaos')
         rows:
           - {cod_unidade_gestora: "1", nm_orgao: "Órgão", slug_orgao: "orgao"}
@@ -259,6 +291,7 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000004", ramo: "Outros", slug_ramo: "outros"}
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", ramo: "Outros", slug_ramo: "outros"}
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000007", ramo: "Outros", slug_ramo: "outros"}
           - {cod_unidade_gestora: "1", nu_contrato: "2021CT000006", ramo: "Outros", slug_ramo: "outros"}
           - {cod_unidade_gestora: "1", nu_contrato: "CT 1", ramo: "Outros", slug_ramo: "outros"}
           - {cod_unidade_gestora: "1", nu_contrato: "CT-1", ramo: "Outros", slug_ramo: "outros"}
@@ -267,15 +300,16 @@ unit_tests:
           - {dt_corte: "2026-12-06"}
     expect:
       rows:
-        - {nu_contrato: "2020CT000001", slug_contrato: "2020ct000001", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: true, motivo_fora: null}
-        - {nu_contrato: "2020CT000002", slug_contrato: "2020ct000002", cod_fornecedor: "12345678", vl_original: null, vl_limite_ata: "100.00", vl_diferenca: null, fl_conta_no_total: false, motivo_fora: null}
-        - {nu_contrato: "2020CT000003", slug_contrato: "2020ct000003", cod_fornecedor: null, vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true, motivo_fora: null}
-        - {nu_contrato: "2020CT000004", slug_contrato: "2020ct000004", cod_fornecedor: "ex-123", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false, motivo_fora: "em_conferencia"}
-        - {nu_contrato: "2020CT000005", slug_contrato: "2020ct000005", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: false, motivo_fora: "repetido"}
-        - {nu_contrato: "2020CT000006", slug_contrato: "2020ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "300.00", fl_conta_no_total: true, motivo_fora: null}
-        - {nu_contrato: "2021CT000006", slug_contrato: "2021ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false, motivo_fora: "recadastro"}
-        - {nu_contrato: "CT 1", slug_contrato: "ct-1", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: false, motivo_fora: "inativo"}
-        - {nu_contrato: "CT-1", slug_contrato: "ct-1-2", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "2020CT000001", slug_contrato: "2020ct000001", cod_fornecedor: "12345678", vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: true, fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "2020CT000002", slug_contrato: "2020ct000002", cod_fornecedor: "12345678", vl_original: null, vl_conta: null, vl_limite_ata: "100.00", vl_diferenca: null, ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: false, motivo_fora: null}
+        - {nu_contrato: "2020CT000003", slug_contrato: "2020ct000003", cod_fornecedor: null, vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "2020CT000004", slug_contrato: "2020ct000004", cod_fornecedor: "ex-123", vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: null, ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: false, motivo_fora: "em_conferencia"}
+        - {nu_contrato: "2020CT000005", slug_contrato: "2020ct000005", cod_fornecedor: "12345678", vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: false, motivo_fora: "repetido"}
+        - {nu_contrato: "2020CT000006", slug_contrato: "2020ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_conta: "60.00", vl_limite_ata: null, vl_diferenca: null, ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "2020CT000007", slug_contrato: "2020ct000007", cod_fornecedor: "12345678", vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: null, ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: false, motivo_fora: "em_dobro"}
+        - {nu_contrato: "2021CT000006", slug_contrato: "2021ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: "300.00", ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "CT 1", slug_contrato: "ct-1", cod_fornecedor: "12345678", vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: false, motivo_fora: "inativo"}
+        - {nu_contrato: "CT-1", slug_contrato: "ct-1-2", cod_fornecedor: "12345678", vl_original: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: false, fl_conta_no_total: true, motivo_fora: null}
 
   - name: mart_contrato_motivo_e_titulo
     description: >
@@ -293,7 +327,13 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "F", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", ds_resumo: "Contratação de empresa especializada", ds_objeto: "Vigilância", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false, fl_teste: false, fl_em_edicao: false, fl_sem_execucao: false}
       - input: ref('int_contratos_repetidos')
         rows: []
-      - input: ref('int_contratos_recadastro')
+      - input: ref('int_contratos_grupo')
+        rows: []
+      - input: ref('int_contratos_valor')
+        rows: []
+      - input: ref('stg_conferencia_registro')
+        rows: []
+      - input: ref('int_conferencia_registro')
         rows: []
       - input: ref('int_orgaos')
         rows:
@@ -359,13 +399,13 @@ unit_tests:
           - {cod_fornecedor: "1", nm_fornecedor: "ALFA CONSTRUÇÕES LTDA"}
       - input: ref('mart_contrato')
         rows:
-          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "ALFA CONSTRUÇÕES LTDA", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
-          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "Alfa Pavimentações", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
-          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", vl_original: 20, fl_conta_no_total: true, fl_depois_do_corte: false}
-          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", vl_original: 30, fl_conta_no_total: false, fl_depois_do_corte: false}
-          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "AL FA CONSTRUÇÕES", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
-          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "ALFATEC LTDA", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
-          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "CONSTRUÇÕES LTDA", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "ALFA CONSTRUÇÕES LTDA", vl_conta: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "Alfa Pavimentações", vl_conta: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", vl_conta: 20, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", vl_conta: 30, fl_conta_no_total: false, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "AL FA CONSTRUÇÕES", vl_conta: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "ALFATEC LTDA", vl_conta: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "CONSTRUÇÕES LTDA", vl_conta: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
     expect:
       rows:
         - {cod_fornecedor: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", qt_registros: 2, qt_contratos: 1, vl_original: "20"}
@@ -381,14 +421,43 @@ unit_tests:
           - {dt_corte: "2026-12-06", ano_corte: 2026}
       - input: ref('mart_contrato')
         rows:
-          - {cod_unidade_gestora: "1", nu_contrato: "A", tipo_instrumento: "contrato", ano_assinatura: 2025, dt_assinatura: "2025-03-01", vl_original: 100, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
-          - {cod_unidade_gestora: "1", nu_contrato: "B", tipo_instrumento: "contrato", ano_assinatura: 2025, dt_assinatura: "2025-12-20", vl_original: 50, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
-          - {cod_unidade_gestora: "1", nu_contrato: "C", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-12-06", vl_original: 30, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
-          - {cod_unidade_gestora: "1", nu_contrato: "D", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-12-07", vl_original: 999, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
-          - {cod_unidade_gestora: "1", nu_contrato: "E", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-01-01", vl_original: 999, vl_limite_ata: null, fl_conta_no_total: false, fl_inativo: false, fl_valor_suspeito: false}
-          - {cod_unidade_gestora: "1", nu_contrato: "F", tipo_instrumento: "ata", ano_assinatura: 2026, dt_assinatura: "2026-02-01", vl_original: null, vl_limite_ata: 700, fl_conta_no_total: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "A", tipo_instrumento: "contrato", ano_assinatura: 2025, dt_assinatura: "2025-03-01", vl_conta: 100, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "B", tipo_instrumento: "contrato", ano_assinatura: 2025, dt_assinatura: "2025-12-20", vl_conta: 50, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "C", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-12-06", vl_conta: 30, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "D", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-12-07", vl_conta: 999, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "E", tipo_instrumento: "contrato", ano_assinatura: 2026, dt_assinatura: "2026-01-01", vl_conta: 999, vl_limite_ata: null, fl_conta_no_total: false, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "F", tipo_instrumento: "ata", ano_assinatura: 2026, dt_assinatura: "2026-02-01", vl_conta: null, vl_limite_ata: 700, fl_conta_no_total: false, fl_inativo: false, fl_valor_suspeito: false}
     expect:
       rows:
         - {ano: 2025, tipo_instrumento: "contrato", qt_contratos: 2, vl_original: "150", vl_limite_ata: null, qt_mesmo_periodo: 1, vl_original_mesmo_periodo: "100", fl_incompleto: false}
         - {ano: 2026, tipo_instrumento: "contrato", qt_contratos: 1, vl_original: "30", vl_limite_ata: null, qt_mesmo_periodo: 1, vl_original_mesmo_periodo: "30", fl_incompleto: true}
         - {ano: 2026, tipo_instrumento: "ata", qt_contratos: 1, vl_original: null, vl_limite_ata: "700", qt_mesmo_periodo: 1, vl_original_mesmo_periodo: null, fl_incompleto: true}
+
+  - name: mart_home_destaque_de_aumento
+    description: "O aumento que vem de uma alteração só não vira destaque; o seguinte, sim."
+    model: mart_home
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06", ano_corte: 2026}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "A", ano_assinatura: 2025, dt_assinatura: "2025-03-01", vl_original: 10, vl_conta: 10, vl_diferenca: 500, fl_alteracao_unica: true, fl_conta_no_total: true}
+          - {cod_unidade_gestora: "1", nu_contrato: "B", ano_assinatura: 2026, dt_assinatura: "2026-03-01", vl_original: 90, vl_conta: 90, vl_diferenca: 300, fl_alteracao_unica: false, fl_conta_no_total: true}
+          - {cod_unidade_gestora: "1", nu_contrato: "C", ano_assinatura: 2026, dt_assinatura: "2026-03-01", vl_original: 100, vl_conta: 40, vl_diferenca: null, fl_alteracao_unica: false, fl_conta_no_total: true}
+      - input: ref('mart_fornecedor')
+        rows: []
+      - input: ref('mart_fornecedor_ano')
+        rows: []
+      - input: ref('mart_conferencia')
+        rows: []
+    expect:
+      rows:
+        - {bloco: "total", chave: "todos", vl_original: "130"}
+        - {bloco: "faixa", chave: "ate-100-mil", vl_original: "130"}
+        - {bloco: "faixa", chave: "de-100-mil-a-1-milhao", vl_original: "0"}
+        - {bloco: "faixa", chave: "de-1-a-10-milhoes", vl_original: "0"}
+        - {bloco: "faixa", chave: "a-partir-de-10-milhoes", vl_original: "0"}
+        - {bloco: "orgao", chave: "1", vl_original: "130"}
+        - {bloco: "destaque", chave: "1|B", vl_original: "90"}
+        - {bloco: "destaque", chave: "1|B", vl_original: "90"}

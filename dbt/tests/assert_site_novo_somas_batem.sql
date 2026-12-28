@@ -12,7 +12,7 @@ contratos as (
     select
         contratos.ano_assinatura as ano,
         count(*) as qt,
-        sum(contratos.vl_original) as vl
+        sum(contratos.vl_conta) as vl
     from {{ ref('mart_contrato') }} as contratos
     cross join corte
     where

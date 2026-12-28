@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aberturaFornecedores, aberturaOrgaos, apoio, manchete, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos } from "../src/frases.ts";
+import { aberturaFornecedores, aberturaOrgaos, apoio, manchete, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos } from "../src/frases.ts";
 import type { Ano, Home, OrgaoHome, Periodo } from "../src/tipos.ts";
 
 const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
@@ -56,4 +56,15 @@ test("aberturas das listas", () => {
   assert.equal(aberturaOrgaos("Secretaria de Estado da Educação", "a Educação", 1, 2026), "A Educação foi quem mais contratou em 2026");
   assert.equal(aberturaOrgaos("", "", 0, 2026), "Órgãos do Governo do Estado");
   assert.equal(aberturaFornecedores(25, 100, 0), "As 10 maiores empresas somam 25% do valor contratado desde 2016");
+});
+
+test("o valor atual soma vários anos só quando as datas e o valor mostram", () => {
+  const c = { tipo: "contrato" as const, inicio: "2020-11-23", fim: "2022-11-22", fim_atual: "2026-11-22", valor_original: 100, valor_atual: 370, diferenca: 270 };
+  assert.equal(somaVariosAnos(c), true);
+  assert.equal(somaVariosAnos({ ...c, tipo: "obra" }), false);
+  assert.equal(somaVariosAnos({ ...c, fim_atual: "2022-12-22" }), false);
+  assert.equal(somaVariosAnos({ ...c, fim: "" }), false);
+  assert.equal(somaVariosAnos({ ...c, valor_atual: 105, diferenca: 5 }), false);
+  assert.equal(somaVariosAnos({ ...c, diferenca: null }), false);
+  assert.equal(somaVariosAnos({ ...c, leitura: { tipo: "alteracao_unica", texto: "", fonte: "", data: "" } }), false);
 });

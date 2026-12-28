@@ -11,6 +11,8 @@
 --               entre unidades gestoras diferentes
 --   valor_zero  mesmo órgão e empresa, até 365 dias, e valor atual zero no SIGEF
 -- Quem só tem empresa, valor e data distante em comum fica na soma.
+-- A obra do SICOP em edição, de teste ou encerrada sem execução não forma par:
+-- ela não conta, e o registro do SIGEF é o que fica.
 -- Cada contrato entra em um par só: primeiro por data, depois pelos outros
 -- sinais, sempre com a assinatura mais próxima. A cada rodada formam par os que
 -- são a melhor opção um do outro entre os que restam.
@@ -39,6 +41,12 @@ with contratos as materialized (
         vl_original > 10000
         and tipo_instrumento <> 'ata'
         and not fl_inativo
+        and not (
+            sistema_origem = 'SICOP'
+            and (
+                coalesce(fl_em_edicao, false) or coalesce(fl_sem_execucao, false) or coalesce(fl_teste, false)
+            )
+        )
 
 ),
 

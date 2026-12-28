@@ -242,9 +242,8 @@ com_flags as (
         )                                                as fl_teste,
 
         -- ── Classificação do registro (spec 051) ─────────────────────────
-        -- As marcações que comparam um contrato com outro (repetido entre
-        -- sistemas, recadastro) ficam em int_contratos_repetidos e
-        -- int_contratos_recadastro.
+        -- O que compara um contrato com outro fica em int_contratos_repetidos,
+        -- int_contratos_grupo e int_contratos_valor.
         case when {{ eh_sigef('renamed.nu_contrato') }} then 'SIGEF' else 'SICOP' end as sistema_origem,
         case
             when de_tipo_documento_legal = 'Ata de Registro de Preço' then 'ata'
@@ -252,7 +251,8 @@ com_flags as (
             when not {{ eh_sigef('renamed.nu_contrato') }} then 'obra'
             else 'contrato'
         end                                              as tipo_instrumento,
-        coalesce(renamed.nu_contrato ilike '%inativo%', false) as fl_inativo,
+        -- A fonte inativa a obra no número ou só na situação
+        coalesce(renamed.nu_contrato ilike '%inativo%' or ds_situacao = 'Inativado', false) as fl_inativo,
         case
             when length(regexp_replace(id_contratado, '[^0-9]', '', 'g')) = 14
                 then left(regexp_replace(id_contratado, '[^0-9]', '', 'g'), 8)

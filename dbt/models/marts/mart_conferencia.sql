@@ -1,11 +1,13 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- mart_conferencia.sql
 -- O que foi conferido fora da base, com fonte e data (spec 051): os destaques da
--- página inicial e os contratos retirados das somas por valor errado na fonte.
+-- página inicial, os contratos retirados das somas por valor errado na fonte e os
+-- registros que contam por outro valor ou saem por estarem em dobro.
 -- A chave é "unidade gestora|número" para contrato e a raiz do CNPJ para
 -- fornecedor. Um destaque só exibe a conferência quando a chave é a mesma: se o
 -- contrato em destaque mudar, a conferência antiga não aparece no lugar.
 -- A exceção de valor some daqui quando a fonte muda o registro (fl_reconferir).
+-- O mesmo vale para a lista de stg_conferencia_registro.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 select
@@ -33,11 +35,11 @@ from (
         '2026-12-27'
     ),
     (
-        'maior_aumento', '540096|2020CT004883',
-        'Foi de R$ 50,4 mi, por um ano, para R$ 406,2 mi em seis anos, com prorrogações e reajustes.',
-        'Portal da Transparência de SC, contratos 2020CT004883 e 2021CT001332',
+        'maior_aumento', '540096|2021CT001332',
+        'Foi de R$ 108,5 mi, por dois anos, para R$ 406,2 mi, que somam seis anos de contrato, de 2020 a 2026.',
+        'Portal da Transparência de SC, contrato 2021CT001332',
         null,
-        '2026-12-27'
+        '2026-12-28'
     )
 ) as conferidos (tipo, chave, texto, fonte, url_fonte, dt_conferencia)
 
@@ -55,3 +57,14 @@ left join {{ ref('mart_contrato') }} as contratos
     on excecao.cod_unidade_gestora = contratos.cod_unidade_gestora
     and excecao.nu_contrato = contratos.nu_contrato
 where not coalesce(contratos.fl_reconferir, false)
+
+union all
+
+select
+    tipo,
+    cod_unidade_gestora || '|' || nu_contrato,
+    texto,
+    fonte,
+    null,
+    dt_conferencia
+from {{ ref('int_conferencia_registro') }}

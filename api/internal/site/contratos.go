@@ -11,12 +11,14 @@ import (
 
 const (
 	abaFora            = "fora-da-soma"
+	motivoExtinto      = "recadastro" // ainda aparece em endereços guardados
 	contratosPorPagina = 50
 	tamanhoResumo      = 220
 	consultaGeral      = "https://www.transparencia.sc.gov.br/contratos"
 
-	// naSoma é a única porta para somas, médias e rankings (spec 051). No ano do
-	// corte, o que foi assinado depois dele espera os dois sistemas chegarem lá.
+	// naSoma é a única porta para somas, médias e rankings (spec 051), sempre com
+	// vl_conta, o valor que conta, e no ano da assinatura. O que tem data
+	// depois do corte espera os dois sistemas chegarem lá.
 	naSoma = "c.fl_conta_no_total and not c.fl_depois_do_corte"
 
 	// valorOrdem deixa por último o que está em conferência: um valor sem
@@ -37,6 +39,8 @@ var ordens = map[string]string{
 	"aumento":  "c.vl_diferenca desc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	"reducao":  "c.vl_diferenca asc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	"antigos":  "c.dt_assinatura asc, c.cod_unidade_gestora, c.nu_contrato",
+	// Nos rankings vale o que entrou na soma, não o publicado.
+	"soma": "c.vl_conta desc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	// Na aba fora-da-soma o valor em conferência é o assunto, e entra na ordem.
 	"publicado-maior": "c.vl_original desc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	"publicado-menor": "c.vl_original asc nulls last, c.cod_unidade_gestora, c.nu_contrato",
@@ -52,7 +56,7 @@ type Recorte struct {
 	Ano        int    `query:"ano" minimum:"0" maximum:"2100" doc:"Ano da assinatura"`
 	Tipo       string `query:"tipo" enum:"contrato,autorizacao,obra,ata" doc:"Sem este filtro, as atas de registro de preço ficam de fora"`
 	Aba        string `query:"aba" enum:"todos,aumentos,reducoes,fora-da-soma" default:"todos"`
-	Motivo     string `query:"motivo" enum:"inativo,repetido,recadastro,em_conferencia,teste,em_edicao,sem_execucao" doc:"Por que o registro não é somado; só vale na aba fora-da-soma"`
+	Motivo     string `query:"motivo" enum:"inativo,repetido,em_dobro,em_conferencia,teste,em_edicao,sem_execucao,recadastro" doc:"Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado"`
 	Ordenar    string `query:"ordenar" enum:"recentes,antigos,maior,menor,aumento,reducao"`
 }
 
@@ -102,7 +106,7 @@ func (r Recorte) onde() (string, []any) {
 		cond = append(cond, naSoma, "c.vl_diferenca < 0")
 	case abaFora:
 		cond = append(cond, foraDaSoma)
-		if r.Motivo != "" {
+		if r.Motivo != "" && r.Motivo != motivoExtinto {
 			add("c.motivo_fora = $%d", r.Motivo)
 		}
 	}
@@ -133,8 +137,8 @@ const colunasContrato = `
     c.nm_orgao, coalesce(c.nm_contratado, ''), coalesce(c.raiz_cnpj, ''), c.fl_pessoa_fisica,
     coalesce(left(c.ds_titulo, 400), ''), c.ramo, c.slug_ramo, c.tipo_instrumento,
     to_char(c.dt_assinatura, 'YYYY-MM-DD'),
-    c.vl_original::float8, coalesce(c.vl_atual_recente, c.vl_atual)::float8, c.vl_diferenca::float8,
-    c.vl_limite_ata::float8,
+    c.vl_original::float8, c.vl_atual::float8, c.vl_diferenca::float8,
+    c.vl_limite_ata::float8, c.vl_conta::float8, c.origem_valor,
     ` + codigoFora + `,
     coalesce(outro.nu_contrato, ''), coalesce(outro.slug_orgao, ''), coalesce(outro.slug_contrato, ''),
     coalesce(conf.texto, ''), ` + regraDeValor + `, c.fl_texto_omitido`
@@ -171,7 +175,7 @@ left join marts.mart_contrato as outro
     end
     and outro.nu_contrato = case c.motivo_fora
         when 'repetido' then c.nu_contrato_outro_sistema
-        when 'recadastro' then c.nu_contrato_principal
+        when 'em_dobro' then c.nu_contrato_principal
     end
 left join marts.mart_conferencia as conf
     on conf.tipo = 'valor_excluido'
@@ -243,8 +247,8 @@ func (m marcas) motivo() *Motivo {
 		return nil
 	case "repetido":
 		return liga("Já contado na obra ")
-	case "recadastro":
-		return liga("Recadastro do contrato ")
+	case "em_dobro":
+		return liga("Mesmo contrato registrado duas vezes: conta o ")
 	case "em_conferencia":
 		detalhe := motivosDeValor[m.regra]
 		if m.conferencia != "" {
@@ -271,7 +275,7 @@ func lerContratoCom(row pgx.CollectableRow, extras ...any) (Contrato, bool, erro
 	dest := []any{
 		&c.OrgaoSlug, &slug, &c.Numero, &ug, &gestao, &c.Orgao, &c.Fornecedor, &raz, &pessoa,
 		&c.Objeto, &c.Ramo, &c.RamoSlug, &c.Tipo, &c.Assinatura,
-		&c.ValorOriginal, &c.ValorAtual, &c.Diferenca, &c.LimiteAta,
+		&c.ValorOriginal, &c.ValorAtual, &c.Diferenca, &c.LimiteAta, &c.ValorNaSoma, &c.OrigemValor,
 		&m.codigo, &m.outroNumero, &m.outroOrgao, &m.outroSlug, &m.conferencia, &m.regra, &c.TextoOmitido,
 	}
 	if err := row.Scan(append(dest, extras...)...); err != nil {
@@ -321,7 +325,7 @@ func (s *Store) Contratos(ctx context.Context, r Recorte, pagina int) (ListaCont
 	}
 	err = s.pool.QueryRow(ctx, fmt.Sprintf(`select
     count(*), count(*) filter (where %[1]s), count(*) filter (where `+foraDaSoma+`),
-    coalesce(sum(coalesce(c.vl_original, c.vl_limite_ata)) filter (where %[1]s), 0)::float8,
+    coalesce(sum(coalesce(c.vl_conta, c.vl_limite_ata)) filter (where %[1]s), 0)::float8,
     coalesce(sum(c.vl_diferenca) filter (where %[1]s), 0)::float8
 from marts.mart_contrato as c where %[2]s`, conta, onde), args...).
 		Scan(&out.Total.Registros, &out.Total.Contratos, &out.Total.Fora, &out.Total.Valor, &out.Total.Diferenca)
@@ -363,7 +367,7 @@ func (s *Store) resumoRamo(ctx context.Context, r Recorte, onde string, args []a
 		return res, nil
 	}
 	ondeSoma := onde + " and " + naSoma
-	maior, err := s.contratos(ctx, ondeSoma, ordens["maior"], 1, 0, args...)
+	maior, err := s.contratos(ctx, ondeSoma, ordens["soma"], 1, 0, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -378,11 +382,11 @@ func (s *Store) resumoRamo(ctx context.Context, r Recorte, onde string, args []a
 func (s *Store) maioresFornecedores(ctx context.Context, onde string, n int, args ...any) ([]FornecedorValor, error) {
 	rows, err := s.pool.Query(ctx, fmt.Sprintf(`select f.nm_fornecedor, coalesce(f.raiz_cnpj, ''), t.qt, t.vl::float8
 from (
-    select c.cod_fornecedor, count(*) as qt, sum(c.vl_original) as vl
+    select c.cod_fornecedor, count(*) as qt, sum(c.vl_conta) as vl
     from marts.mart_contrato as c
     where %s and c.cod_fornecedor is not null
     group by c.cod_fornecedor
-    order by sum(c.vl_original) desc nulls last, c.cod_fornecedor
+    order by sum(c.vl_conta) desc nulls last, c.cod_fornecedor
     limit %d
 ) as t
 inner join marts.mart_fornecedor as f on f.cod_fornecedor = t.cod_fornecedor
@@ -414,22 +418,24 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(c.ds_situacao, ''), c.sistema_origem,
     coalesce(to_char(c.dt_inicio, 'YYYY-MM-DD'), ''), coalesce(to_char(c.dt_fim, 'YYYY-MM-DD'), ''),
     coalesce(to_char(c.dt_fim_atual, 'YYYY-MM-DD'), ''),
-    coalesce(novo.nu_contrato, ''), coalesce(novo.slug_contrato, '')
+    coalesce(c.cod_grupo, ''),
+    coalesce(lido.tipo, ''), coalesce(lido.texto, ''), coalesce(lido.fonte, ''),
+    coalesce(to_char(lido.dt_conferencia, 'YYYY-MM-DD'), '')
 from marts.mart_contrato as c`+juntasContrato+`
-left join marts.mart_contrato as novo
-    on novo.cod_unidade_gestora = c.cod_unidade_gestora
-    and novo.nu_contrato = c.nu_contrato_recente
-    and novo.nu_contrato <> c.nu_contrato
+left join marts.mart_conferencia as lido
+    on lido.tipo in ('empenhado', 'em_dobro', 'original', 'alteracao_unica')
+    and lido.chave = c.cod_unidade_gestora || '|' || c.nu_contrato
 where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 	if err != nil {
 		return Ficha{}, err
 	}
-	return pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Ficha, error) {
+	var grupo string
+	f, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Ficha, error) {
 		f := Ficha{Corte: corte}
-		var novoNum, novoSlug string
+		var lido Leitura
 		c, detalhe, err := lerContratoCom(row,
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
-			&f.Inicio, &f.Fim, &f.FimAtual, &novoNum, &novoSlug)
+			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data)
 		if err != nil {
 			return f, err
 		}
@@ -437,12 +443,37 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		f.PessoaFisica = c.Fornecedor == "Pessoa física"
 		f.ObjetoCompleto = limparTexto(f.ObjetoCompleto)
 		f.Local, f.Modalidade = limparTexto(f.Local), limparTexto(f.Modalidade)
-		if novoNum != "" {
-			f.Recente = &Motivo{
-				Codigo: "recadastro", Texto: "O registro mais recente deste contrato é o " + novoNum,
-				Numero: novoNum, Href: hrefContrato(c.OrgaoSlug, novoSlug),
-			}
+		if lido.Tipo != "" {
+			f.Leitura = &lido
 		}
 		return f, nil
+	})
+	if err != nil {
+		return f, err
+	}
+	f.Registros, err = s.doMesmoContrato(ctx, grupo, slugContrato)
+	return f, err
+}
+
+// doMesmoContrato lista os outros registros do grupo, do primeiro ao último.
+func (s *Store) doMesmoContrato(ctx context.Context, grupo, slugContrato string) ([]RegistroDoContrato, error) {
+	if grupo == "" {
+		return []RegistroDoContrato{}, nil
+	}
+	rows, err := s.pool.Query(ctx, `select c.nu_contrato, c.slug_orgao, c.slug_contrato, to_char(c.dt_assinatura, 'YYYY-MM-DD'),
+    coalesce(to_char(c.dt_inicio, 'YYYY-MM-DD'), ''), coalesce(to_char(coalesce(c.dt_fim_atual, c.dt_fim), 'YYYY-MM-DD'), ''),
+    c.vl_original::float8, c.vl_atual::float8, case when c.fl_conta_no_total then c.vl_conta end::float8
+from marts.mart_contrato as c
+where c.cod_grupo = $1 and c.slug_contrato <> $2
+order by left(c.nu_contrato, 4), c.dt_inicio, c.nu_contrato`, grupo, slugContrato)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (RegistroDoContrato, error) {
+		var r RegistroDoContrato
+		var so, sc string
+		err := row.Scan(&r.Numero, &so, &sc, &r.Assinatura, &r.Inicio, &r.Fim, &r.ValorOriginal, &r.ValorAtual, &r.ValorNaSoma)
+		r.Href = hrefContrato(so, sc)
+		return r, err
 	})
 }

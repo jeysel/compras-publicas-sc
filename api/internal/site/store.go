@@ -112,8 +112,8 @@ func (s *Store) listaDeAnos(ctx context.Context) ([]int, error) {
 // anosDe monta a evolução anual de um órgão ou de um fornecedor.
 func (s *Store) anosDe(ctx context.Context, onde string, arg any) ([]Ano, error) {
 	rows, err := s.pool.Query(ctx, `select
-    c.ano_assinatura, coalesce(sum(c.vl_original) filter (where c.tipo_instrumento <> 'obra'), 0)::float8,
-    coalesce(sum(c.vl_original) filter (where c.tipo_instrumento = 'obra'), 0)::float8,
+    c.ano_assinatura, coalesce(sum(c.vl_conta) filter (where c.tipo_instrumento <> 'obra'), 0)::float8,
+    coalesce(sum(c.vl_conta) filter (where c.tipo_instrumento = 'obra'), 0)::float8,
     count(*), c.ano_assinatura = (select ano_corte from marts.mart_corte)
 from marts.mart_contrato as c
 where `+naSoma+` and `+onde+`
@@ -161,7 +161,7 @@ where t.bloco = 'total'`, h.Corte.Ano).Scan(
 		return h, err
 	}
 
-	grandes, err := s.contratos(ctx, naSoma+" and c.ano_assinatura = $1 and c.vl_original >= 10000000", ordens["maior"], 400, 0, h.Corte.Ano)
+	grandes, err := s.contratos(ctx, naSoma+" and c.ano_assinatura = $1 and c.vl_conta >= 10000000", ordens["soma"], 400, 0, h.Corte.Ano)
 	if err != nil {
 		return h, err
 	}
@@ -173,7 +173,7 @@ where t.bloco = 'total'`, h.Corte.Ano).Scan(
 		}
 		h.Grandes = append(h.Grandes, Bloco{
 			Fornecedor: c.Fornecedor, Curto: curto, Objeto: encurtar(c.Objeto, 110),
-			Orgao: c.Orgao, Numero: c.Numero, Valor: *c.ValorOriginal, Obra: c.Tipo == "obra", Href: c.Href,
+			Orgao: c.Orgao, Numero: c.Numero, Valor: *c.ValorNaSoma, Obra: c.Tipo == "obra", Href: c.Href,
 		})
 	}
 

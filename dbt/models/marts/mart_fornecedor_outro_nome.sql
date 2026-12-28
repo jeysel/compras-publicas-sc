@@ -31,7 +31,7 @@ with nomes as (
         nm_contratado,
         count(*) as qt_registros,
         count(*) filter (where fl_conta_no_total and not fl_depois_do_corte) as qt_contratos,
-        coalesce(sum(vl_original) filter (where fl_conta_no_total and not fl_depois_do_corte), 0) as vl_original
+        coalesce(sum(vl_conta) filter (where fl_conta_no_total and not fl_depois_do_corte), 0) as vl_original
     from {{ ref('mart_contrato') }}
     where raiz_cnpj is not null
     group by cod_fornecedor, nm_contratado

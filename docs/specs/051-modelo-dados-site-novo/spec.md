@@ -11,15 +11,21 @@ Tabelas prontas para o site novo: contratos sem contagem dupla, corte por
 sistema de origem, ramo reclassificado e nomes tratados. As telas do site atual
 continuam nas marts antigas, sem coluna a menos.
 
-> A [[053-fora-da-soma]] acrescenta sinais à regra dos repetidos, muda o principal do
-> recadastro e cria três motivos para ficar fora da soma. Valem as regras de lá.
+> A [[053-fora-da-soma]] acrescenta sinais à regra dos repetidos e cria três motivos para
+> ficar fora da soma. Valem as regras de lá.
+>
+> Em 28/12/2026, R3, R4, R7 e R8 foram trocadas e entraram R23 a R26. A regra anterior
+> tirava da soma os registros que repetiam o documento de um contrato mais antigo. A leitura
+> das fichas oficiais mostrou que quase todos são renovações, com empenhos próprios: é
+> dinheiro novo. O que se repete é o saldo do registro encerrado.
 
 ## Contexto
 A base junta dois sistemas: o SIGEF (contratos, autorizações e atas) e o SICOP
 (obras). A leitura dela mostrou o que distorce uma soma simples:
 
 - a mesma obra aparece nos dois sistemas (252 registros);
-- um contrato ganha número novo a cada exercício (399 registros, R$ 1.555,3 mi);
+- um contrato ganha número novo a cada renovação, e o saldo do registro encerrado
+  reaparece no seguinte;
 - ata de registro de preços é limite de compra, não gasto (18.800 registros);
 - o ano corrente é comparado com o ano anterior inteiro, e cada sistema chega
   até um dia diferente;
@@ -37,26 +43,46 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
   (acima de R$ 10 mil) de um do SICOP, com assinaturas a até 30 dias, THE SYSTEM
   SHALL contar só o do SICOP, em pares de um para um pela data mais próxima.
   — `unit:int_contratos_repetidos_um_para_um`, `assert_repetidos_sem_par_restante`
-- R3: WHEN registros do SIGEF do mesmo órgão e fornecedor tiverem o mesmo número e
-  ano de documento legal, um por exercício e assinados a até 15 dias do primeiro,
-  THE SYSTEM SHALL contar só o do exercício mais antigo.
-  — `unit:int_contratos_recadastro_regra`
-- R4: IF um exercício se repetir no grupo, THE SYSTEM SHALL deixar o grupo inteiro
-  fora da regra R3. — `unit:int_contratos_recadastro_regra`
+- R3: THE SYSTEM SHALL reunir em `cod_grupo` os registros do SIGEF da mesma unidade
+  gestora, gestão, raiz do CNPJ e número de documento legal, sem anos de documento
+  diferentes, com o mesmo edital ou outro sinal (mesma assinatura, mesmo original ou
+  mesmo começo de objeto). Documento só com o ano não identifica contrato.
+  — `unit:int_contratos_grupo_regra`, `assert_grupo_de_uma_unidade_so`
+- R4: IF a mesma unidade gestora e o mesmo número aparecerem com duas gestões, THE
+  SYSTEM SHALL falhar no teste. — `assert_contrato_uma_gestao_por_numero`
 - R5: WHEN um contrato constar em `stg_excecao_valor`, THE SYSTEM SHALL tratá-lo
   como valor suspeito, pela chave (unidade gestora, número).
   — `unit:stg_contratos_classifica_registro`
 - R6: THE SYSTEM SHALL marcar `fl_conta_no_total` só no que não é ata, inativo,
-  repetido, recadastro nem valor suspeito. — `unit:mart_contrato_valores_e_total`
+  repetido, em dobro nem valor em conferência. — `unit:mart_contrato_valores_e_total`
 
 ### Valores
-- R7: THE SYSTEM SHALL usar `vl_original` nas somas entre anos e deixar o valor da
-  ata só em `vl_limite_ata`. — `unit:mart_contrato_valores_e_total`,
-  `unit:mart_ano_respeita_o_corte`
-- R8: WHERE houver recadastro, THE SYSTEM SHALL medir o aumento do valor original
-  do primeiro registro até o valor atual do incluído por último, e deixá-lo nulo se
-  os inícios de vigência diferirem mais de 15 dias ou se o último estiver em edição.
-  — `unit:int_contratos_recadastro_regra`, `unit:mart_contrato_valores_e_total`
+- R7: THE SYSTEM SHALL somar `vl_conta`, que é o `vl_original` salvo em R8, R23 e
+  R24, e deixar o valor da ata só em `vl_limite_ata`.
+  — `unit:mart_contrato_valores_e_total`, `unit:mart_ano_respeita_o_corte`
+- R8: WHEN um registro encerrado terminar abaixo do original e o saldo aparecer em
+  outro registro do grupo, THE SYSTEM SHALL contar o valor final. O saldo aparece
+  quando: (a) os originais dos exercícios seguintes somam ao menos metade dos saldos
+  dos encerrados daquele exercício; (b) um número maior do mesmo exercício tem
+  original entre 80% e 125% do saldo; ou (c) um número maior do mesmo exercício tem o
+  mesmo original e não foi encerrado abaixo de 90% dele. Em (b) e (c), cada sucessor
+  serve a um encerrado só. — `unit:int_contratos_valor_teste_do_saldo`,
+  `assert_saldo_sem_sucessor_livre`
+- R23: WHILE a fonte publicar o original, o atual e a situação do dia da conferência,
+  THE SYSTEM SHALL aplicar `stg_conferencia_registro`: aberto que continuou em outro
+  número conta pelo empenhado; registro em dobro sai com o motivo `em_dobro` e a
+  ligação para o que conta. WHEN um deles mudar, THE SYSTEM SHALL voltar às regras
+  automáticas e marcar `fl_reconferir`.
+  — `unit:int_conferencia_registro_acompanha_a_fonte`
+- R24: THE SYSTEM SHALL medir aumento e redução entre o original e o atual do mesmo
+  registro e deixá-los nulos em quem passou o saldo adiante.
+  — `unit:mart_contrato_valores_e_total`
+- R25: IF o aumento vem quase todo de uma alteração só, com pagamento muito abaixo do
+  valor atual, THE SYSTEM SHALL mantê-lo na lista e não usá-lo como destaque.
+  — `unit:mart_home_destaque_de_aumento`
+- R26: THE SYSTEM SHALL contar todo registro no ano da assinatura que a fonte informa,
+  também a renovação e o aditivo com número próprio: o contrato passa a valer na
+  assinatura. — `unit:mart_contrato_valores_e_total`
 - R9: THE SYSTEM SHALL manter `fl_aditivo_inconsistente` só como informação, sem
   tirar o contrato das medidas de aumento. — `unit:mart_contrato_valores_e_total`
 
@@ -120,12 +146,16 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 | Índice de trigramas só onde `pg_trgm` existe | Criar a extensão | O banco do CI não a tem, e modelo não cria extensão |
 | Classificador novo ao lado do antigo | Trocar o antigo | O site atual não muda até o novo entrar |
 | Omitir o texto inteiro do contrato de uma pessoa atendida | Apagar só nome e processo | O resto do texto (doença, idade, cidade) ainda identifica |
+| Encerrado conta pelo final só se o saldo reaparece | Pelo final sempre que há registro posterior | Um registro pequeno assinado depois não recebe um saldo grande; o original some da soma sem motivo |
+| Ano da assinatura também na renovação | Exercício do número | Regra de negócio: o contrato passa a valer na assinatura |
+| `int_conferencia_registro` como tabela, sem laço aninhado | View | A leitura repetida da base levava 7 minutos no `dbt run` |
 | `cod_fornecedor` = raiz do CNPJ ou código da fonte | Só raiz | Fornecedor estrangeiro não tem CNPJ |
 
 ### Componentes afetados
-- `dbt/models/staging/`: `stg_contratos`, `stg_excecao_valor`.
-- `dbt/models/intermediate/`: `int_contratos_repetidos`, `int_contratos_recadastro`,
-  `int_contratos_ramo`, `int_orgaos`.
+- `dbt/models/staging/`: `stg_contratos`, `stg_excecao_valor`,
+  `stg_conferencia_registro`.
+- `dbt/models/intermediate/`: `int_contratos_repetidos`, `int_contratos_grupo`,
+  `int_conferencia_registro`, `int_contratos_valor`, `int_contratos_ramo`, `int_orgaos`.
 - `dbt/models/marts/`: `mart_corte`, `mart_contrato`, `mart_ano`, `mart_orgao`,
   `mart_orgao_ano`, `mart_fornecedor`, `mart_fornecedor_ano`, `mart_home`,
   `mart_conferencia`.
@@ -142,14 +172,15 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
   pode escapar, e o teste das marts só conhece os sinais já vistos.
 - Num contrato com pessoa física, o nome de outra pessoa citada no texto (cônjuge,
   coproprietário) continua lá.
-- O recadastro é uma aproximação: sem número de documento legal comparável, o
-  registro continua contando.
+- O grupo é uma aproximação: sem documento ou edital comparável, o registro fica
+  sozinho e o saldo dele pode ser contado duas vezes.
+- Renovação que repete a data de assinatura original conta no ano dessa assinatura.
 - A amostra do ramo foi rotulada por um agente de IA, sem ver a resposta da regra, e
   ninguém a revisou. As regras foram ajustadas com ela. A primeira medida, antes do ajuste, foi de 84,2% no geral.
 
 ## Fora do escopo
 - Telas, rotas da API e texto da metodologia do site novo. O texto precisa dizer
-  que a regra do recadastro é uma aproximação.
+  que o grupo de renovações é uma aproximação.
 - Remover as marts antigas.
 
 ## Ver também

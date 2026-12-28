@@ -79,7 +79,7 @@ type Home struct {
 
 // Motivo explica, em uma frase, por que um registro não entra nas somas.
 type Motivo struct {
-	Codigo  string `json:"codigo" enum:"inativo,repetido,recadastro,em_conferencia,teste,em_edicao,sem_execucao,ata,depois_do_corte"`
+	Codigo  string `json:"codigo" enum:"inativo,repetido,em_dobro,em_conferencia,teste,em_edicao,sem_execucao,ata,depois_do_corte"`
 	Texto   string `json:"texto"`
 	Detalhe string `json:"detalhe,omitempty"`
 	Numero  string `json:"numero,omitempty" doc:"Outro registro do mesmo contrato"`
@@ -98,8 +98,10 @@ type Contrato struct {
 	RamoSlug      string   `json:"ramo_slug"`
 	Tipo          string   `json:"tipo" enum:"contrato,autorizacao,obra,ata"`
 	Assinatura    string   `json:"assinatura"`
-	ValorOriginal *float64 `json:"valor_original"`
-	ValorAtual    *float64 `json:"valor_atual" doc:"Em contrato recadastrado, o valor do registro mais recente"`
+	ValorOriginal *float64 `json:"valor_original" doc:"Como a fonte publica"`
+	ValorAtual    *float64 `json:"valor_atual"`
+	ValorNaSoma   *float64 `json:"valor_na_soma" doc:"O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número"`
+	OrigemValor   string   `json:"origem_valor" enum:"original,final,empenhado" doc:"De onde vem valor_na_soma"`
 	Diferenca     *float64 `json:"diferenca"`
 	LimiteAta     *float64 `json:"limite_ata"`
 	Fora          *Motivo  `json:"fora_das_somas,omitempty"`
@@ -107,30 +109,51 @@ type Contrato struct {
 	TextoOmitido  bool     `json:"texto_omitido" doc:"O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado"`
 }
 
+// RegistroDoContrato é outro número do mesmo contrato: renovação, aditivo, lote ou unidade.
+type RegistroDoContrato struct {
+	Numero        string   `json:"numero"`
+	Href          string   `json:"href"`
+	Assinatura    string   `json:"assinatura"`
+	Inicio        string   `json:"inicio"`
+	Fim           string   `json:"fim"`
+	ValorOriginal *float64 `json:"valor_original"`
+	ValorAtual    *float64 `json:"valor_atual"`
+	ValorNaSoma   *float64 `json:"valor_na_soma" doc:"Nulo quando o registro não conta"`
+}
+
+// Leitura é o que alguém leu na ficha oficial do contrato, com fonte e data.
+type Leitura struct {
+	Tipo  string `json:"tipo" enum:"empenhado,em_dobro,original,alteracao_unica"`
+	Texto string `json:"texto"`
+	Fonte string `json:"fonte"`
+	Data  string `json:"data"`
+}
+
 type Ficha struct {
 	Contrato
-	ObjetoCompleto string  `json:"objeto_completo"`
-	Modalidade     string  `json:"modalidade"`
-	Regime         string  `json:"regime_execucao"`
-	Local          string  `json:"local_execucao"`
-	Processo       string  `json:"processo"`
-	Edital         string  `json:"edital"`
-	Situacao       string  `json:"situacao"`
-	Sistema        string  `json:"sistema" enum:"SIGEF,SICOP"`
-	Inicio         string  `json:"inicio"`
-	Fim            string  `json:"fim"`
-	FimAtual       string  `json:"fim_atual"`
-	PessoaFisica   bool    `json:"pessoa_fisica"`
-	Recente        *Motivo `json:"registro_mais_recente,omitempty"`
-	DetalheOficial bool    `json:"detalhe_oficial" doc:"Falso quando o link leva à consulta geral do portal"`
-	Corte          Corte   `json:"corte"`
+	ObjetoCompleto string               `json:"objeto_completo"`
+	Modalidade     string               `json:"modalidade"`
+	Regime         string               `json:"regime_execucao"`
+	Local          string               `json:"local_execucao"`
+	Processo       string               `json:"processo"`
+	Edital         string               `json:"edital"`
+	Situacao       string               `json:"situacao"`
+	Sistema        string               `json:"sistema" enum:"SIGEF,SICOP"`
+	Inicio         string               `json:"inicio"`
+	Fim            string               `json:"fim"`
+	FimAtual       string               `json:"fim_atual"`
+	PessoaFisica   bool                 `json:"pessoa_fisica"`
+	Registros      []RegistroDoContrato `json:"outros_registros" nullable:"false" doc:"Outros números do mesmo contrato"`
+	Leitura        *Leitura             `json:"leitura,omitempty"`
+	DetalheOficial bool                 `json:"detalhe_oficial" doc:"Falso quando o link leva à consulta geral do portal"`
+	Corte          Corte                `json:"corte"`
 }
 
 type TotalLista struct {
 	Registros int64   `json:"registros"`
 	Contratos int64   `json:"contratos" doc:"Registros que entram na soma"`
 	Fora      int64   `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
-	Valor     float64 `json:"valor" doc:"Valor na assinatura, ou limite das atas"`
+	Valor     float64 `json:"valor" doc:"Soma do valor que conta, ou do limite das atas"`
 	Diferenca float64 `json:"diferenca"`
 }
 
