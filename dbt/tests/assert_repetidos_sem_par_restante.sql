@@ -21,6 +21,7 @@ with contratos as materialized (
         stg.vl_original > 10000
         and stg.tipo_instrumento <> 'ata'
         and not stg.fl_inativo
+        and not (stg.sistema_origem = 'SICOP' and (stg.fl_em_edicao or stg.fl_sem_execucao or stg.fl_teste))
         and not exists (
             select 1
             from {{ ref('int_contratos_repetidos') }} as repetidos

@@ -6,7 +6,10 @@
 --   total     ano do corte e o mesmo período do ano anterior
 --   faixa     contratos do ano por faixa de valor
 --   orgao     os dez órgãos com maior soma no ano
---   destaque  maior contrato e maior fornecedor do ano; maior aumento da base
+--   destaque  maior contrato e maior fornecedor do ano; maior aumento da base.
+--             O aumento que vem quase todo de uma alteração só, com pagamento
+--             muito abaixo do valor atual, fica na lista e não vira destaque
+-- vl_original é a soma do valor que conta (vl_conta de mart_contrato).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 with contratos as materialized (
@@ -23,10 +26,10 @@ anos as (
         contratos.ano_assinatura = corte.ano_corte - 1 and contratos.fl_mesmo_periodo as fl_ano_anterior,
         -- 100 mil exatos ficam na primeira faixa; 10 milhões exatos, na última
         case
-            when contratos.vl_original <= 100000 then 1
-            when contratos.vl_original < 1000000 then 2
-            when contratos.vl_original < 10000000 then 3
-            when contratos.vl_original >= 10000000 then 4
+            when contratos.vl_conta <= 100000 then 1
+            when contratos.vl_conta < 1000000 then 2
+            when contratos.vl_conta < 10000000 then 3
+            when contratos.vl_conta >= 10000000 then 4
         end as ordem_faixa
     from contratos
     cross join {{ ref('mart_corte') }} as corte
@@ -41,10 +44,10 @@ total as (
         'todos' as chave,
         'Todos os contratos' as rotulo,
         count(*) filter (where fl_ano) as qt_contratos,
-        sum(vl_original) filter (where fl_ano) as vl_original,
+        sum(vl_conta) filter (where fl_ano) as vl_original,
         count(*) filter (where fl_ano_anterior) as qt_ano_anterior,
-        sum(vl_original) filter (where fl_ano_anterior) as vl_ano_anterior,
-        round((percentile_cont(0.5) within group (order by vl_original) filter (where fl_ano))::numeric, 2)
+        sum(vl_conta) filter (where fl_ano_anterior) as vl_ano_anterior,
+        round((percentile_cont(0.5) within group (order by vl_conta) filter (where fl_ano))::numeric, 2)
             as vl_mediana
     from anos
 
@@ -58,9 +61,9 @@ faixas as (
         limites.chave,
         limites.rotulo,
         count(*) filter (where anos.fl_ano) as qt_contratos,
-        coalesce(sum(anos.vl_original) filter (where anos.fl_ano), 0) as vl_original,
+        coalesce(sum(anos.vl_conta) filter (where anos.fl_ano), 0) as vl_original,
         count(*) filter (where anos.fl_ano_anterior) as qt_ano_anterior,
-        coalesce(sum(anos.vl_original) filter (where anos.fl_ano_anterior), 0) as vl_ano_anterior
+        coalesce(sum(anos.vl_conta) filter (where anos.fl_ano_anterior), 0) as vl_ano_anterior
     from (
         values
         (1, 'ate-100-mil', 'Até R$ 100 mil'),
@@ -78,14 +81,14 @@ orgaos as (
     select
         'orgao' as bloco,
         row_number() over (
-            order by sum(vl_original) filter (where fl_ano) desc nulls last, cod_unidade_gestora
+            order by sum(vl_conta) filter (where fl_ano) desc nulls last, cod_unidade_gestora
         ) as ordem,
         cod_unidade_gestora as chave,
         max(nm_orgao) as rotulo,
         count(*) filter (where fl_ano) as qt_contratos,
-        sum(vl_original) filter (where fl_ano) as vl_original,
+        sum(vl_conta) filter (where fl_ano) as vl_original,
         count(*) filter (where fl_ano_anterior) as qt_ano_anterior,
-        coalesce(sum(vl_original) filter (where fl_ano_anterior), 0) as vl_ano_anterior,
+        coalesce(sum(vl_conta) filter (where fl_ano_anterior), 0) as vl_ano_anterior,
         max(slug_orgao) as slug_orgao
     from anos
     group by cod_unidade_gestora
@@ -98,12 +101,12 @@ maior_contrato as (
         cod_unidade_gestora || '|' || nu_contrato as chave,
         nm_contratado as rotulo,
         1 as qt_contratos,
-        vl_original,
+        vl_conta as vl_original,
         slug_orgao,
         slug_contrato
     from anos
-    where fl_ano and vl_original is not null
-    order by vl_original desc, nu_contrato asc
+    where fl_ano and vl_conta is not null
+    order by vl_conta desc, nu_contrato asc
     limit 1
 
 ),
@@ -134,7 +137,7 @@ maior_aumento as (
         slug_orgao,
         slug_contrato
     from anos
-    where vl_diferenca > 0
+    where vl_diferenca > 0 and not fl_alteracao_unica
     order by vl_diferenca desc, nu_contrato asc
     limit 1
 

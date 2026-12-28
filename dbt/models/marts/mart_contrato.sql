@@ -7,7 +7,8 @@
         {'columns': ['slug_ramo', 'ano_assinatura']},
         {'columns': ['cod_fornecedor']},
         {'columns': ['motivo_fora']},
-        {'columns': ['ano_assinatura', 'vl_original']}
+        {'columns': ['cod_grupo']},
+        {'columns': ['ano_assinatura', 'vl_conta']}
     ],
     post_hook=["{{ indice_de_busca('texto_busca') }}", "analyze {{ this }}"]
 ) }}
@@ -20,10 +21,17 @@
 -- ordem abaixo (spec 053). É o que a aba "Fora da soma" lista. Em ata fica nulo:
 -- ela tem filtro próprio.
 --
--- vl_original é a medida oficial entre anos. Ata de registro de preços é limite
--- de compra, não gasto: seu valor fica só em vl_limite_ata.
--- vl_diferenca é quanto o contrato mudou. No recadastro, só o registro principal
--- tem diferença, medida contra vl_atual_recente (ver int_contratos_recadastro).
+-- vl_original é o que a fonte publica. vl_conta é o que as somas usam, com a
+-- origem em origem_valor (ver int_contratos_valor):
+--   original   quase todos
+--   final      encerrado que passou o saldo para outro registro do contrato
+--   empenhado  aberto que passou o contrato adiante, conferido um a um
+-- Ata de registro de preços é limite de compra, não gasto: seu valor fica só em
+-- vl_limite_ata.
+-- Todo registro conta no ano da assinatura que a fonte informa, também a renovação
+-- e o aditivo com número próprio: o contrato passa a valer na assinatura.
+-- vl_diferenca compara o original e o atual do mesmo registro. É nula em quem
+-- passou o contrato adiante: ali a diferença é saldo, não redução.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 with contratos as (
@@ -33,18 +41,34 @@ with contratos as (
         repetidos.nu_contrato is not null as fl_repetido_outro_sistema,
         repetidos.cod_unidade_gestora_sicop,
         repetidos.nu_contrato_sicop,
-        coalesce(recadastro.fl_recadastrado, false) as fl_recadastrado,
-        recadastro.nu_contrato is not null as fl_em_grupo_de_recadastro,
-        recadastro.nu_contrato_principal,
-        recadastro.nu_contrato_recente,
-        recadastro.vl_atual_recente
+        grupo.cod_grupo,
+        valor.vl_conta as vl_conta_conferido,
+        coalesce(valor.origem_valor, 'original') as origem_valor,
+        valor.nu_contrato_seguinte,
+        coalesce(conferencia.tipo = 'em_dobro', false) as fl_em_dobro,
+        case when conferencia.tipo = 'em_dobro' then conferencia.nu_contrato_relacionado end as nu_contrato_principal,
+        coalesce(conferencia.tipo = 'alteracao_unica', false) as fl_alteracao_unica,
+        lista.nu_contrato is not null and conferencia.nu_contrato is null as fl_conferencia_vencida
     from {{ ref('stg_contratos') }} as stg
     left join {{ ref('int_contratos_repetidos') }} as repetidos
         on stg.cod_unidade_gestora = repetidos.cod_unidade_gestora
         and stg.nu_contrato = repetidos.nu_contrato
-    left join {{ ref('int_contratos_recadastro') }} as recadastro
-        on stg.cod_unidade_gestora = recadastro.cod_unidade_gestora
-        and stg.nu_contrato = recadastro.nu_contrato
+    left join {{ ref('int_contratos_grupo') }} as grupo
+        on stg.cod_unidade_gestora = grupo.cod_unidade_gestora
+        and stg.cod_gestao is not distinct from grupo.cod_gestao
+        and stg.nu_contrato = grupo.nu_contrato
+    left join {{ ref('int_contratos_valor') }} as valor
+        on stg.cod_unidade_gestora = valor.cod_unidade_gestora
+        and stg.cod_gestao is not distinct from valor.cod_gestao
+        and stg.nu_contrato = valor.nu_contrato
+    left join {{ ref('stg_conferencia_registro') }} as lista
+        on stg.cod_unidade_gestora = lista.cod_unidade_gestora
+        and stg.cod_gestao is not distinct from lista.cod_gestao
+        and stg.nu_contrato = lista.nu_contrato
+    left join {{ ref('int_conferencia_registro') }} as conferencia
+        on stg.cod_unidade_gestora = conferencia.cod_unidade_gestora
+        and stg.cod_gestao is not distinct from conferencia.cod_gestao
+        and stg.nu_contrato = conferencia.nu_contrato
 
 ),
 
@@ -56,19 +80,22 @@ com_valores as (
         case when contratos.tipo_instrumento <> 'ata' then contratos.vl_atual end as vl_atual_contrato,
         case when contratos.tipo_instrumento = 'ata' then contratos.vl_original end as vl_limite_ata,
         case
+            when contratos.tipo_instrumento <> 'ata' then coalesce(contratos.vl_conta_conferido, contratos.vl_original)
+        end as vl_conta,
+        case
             when
                 contratos.tipo_instrumento = 'ata'
-                or contratos.fl_recadastrado
+                or contratos.fl_em_dobro
+                or contratos.origem_valor <> 'original'
                 or coalesce(contratos.fl_valor_suspeito, false)
                 then null
-            when contratos.fl_em_grupo_de_recadastro then contratos.vl_atual_recente - contratos.vl_original
             else contratos.vl_atual - contratos.vl_original
         end as vl_diferenca,
         case
             when contratos.tipo_instrumento = 'ata' then null
             when contratos.fl_inativo then 'inativo'
             when contratos.fl_repetido_outro_sistema then 'repetido'
-            when contratos.fl_recadastrado then 'recadastro'
+            when contratos.fl_em_dobro then 'em_dobro'
             when contratos.fl_valor_suspeito then 'em_conferencia'
             when contratos.fl_teste then 'teste'
             when contratos.fl_em_edicao then 'em_edicao'
@@ -130,8 +157,9 @@ select
     contratos.vl_original_contrato as vl_original,
     contratos.vl_atual_contrato as vl_atual,
     contratos.vl_limite_ata,
-    contratos.vl_atual_recente,
     contratos.vl_diferenca,
+    contratos.vl_conta,
+    contratos.origem_valor,
 
     -- Datas
     contratos.dt_assinatura,
@@ -141,6 +169,11 @@ select
     contratos.dt_fim_atual,
     contratos.dt_inclusao,
 
+    -- Outros registros do mesmo contrato
+    contratos.cod_grupo,
+    contratos.nu_contrato_seguinte,
+    contratos.nu_contrato_principal,
+
     -- Marcações
     contratos.tipo_instrumento <> 'ata' and contratos.motivo_fora is null as fl_conta_no_total,
     contratos.motivo_fora,
@@ -149,16 +182,20 @@ select
     contratos.fl_repetido_outro_sistema,
     contratos.cod_unidade_gestora_sicop as cod_unidade_gestora_outro_sistema,
     contratos.nu_contrato_sicop as nu_contrato_outro_sistema,
-    contratos.fl_recadastrado,
-    contratos.nu_contrato_principal,
-    contratos.nu_contrato_recente,
+    contratos.fl_em_dobro,
+    contratos.fl_alteracao_unica,
     coalesce(contratos.fl_valor_suspeito, false) as fl_valor_suspeito,
-    coalesce(contratos.fl_reconferir, false) as fl_reconferir,
+    coalesce(contratos.fl_reconferir, false) or contratos.fl_conferencia_vencida as fl_reconferir,
     coalesce(contratos.fl_em_edicao, false) as fl_em_edicao,
     coalesce(contratos.fl_sem_execucao, false) as fl_sem_execucao,
     contratos.fl_aditivo_inconsistente,
 
-    contratos.texto_busca
+    contratos.texto_busca,
+
+    -- Lidas só pela versão anterior da API, para a troca não derrubar o site.
+    -- Saem quando ela sair de produção.
+    null::numeric as vl_atual_recente,
+    null::text as nu_contrato_recente
 from com_valores as contratos
 inner join {{ ref('int_orgaos') }} as orgaos
     on contratos.cod_unidade_gestora = orgaos.cod_unidade_gestora

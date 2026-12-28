@@ -1,4 +1,4 @@
--- Todo registro está em um lugar só (spec 053): fora da soma, ata, assinado
+-- Todo registro está em um lugar só (spec 053): fora da soma, ata, com data
 -- depois do corte ou contado. A soma das quatro partes é o total de registros.
 
 with partes as (

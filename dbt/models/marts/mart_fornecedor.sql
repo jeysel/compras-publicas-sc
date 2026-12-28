@@ -42,7 +42,7 @@ somas as (
     select
         cod_fornecedor,
         count(*) as qt_contratos,
-        sum(vl_original) as vl_original,
+        sum(vl_conta) as vl_original,
         count(distinct cod_unidade_gestora) as qt_orgaos,
         min(dt_assinatura) as dt_primeira_assinatura
     from totais

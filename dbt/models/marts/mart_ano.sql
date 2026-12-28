@@ -19,10 +19,10 @@ select
     ano_assinatura as ano,
     tipo_instrumento,
     count(*) as qt_contratos,
-    sum(vl_original) as vl_original,
+    sum(vl_conta) as vl_original,
     sum(vl_limite_ata) as vl_limite_ata,
     count(*) filter (where fl_mesmo_periodo) as qt_mesmo_periodo,
-    sum(vl_original) filter (where fl_mesmo_periodo) as vl_original_mesmo_periodo,
+    sum(vl_conta) filter (where fl_mesmo_periodo) as vl_original_mesmo_periodo,
     fl_incompleto
 from contratos
 group by ano_assinatura, tipo_instrumento, fl_incompleto
