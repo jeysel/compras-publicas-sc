@@ -1,0 +1,249 @@
+# Spec 055 — Empenhado e pago por contrato e por ano
+
+## Tipo
+[x] Nova feature  [ ] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
+
+## Status
+[x] draft  [ ] em implementação  [ ] implementado  [ ] arquivado
+
+A prova com dados reais (fase 1) está feita. As fases 2 a 4 dependem de aprovação.
+
+## Resumo
+Mostrar, ao lado do valor contratado, quanto foi pago em cada contrato e quanto foi
+empenhado em cada ano. O total executado é o pago. O empenhado aparece ano a ano, com o
+rótulo "Empenhado no ano", e nunca é somado entre anos.
+
+## Conceitos
+Etapas da despesa pública, na Lei 4.320/1964:
+
+- **Empenho:** reserva o orçamento para a despesa.
+- **Liquidação:** confere a entrega do bem ou do serviço.
+- **Pagamento:** envia o dinheiro ao credor.
+
+O empenho pode ser feito na licitação ou no contrato e se repete a cada exercício. É o
+funcionamento normal: um contrato de cinco anos tem empenhos nos cinco. Por isso, a soma dos
+anos não é uma medida do contrato: a parte de um ano que não foi usada pode ser cancelada e
+empenhada de novo no ano seguinte.
+
+**Restos a pagar** são despesas empenhadas em um ano e não pagas até 31 de dezembro. O
+pagamento feito depois conta no ano em que foi pago.
+
+## Fontes, avaliadas em 28/12/2026
+
+| Dado | Fonte | Período | Situação |
+|---|---|---|---|
+| Empenhado | dados.sc.gov.br/dataset/empenhos | 2021 a 31/08/2026 | Um CSV por ano. Os seis foram lidos |
+| Empenhado | Portal da Transparência, documentos, visão empenho | antes de 2021 e depois de agosto de 2026 | Um CSV por mês. Lidos janeiro de 2016 e de 2020 |
+| Pago | Portal da Transparência, documentos, visão pagamento | todos | Um CSV por mês. Lidos janeiro de 2016, 2018, 2020 e 2022 e dezembro de 2026 até o dia 24 |
+| Contratos | dados.sc.gov.br/dataset/contratos | todos | A página diz que não inclui a Secretaria da Saúde: conferir antes de usar |
+
+Os Dados Abertos têm licença CC BY: citar a fonte.
+
+A consulta do portal ficou sem resposta em parte do dia 28/12/2026 e depois voltou.
+
+## Resultado da prova
+
+Os empenhos foram comparados com a cópia completa da base de contratos, de 107.630 registros.
+"Acha o contrato" quer dizer que a unidade gestora e o número são iguais.
+
+### Empenhos ligados a contratos do SIGEF
+
+| Ano | Linhas | Valor (R$ mi) | Contratos | Acha o contrato |
+|---|---|---|---|---|
+| 2021 | 30.119 | 2.038,5 | 6.519 | 100% |
+| 2022 | 33.678 | 3.046,0 | 7.921 | 100% |
+| 2023 | 31.013 | 2.982,4 | 7.832 | 100% |
+| 2024 | 30.329 | 3.207,4 | 8.158 | 100% |
+| 2025 | 37.184 | 3.853,6 | 10.398 | 100% |
+| 2026, até 31/08 | 24.635 | 4.050,2 | 9.118 | 100% |
+
+A raiz do documento do credor é igual à do contratado em todas as linhas, menos 16: 11 em
+2023, 3 em 2025 e 2 em 2026. O site mostra contratos assinados desde 2016. Eles são 97,1% das
+linhas em 2021 e 99,3% em 2026; as outras são de contratos mais antigos.
+
+### Empenhos ligados a obras do SICOP
+
+| Ano | Linhas | Valor (R$ mi) | Acha, em linhas | Acha, em valor | Com a regra da outra unidade, em linhas | Em valor |
+|---|---|---|---|---|---|---|
+| 2021 | 3.970 | 720,5 | 87,8% | 90,4% | 93,6% | 94,1% |
+| 2022 | 6.899 | 1.822,0 | 93,9% | 93,7% | 95,8% | 96,3% |
+| 2023 | 5.678 | 1.197,2 | 94,3% | 97,0% | 96,2% | 99,6% |
+| 2024 | 5.594 | 2.043,0 | 98,0% | 99,0% | 99,8% | 100% |
+| 2025 | 6.712 | 2.684,1 | 97,6% | 98,7% | 98,7% | 99,7% |
+| 2026, até 31/08 | 4.533 | 2.220,4 | 91,9% | 79,7% | 92,9% | 92,2% |
+
+Parte das obras é empenhada em uma unidade gestora e contratada em outra. A regra da outra
+unidade (R14) usa o número da obra quando ele existe em uma só unidade da base e a raiz do
+documento do credor é a mesma. O que sobra é quase todo de obras que não estão na base de
+contratos.
+
+### Empenhos sem número de contrato
+
+| Modalidade informada | Linhas | Valor (R$ mi) |
+|---|---|---|
+| Licitação (pregão, concorrência, tomada de preços, convite, concurso e outras) | 164.464 | 8.059,4 |
+| Dispensa e inexigibilidade | 78.216 | 8.483,4 |
+| "Não aplicável" e suprimento de fundos | 484.196 | 184.032,6 |
+| *Com número de contrato, para comparar* | 220.340 | 29.864,5 |
+
+São somas de 2021 a 31/08/2026, usadas só para medir o tamanho do grupo. Por ano, as linhas com
+modalidade de licitação e sem contrato:
+
+| Ano | Linhas | Valor (R$ mi) |
+|---|---|---|
+| 2021 | 28.608 | 1.439,0 |
+| 2022 | 28.252 | 1.460,7 |
+| 2023 | 27.937 | 1.156,7 |
+| 2024 | 29.872 | 1.485,5 |
+| 2025 | 30.350 | 1.468,3 |
+| 2026, até 31/08 | 19.445 | 1.049,2 |
+
+O arquivo não diz quais dessas linhas são de contratos. Uma compra licitada também pode ser
+feita sem contrato, só com a nota de empenho.
+
+### Amostras do Portal da Transparência
+
+O número do contrato já vem preenchido em 2016.
+
+| Arquivo | Linhas | Com contrato do SIGEF | Acha | Com obra do SICOP | Acha |
+|---|---|---|---|---|---|
+| Pagamentos, 01/2016 | 31.894 | 31,4% | 100% | 4,3% | 73,9% |
+| Pagamentos, 01/2018 | 54.497 | 28,5% | 100% | 2,0% | 85,3% |
+| Pagamentos, 01/2020 | 53.741 | 20,5% | 94,5% | 1,4% | 45,8% |
+| Pagamentos, 01/2022 | 49.274 | 22,7% | 91,9% | 3,2% | 97,1% |
+| Empenhos, 01/2016 | 7.856 | 16,0% | 100% | 11 linhas | 72,7% |
+| Empenhos, 01/2020 | 9.670 | 20,0% | 100% | 103 linhas | 91,3% |
+
+Nos pagamentos de 2020 e de 2022, as linhas do SIGEF que faltavam (604 e 910) acham o contrato
+pela unidade gestora do empenho original, e o resultado chega a 100%. O percentual do SICOP é
+sem a regra da outra unidade.
+
+No arquivo de pagamentos de 1º a 24/12/2026, o pago é a soma de "Líquido", "Retenção" e
+"Estorno", que vem negativo. No contrato 2026CT008360, essa soma é igual ao "Valor Pago" da
+ficha oficial (R$ 583.999,96).
+
+### Comparação com as fichas oficiais
+
+Foram 160 contratos do SIGEF assinados desde 2021, encerrados e com fim até 31/08/2026, com a
+ficha lida em 28/12/2026.
+
+- A escolha não foi por sorteio: são fichas lidas em conferências anteriores do site.
+- Nas 160 fichas, o empenhado é igual ao pago.
+- A soma dos arquivos anuais de empenho é igual à ficha em 42 contratos, maior em 118 e menor em
+  nenhum. No conjunto, são R$ 2.250,6 milhões nos arquivos e R$ 2.140,3 milhões nas fichas.
+- No contrato 2021CT000724, da unidade gestora 450001, o arquivo de 2021 traz R$ 14,60 milhões,
+  e os seguintes não têm nenhuma linha. A ficha traz R$ 12,86 milhões.
+
+A diferença é compatível com a fonte: o arquivo registra o que foi empenhado em cada ano, e não traz o
+cancelamento posterior de restos a pagar. É por isso que o site não soma os anos.
+
+## Requirements (EARS)
+
+### Coleta
+- R1: THE SYSTEM SHALL baixar os arquivos por um subcomando do `ingest`, executado na
+  máquina de quem opera, e nunca no cluster.
+- R2: THE SYSTEM SHALL preferir os Dados Abertos e usar o Portal da Transparência só para o
+  que eles não cobrem.
+- R3: THE SYSTEM SHALL fazer um pedido por vez, um mês por arquivo no portal, com pausa de
+  pelo menos 5 segundos.
+- R4: WHEN um arquivo já baixado e validado existir, THE SYSTEM SHALL pular o download, para
+  poder parar e continuar depois.
+- R5: IF o servidor demorar mais de 10 minutos ou responder 5xx, THEN THE SYSTEM SHALL tentar
+  de novo até três vezes, com espera crescente, e depois registrar o mês como pendente.
+- R6: IF o servidor responder 401, 403, 429 ou 444, ou pedir verificação humana, THEN THE
+  SYSTEM SHALL parar tudo e avisar. Nunca contornar.
+- R7: THE SYSTEM SHALL guardar endereço, data do download, tamanho e hash de cada arquivo.
+  Os arquivos ficam fora do repositório.
+
+### Carga
+- R8: THE SYSTEM SHALL gravar só o agregado por mês, unidade gestora, contrato, etapa (empenho ou
+  pagamento) e tipo de documento, com valor e quantidade.
+- R9: THE SYSTEM SHALL NOT gravar histórico, observações, nome nem documento do credor. Linhas
+  sem contrato são só contadas, por modalidade.
+- R10: WHEN um período for carregado de novo, THE SYSTEM SHALL substituir o período inteiro
+  em uma única transação.
+- R11: IF faltar coluna obrigatória, houver linha com número de colunas diferente ou data fora
+  do período, THEN THE SYSTEM SHALL recusar o arquivo sem alterar nada.
+- R12: THE SYSTEM SHALL ler o arquivo em fluxo, com até 256 MiB de memória.
+
+### Modelo
+- R13: THE SYSTEM SHALL ligar os documentos ao contrato por unidade gestora e número. Os
+  arquivos não trazem a gestão. Se não achar, usa a unidade gestora do empenho original. Se o
+  mesmo par existir em duas gestões, fica sem ligação e é contado.
+- R14: WHERE a obra do SICOP não for achada na unidade gestora do documento, THE SYSTEM SHALL
+  ligá-la pelo número só quando ele existir em uma única unidade da base e a raiz do documento
+  do credor for a do contratado. A comparação é feita na carga, e o documento não é gravado.
+  Os outros casos ficam sem ligação e são contados.
+- R15: WHERE uma obra estiver nos dois sistemas, THE SYSTEM SHALL reunir os documentos dos dois
+  números.
+- R16: THE SYSTEM SHALL calcular o pago como Líquido + Retenção + Estorno, e o empenhado no ano
+  como Emissão + Reforço + Anulação + Estorno, com os sinais do arquivo.
+- R17: THE SYSTEM SHALL guardar o empenhado sempre com o ano. Nenhuma tabela, resposta da API
+  ou CSV traz a soma de anos do empenhado, nem por contrato nem por ano de assinatura.
+- R18: THE SYSTEM SHALL guardar, por etapa, os meses carregados. Mês faltante no meio do
+  período é erro de teste.
+- R19: THE SYSTEM SHALL manter as somas do site como estão hoje. Empenhado e pago nunca são
+  somados ao contratado.
+- R20: THE SYSTEM SHALL listar, para conferência interna, contrato fora da soma que tenha
+  pagamento. A lista não muda nenhum número.
+
+### Telas
+- R21: THE SYSTEM SHALL publicar as telas só depois que os pagamentos estiverem carregados.
+  Empenhado sozinho não vai ao ar.
+- R22: Na ficha, THE SYSTEM SHALL mostrar valor na assinatura, valor atual e total pago, e uma
+  tabela com gráfico, por ano, de "Empenhado no ano" e "Pago no ano". Só a coluna do pago tem
+  total.
+- R23: No ano, THE SYSTEM SHALL mostrar "Contratos assinados em AAAA", com o contratado e o pago
+  até a data dos dados, sempre dos mesmos contratos. Se mostrar o empenhado, é por exercício,
+  com o rótulo "Empenhado no ano" e sem total.
+- R24: WHERE o período carregado não cobrir a vida toda do contrato, THE SYSTEM SHALL escrever o
+  período coberto ("Pago de MM/AAAA a MM/AAAA") e não mostrar o valor como total. No resumo do
+  ano, só entram anos com cobertura completa.
+- R25: WHERE o pago for maior que o valor na assinatura ou que o atual, THE SYSTEM SHALL mostrar
+  os valores, sem comentário nem destaque.
+- R26: IF não houver documento, THEN THE SYSTEM SHALL mostrar "Nenhum pagamento encontrado no
+  período", sem concluir que nada foi pago.
+- R27: THE SYSTEM SHALL aplicar as proteções atuais a contratos com texto omitido e a pessoas
+  físicas.
+- R28: Na Metodologia, THE SYSTEM SHALL explicar as três etapas da despesa, por que o empenho se
+  repete a cada ano, por que os anos do empenhado não são somados e os limites desta spec.
+
+## Fases
+1. **Prova:** feita. Resultado acima.
+2. **Download completo:** pagamentos de 2016 em diante e empenhos dos meses que os Dados Abertos
+   não cobrem.
+3. **Carga, modelo, API e telas**, com staging e conferência. O empenhado e o pago vão ao ar
+   juntos.
+4. **Atualização:** recarregar os dois últimos meses a cada rodada. Avaliar o CSV diário de
+   contratos dos Dados Abertos no lugar do download manual, comparando os dois na mesma data.
+
+## Casos de borda
+- Pagamento de 2026 pode ser de empenho de 2025 (restos a pagar). Conta no ano em que foi pago, e
+  por isso o pago de um ano pode ser maior que o empenhado do mesmo ano.
+- O mesmo documento de pagamento aparece em várias linhas. O número sozinho não serve para
+  eliminar repetição.
+- Estorno ou anulação pode deixar o mês negativo. É válido.
+- Os arquivos dos Dados Abertos usam aspas simples e UTF-8. Os do portal usam aspas duplas e
+  Latin-1.
+
+## Limites conhecidos
+- **Empenho ligado só à licitação:** pode vir sem o número do contrato e, por isso, não aparece
+  na ficha. De 2021 a agosto de 2026, 164.464 linhas (R$ 8.059,4 milhões) têm modalidade de
+  licitação e não têm contrato. Não se sabe quantas são de contratos.
+- **Cancelamento posterior:** o cancelamento de restos a pagar em ano seguinte não aparece nos
+  arquivos anuais de empenho.
+- **Obras:** parte dos documentos do SICOP traz um número que não está na base de contratos.
+- Empenhado é valor reservado. Não quer dizer entregue nem pago.
+- Pagamentos com contrato do SIGEF ou do SICOP foram 11% do valor do arquivo de dezembro de
+  2026. O site não pode apresentar esse número como tudo que o Estado pagou nem como tudo que
+  uma empresa recebeu.
+
+## Fora do escopo
+- Liquidado.
+- Folha, diárias, tributos, convênios e emendas.
+- Pagamentos a pessoas físicas sem contrato.
+
+## Ver também
+- [[021-levantamento-outliers-valor-extremo]] — valor original
+- [[051-modelo-dados-site-novo]] — modelo de dados
+- [[052-site-por-pergunta]] — site por pergunta

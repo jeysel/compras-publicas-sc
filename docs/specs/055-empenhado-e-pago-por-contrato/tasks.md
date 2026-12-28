@@ -1,0 +1,77 @@
+# Tasks — Spec 055 (empenhado e pago por contrato e por ano)
+
+Status: [x] draft  [ ] aprovado  [ ] em execução  [ ] concluído
+
+A fase 1 está feita. As tarefas T4 em diante só começam com a spec aprovada.
+
+### T1 — Prova: arquivos de empenho dos Dados Abertos
+Nível: baixo (só leitura, arquivos fora do repositório).
+Caminhos: nenhum.
+Aceite:
+- [x] Seis arquivos anuais (2021 a 31/08/2026) baixados, um por vez, com endereço, data, tamanho e hash.
+- [x] 947.216 linhas com 34 colunas; nenhuma malformada e nenhuma com data fora do ano.
+- [x] Emissão e Reforço vêm positivos; Anulação e Estorno vêm negativos.
+- [x] Secretaria da Saúde presente nos seis anos.
+
+### T2 — Prova: cruzamento com a base completa
+Nível: baixo (só leitura).
+Caminhos: nenhum.
+Aceite:
+- [x] Casamento por ano, separado em SIGEF e SICOP, com a base de 107.630 registros.
+- [x] Raiz do documento do credor comparada com a do contratado.
+- [x] Obras empenhadas em outra unidade gestora medidas.
+- [x] Linhas com modalidade de licitação e sem contrato medidas, por ano.
+- [x] Soma dos arquivos comparada com 160 fichas oficiais de contratos encerrados.
+
+### T3 — Prova: amostras do Portal da Transparência
+Nível: baixo (um pedido por vez).
+Caminhos: nenhum.
+Aceite:
+- [x] Pagamentos de janeiro de 2016, 2018, 2020 e 2022 e empenhos de janeiro de 2016 e 2020 lidos.
+- [x] Número do contrato preenchido desde 2016.
+- [x] Casamento medido, com e sem a unidade gestora do empenho original.
+
+### T4 — Coleta (R1 a R7)
+Nível: médio.
+Caminhos: `ingest/`.
+Aceite:
+- [ ] O subcomando baixa um mês por vez, pula o que já foi validado e continua de onde parou.
+- [ ] Teste com servidor local: 5xx tenta de novo até três vezes; 401, 403, 429 e 444 param tudo.
+- [ ] Nenhum arquivo baixado aparece em `git status`.
+
+### T5 — Carga (R8 a R12)
+Nível: alto (tabelas novas no banco).
+Caminhos: `ingest/`, scripts de criação das tabelas.
+Aceite:
+- [ ] Carregar o mesmo período duas vezes dá o mesmo resultado.
+- [ ] Arquivo com coluna ausente, linha malformada ou data fora do período é recusado, e o banco não muda.
+- [ ] As tabelas não têm coluna de nome, documento, histórico nem observação.
+- [ ] Memória máxima de 256 MiB medida no maior arquivo.
+
+### T6 — Modelo (R13 a R20)
+Nível: alto.
+Caminhos: `dbt/`.
+Aceite:
+- [ ] Total carregado = total ligado + total sem ligação, por etapa e por ano.
+- [ ] Mês faltante no meio do período faz o teste falhar.
+- [ ] Todas as linhas de empenhado têm ano, e nenhum modelo soma os anos.
+- [ ] As somas atuais do site ficam iguais antes e depois.
+- [ ] Pago comparado com as fichas oficiais já lidas, com as diferenças listadas.
+- [ ] `dbt run` medido com os limites do Job, em até 300 segundos.
+
+### T7 — API e telas (R21 a R28)
+Nível: médio.
+Caminhos: `api/`, `web/`.
+Aceite:
+- [ ] Sem pagamentos carregados, a ficha e o ano não mostram empenhado nem pago.
+- [ ] A coluna "Empenhado no ano" não tem total na tela, na API nem no CSV.
+- [ ] Contrato com período incompleto mostra o período coberto, sem total.
+- [ ] A Metodologia traz as três etapas da despesa e os limites da spec.
+- [ ] Telas conferidas em 390 e 1.280 pixels, nos temas claro e escuro.
+
+### T8 — Publicação
+Nível: alto (produção).
+Caminhos: `deploy/`.
+Aceite:
+- [ ] Aprovação registrada no PR, backup, `dbt run` e `dbt test` sem falha.
+- [ ] Empenhado e pago vão ao ar juntos, conferidos no endereço público.
