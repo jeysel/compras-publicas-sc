@@ -1,0 +1,93 @@
+{{ define "conteudo" }}
+<header class="abertura">
+  <h1>Como foi feito</h1>
+  <p class="chamada">Do requisito à tela: arquitetura, papel da pessoa e dos agentes de IA, testes, decisões registradas e limites conhecidos.</p>
+</header>
+<div class="artigo artigo-largo">
+<section>
+  <h2>O problema</h2>
+  <div class="prosa">
+    <p>O Portal da Transparência de Santa Catarina publica os contratos do Governo do Estado em um arquivo com 51 colunas. Uma soma simples desse arquivo erra: a mesma obra aparece em dois sistemas, um contrato ganha número novo a cada exercício, atas de registro de preço parecem gasto e alguns valores não combinam com o próprio objeto.</p>
+    <p>O projeto trata esses casos com regras escritas e testadas, e mostra o resultado em páginas que respondem a uma pergunta cada: quanto foi contratado, quem compra, quem fornece e o que mudou.</p>
+  </div>
+</section>
+
+<section>
+  <h2>Papel da pessoa e dos agentes</h2>
+  <p class="prosa"><strong>Especificação e revisão de Jeysel Pacheco Bastos, com implementação por agentes de IA.</strong></p>
+  <div class="duas-colunas">
+    <div>
+      <h3>Pessoa</h3>
+      <ul>
+        <li>Define o problema, as prioridades e as regras do projeto, registradas em <code>docs/memory/constitution.md</code>.</li>
+        <li>Revisa as specs e aprova decisões de arquitetura.</li>
+        <li>Define a regra de conferência dos destaques e autoriza cada publicação.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Agentes de IA</h3>
+      <ul>
+        <li>Escrevem specs com requisitos verificáveis, ligados aos testes.</li>
+        <li>Implementam em Go, SQL com dbt, HTML, CSS e TypeScript.</li>
+        <li>Conferem os destaques na página do contrato no portal, no Diário Oficial ou em notícia da licitação.</li>
+        <li>Rodam testes e mantêm a documentação em dia.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>Arquitetura</h2>
+  <ol class="fluxo">
+    <li><span class="nota">1. Origem</span><strong>Portal da Transparência</strong><span>Arquivo CSV oficial, com dados do SIGEF e do SICOP.</span></li>
+    <li><span class="nota">2. Ingestão</span><strong>Programa em Go</strong><span>Valida o cabeçalho e grava em <code>raw.contratos</code> por chave, sem duplicar nem apagar histórico.</span></li>
+    <li><span class="nota">3. Modelagem</span><strong>PostgreSQL e dbt</strong><span>Camadas <code>staging</code>, <code>intermediate</code> e <code>marts</code>, com testes em cada uma.</span></li>
+    <li><span class="nota">4. API</span><strong>Go, com OpenAPI</strong><span>Lê só as marts. Consultas em SQL escrito à mão, com cache curto em memória.</span></li>
+    <li><span class="nota">5. Telas</span><strong>HTML, CSS e TypeScript</strong><span>Embutidos no mesmo binário da API. Sem framework e sem biblioteca de gráficos.</span></li>
+  </ol>
+  <p class="prosa">São duas imagens Docker: uma roda a ingestão e o dbt, outra serve a API e as páginas. A publicação é feita por GitHub Actions e Argo CD em um cluster k3s, primeiro no ambiente de teste.</p>
+</section>
+
+<section>
+  <h2>Uma spec, do requisito à tela</h2>
+  <p class="prosa">A <a href="https://github.com/jeysel/compras-publicas-sc/blob/main/docs/specs/045-correcao-evolucao-anual-home/spec.md">spec 045</a> corrigiu um erro real: o gráfico anual da página inicial somava cada contrato três vezes.</p>
+  <ol class="passos">
+    <li><strong>Requisito.</strong> Somar cada contrato uma única vez e recusar, com erro 422, uma visão que não existe.</li>
+    <li><strong>Modelo dbt.</strong> <a href="https://github.com/jeysel/compras-publicas-sc/blob/main/dbt/models/marts/mart_contratos_temporal.sql"><code>mart_contratos_temporal</code></a> guarda na coluna <code>tp_recorte</code> se a linha é do total geral, de um órgão ou de uma modalidade. As três visões reúnem os mesmos contratos.</li>
+    <li><strong>API.</strong> <code>/api/v1/contratos-temporal</code> ganhou o filtro <code>tp_recorte</code>, com teste de integração para o valor inválido.</li>
+    <li><strong>Tela.</strong> O gráfico passou a usar só o total geral, e o erro ficou registrado em <a href="/metodologia#correcoes">Correções</a>. Hoje ele lê <code>mart_ano</code>, que tem uma linha por ano e tipo, e o teste <code>assert_site_novo_somas_batem</code> confere que as somas das tabelas são iguais.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>Testes</h2>
+  <ul class="prosa">
+    <li><strong>dbt:</strong> testes de unidade das regras, testes de coluna e testes próprios em <code>dbt/tests/</code>, como o que procura identificador pessoal nas marts.</li>
+    <li><strong>Go:</strong> testes de unidade e de integração com PostgreSQL real, com detector de concorrência. Cobrem ordenação de valores, filtros de ano, redirecionamentos, links internos e a busca bloqueada.</li>
+    <li><strong>TypeScript:</strong> tipos gerados do OpenAPI e testes das frases, dos números em português e do cálculo do mapa.</li>
+    <li><strong>Publicação:</strong> tudo roda no GitHub Actions antes de gerar a imagem, que ainda passa por uma verificação de subida.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Decisões registradas</h2>
+  <ul class="prosa">
+    <li><a href="https://github.com/jeysel/compras-publicas-sc/blob/main/docs/adr/001-consolidacao-dashboard-dataviz-e-agregacao-sql.md">ADR 001</a>: agregação em SQL e consolidação das páginas em sete.</li>
+    <li><a href="https://github.com/jeysel/compras-publicas-sc/blob/main/docs/adr/002-migracao-serving-api-fastapi-para-go.md">ADR 002</a>: troca da API e da ingestão de Python para Go.</li>
+    <li><a href="https://github.com/jeysel/compras-publicas-sc/blob/main/docs/adr/003-site-por-pergunta-e-sistema-visual-proprio.md">ADR 003</a>: quatro páginas por pergunta, sistema visual próprio e valor na assinatura como medida oficial.</li>
+  </ul>
+  <p class="prosa">Todas as specs estão em <a href="https://github.com/jeysel/compras-publicas-sc/tree/main/docs/specs"><code>docs/specs/</code></a>, e o dicionário das tabelas está na <a href="https://jeysel.github.io/compras-publicas-sc/">documentação do dbt</a>.</p>
+</section>
+
+<section>
+  <h2>Limites conhecidos</h2>
+  <ul class="prosa">
+    <li>O arquivo do portal é baixado à mão. Os números só mudam quando há carga nova.</li>
+    <li>A regra dos recadastros é uma aproximação: alguns contratos ainda podem ser contados duas vezes.</li>
+    <li>O ramo de atividade vem de palavras no texto do contrato e erra parte dos casos.</li>
+    <li>O link para o portal abre a ficha de contratos, autorizações e atas. Para obras e para contratos com texto omitido, leva à consulta geral.</li>
+    <li>Prazos aparecem em poucos contratos, porque a fonte raramente preenche as datas.</li>
+  </ul>
+</section>
+</div>
+{{ end }}

@@ -40,7 +40,7 @@ classificado as (
         ds_situacao,
         fl_valor_suspeito,
 
-        {{ classificar_ramo_atividade('ds_objeto') }} as ramo_atividade
+        {{ classificar_ramo_atividade('ds_objeto_original') }} as ramo_atividade
 
     from contratos
     -- Exclui contratos de teste e valores abaixo de R$ 1.000

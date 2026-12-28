@@ -1,0 +1,15 @@
+{{ define "conteudo" }}
+<header class="abertura">
+  <p class="nota" id="periodo">Quem compra?</p>
+  <h1 id="manchete">Órgãos que mais contratam</h1>
+  <p class="chamada" id="apoio">Valor na assinatura, por órgão do Governo do Estado. <a href="/metodologia#valores">Como calculamos</a></p>
+</header>
+<form class="filtros-linha" id="filtros" role="search">
+  <div class="campo campo-largo"><label for="q">Busque um órgão</label><input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: Educação ou SED" autocomplete="off" /></div>
+  <div class="campo"><label for="ano">Ano</label><select id="ano" name="ano"></select></div>
+</form>
+<div class="barra"><p id="contagem" class="nota" role="status"></p><a id="csv" class="botao" href="/api/v1/orgaos.csv" download>Baixar CSV</a></div>
+<div id="estado"></div>
+<div id="lista"></div>
+<p class="depois"><button type="button" class="botao" id="inativos" aria-pressed="false" hidden></button></p>
+{{ end }}

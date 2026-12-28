@@ -51,8 +51,9 @@ SELECT
     vl_total_atual::text AS vl_total_atual,
     coalesce(perc_sobre_total_qt::text, '')::text AS perc_sobre_total_qt,
     coalesce(perc_sobre_total_valor::text, '')::text AS perc_sobre_total_valor
-FROM marts.dim_ramos
-ORDER BY (ramo_atividade = 'Outros'), vl_total_atual DESC, ramo_atividade;
+FROM marts.dim_ramos AS r
+-- r. aponta para a coluna numérica; sem ele, o ORDER BY usa o apelido em texto
+ORDER BY (r.ramo_atividade = 'Outros'), r.vl_total_atual DESC, r.ramo_atividade;
 
 -- name: ListOrgaos :many
 SELECT
@@ -76,16 +77,64 @@ SELECT
     o.ds_situacao_aditivo,
     o.ds_perfil_contratacao
 FROM marts.dim_orgaos o
-WHERE (
-    (sqlc.narg('ano_inicio')::int IS NULL AND sqlc.narg('ano_fim')::int IS NULL)
-    OR EXISTS (
-        SELECT 1
-        FROM marts.fct_contratos c
-        WHERE c.cod_unidade_gestora = o.cod_unidade_gestora
-          AND (sqlc.narg('ano_inicio')::int IS NULL OR c.ano_assinatura >= sqlc.narg('ano_inicio')::int)
-          AND (sqlc.narg('ano_fim')::int IS NULL OR c.ano_assinatura <= sqlc.narg('ano_fim')::int)
-    )
+ORDER BY o.nm_unidade_gestora;
+
+-- name: ListOrgaosPeriodo :many
+-- Com filtro de ano, os totais saem só dos contratos do período (spec 052).
+WITH periodo AS (
+    SELECT
+        c.cod_unidade_gestora,
+        c.cod_gestao,
+        count(*)::bigint AS qt_contratos,
+        count(DISTINCT c.id_contratado)::bigint AS qt_fornecedores_distintos,
+        coalesce(sum(c.vl_original), 0) AS vl_total_original,
+        coalesce(sum(c.vl_atual), 0) AS vl_total_atual,
+        coalesce(sum(c.vl_aditado), 0) AS vl_total_aditado,
+        coalesce(sum(c.vl_variacao), 0) AS vl_total_variacao,
+        coalesce(avg(c.vl_original), 0) AS vl_medio_contrato,
+        coalesce(max(c.vl_atual), 0) AS vl_maior_contrato,
+        coalesce(min(c.vl_atual), 0) AS vl_menor_contrato,
+        min(c.dt_assinatura) AS dt_primeiro_contrato,
+        max(c.dt_assinatura) AS dt_ultimo_contrato
+    FROM marts.fct_contratos AS c
+    WHERE c.fl_valor_suspeito IS NOT TRUE
+      AND (sqlc.narg('ano_inicio')::int IS NULL OR c.ano_assinatura >= sqlc.narg('ano_inicio')::int)
+      AND (sqlc.narg('ano_fim')::int IS NULL OR c.ano_assinatura <= sqlc.narg('ano_fim')::int)
+    GROUP BY c.cod_unidade_gestora, c.cod_gestao
 )
+SELECT
+    o.cod_unidade_gestora,
+    o.nm_unidade_gestora,
+    o.cod_gestao,
+    o.nm_gestao,
+    p.qt_contratos,
+    p.qt_fornecedores_distintos,
+    p.vl_total_original::text AS vl_total_original,
+    p.vl_total_atual::text AS vl_total_atual,
+    p.vl_total_aditado::text AS vl_total_aditado,
+    p.vl_total_variacao::text AS vl_total_variacao,
+    p.vl_medio_contrato::text AS vl_medio_contrato,
+    p.vl_maior_contrato::text AS vl_maior_contrato,
+    p.vl_menor_contrato::text AS vl_menor_contrato,
+    coalesce(to_char(p.dt_primeiro_contrato, 'YYYY-MM-DD'), '')::text AS dt_primeiro_contrato,
+    coalesce(to_char(p.dt_ultimo_contrato, 'YYYY-MM-DD'), '')::text AS dt_ultimo_contrato,
+    (rank() OVER (ORDER BY p.vl_total_atual DESC))::bigint AS rank_por_valor,
+    (rank() OVER (ORDER BY p.qt_contratos DESC))::bigint AS rank_por_quantidade,
+    (CASE
+        WHEN p.vl_total_aditado > 0 THEN 'Com acréscimo'
+        WHEN p.vl_total_aditado < 0 THEN 'Com supressão'
+        ELSE 'Sem aditivo'
+    END)::text AS ds_situacao_aditivo,
+    (CASE
+        WHEN p.qt_contratos >= 1000 THEN 'Alto volume'
+        WHEN p.qt_contratos >= 100 THEN 'Médio volume'
+        WHEN p.qt_contratos >= 10 THEN 'Baixo volume'
+        ELSE 'Esporádico'
+    END)::text AS ds_perfil_contratacao
+FROM periodo AS p
+INNER JOIN marts.dim_orgaos AS o
+    ON o.cod_unidade_gestora = p.cod_unidade_gestora
+    AND o.cod_gestao IS NOT DISTINCT FROM p.cod_gestao
 ORDER BY o.nm_unidade_gestora;
 
 -- name: ListPerfilFornecedores :many
@@ -94,18 +143,22 @@ SELECT
     count(*)::bigint AS qt_fornecedores,
     coalesce(sum(f.vl_total_atual)::text, '')::text AS valor_total
 FROM marts.dim_fornecedores f
-WHERE (
-    (sqlc.narg('ano_inicio')::int IS NULL AND sqlc.narg('ano_fim')::int IS NULL)
-    OR EXISTS (
-        SELECT 1
-        FROM marts.fct_contratos c
-        WHERE c.id_contratado = f.id_contratado
-          AND (sqlc.narg('ano_inicio')::int IS NULL OR c.ano_assinatura >= sqlc.narg('ano_inicio')::int)
-          AND (sqlc.narg('ano_fim')::int IS NULL OR c.ano_assinatura <= sqlc.narg('ano_fim')::int)
-    )
-)
 GROUP BY f.porte_fornecedor
 ORDER BY sum(f.vl_total_atual) DESC;
+
+-- name: ListPerfilFornecedoresPeriodo :many
+-- O porte continua o do fornecedor na base toda; o valor é só o do período.
+SELECT
+    f.porte_fornecedor,
+    count(DISTINCT c.id_contratado)::bigint AS qt_fornecedores,
+    coalesce(sum(c.vl_atual)::text, '')::text AS valor_total
+FROM marts.fct_contratos AS c
+INNER JOIN marts.dim_fornecedores AS f ON f.id_contratado = c.id_contratado
+WHERE c.fl_valor_suspeito IS NOT TRUE
+  AND (sqlc.narg('ano_inicio')::int IS NULL OR c.ano_assinatura >= sqlc.narg('ano_inicio')::int)
+  AND (sqlc.narg('ano_fim')::int IS NULL OR c.ano_assinatura <= sqlc.narg('ano_fim')::int)
+GROUP BY f.porte_fornecedor
+ORDER BY sum(c.vl_atual) DESC NULLS LAST;
 
 -- name: ListQualidadeDadoOrgao :many
 SELECT
@@ -143,11 +196,11 @@ SELECT
     tp_variacao,
     fl_aditivo_inconsistente,
     fl_valor_suspeito
-FROM marts.mart_escalada_custo
-WHERE vl_variacao > 0
-  AND fl_aditivo_inconsistente IS NOT TRUE
-  AND fl_valor_suspeito IS NOT TRUE
-ORDER BY vl_variacao DESC
+FROM marts.mart_escalada_custo AS m
+WHERE m.vl_variacao > 0
+  AND m.fl_aditivo_inconsistente IS NOT TRUE
+  AND m.fl_valor_suspeito IS NOT TRUE
+ORDER BY m.vl_variacao DESC, m.cod_unidade_gestora, m.nu_contrato
 LIMIT sqlc.arg('top_n')::int;
 
 -- name: ListVariacaoPrazoModalidade :many
@@ -339,12 +392,12 @@ SELECT
     coalesce(to_char(dt_inicio, 'YYYY-MM-DD'), '')::text AS dt_inicio,
     coalesce(to_char(dt_fim_atual, 'YYYY-MM-DD'), '')::text AS dt_fim_atual,
     ramo_atividade
-FROM marts.fct_contratos_ramo
+FROM marts.fct_contratos_ramo AS f
 WHERE fl_valor_suspeito IS NOT TRUE
   AND (sqlc.narg('ramo_atividade')::text IS NULL OR ramo_atividade = sqlc.narg('ramo_atividade')::text)
   AND (sqlc.narg('nm_contratado_like')::text IS NULL OR nm_contratado ILIKE sqlc.narg('nm_contratado_like')::text)
   AND (sqlc.narg('dt_inicio_de')::date IS NULL OR coalesce(dt_fim_atual, dt_inicio) IS NULL OR coalesce(dt_fim_atual, dt_inicio) >= sqlc.narg('dt_inicio_de')::date)
   AND (sqlc.narg('dt_inicio_ate')::date IS NULL OR dt_inicio IS NULL OR dt_inicio <= sqlc.narg('dt_inicio_ate')::date)
   AND (sqlc.narg('dt_fim_ate')::date IS NULL OR dt_inicio IS NULL OR dt_inicio <= sqlc.narg('dt_fim_ate')::date)
-ORDER BY vl_atual DESC NULLS LAST, nu_contrato DESC
+ORDER BY f.vl_atual DESC NULLS LAST, f.nu_contrato DESC
 LIMIT sqlc.arg('row_limit')::int;

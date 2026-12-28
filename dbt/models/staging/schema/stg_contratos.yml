@@ -109,6 +109,26 @@ models:
         tests:
           - not_null
 
+      - name: fl_texto_omitido
+        description: >
+          O contrato trata de uma pessoa determinada (paciente, pessoa acolhida,
+          parte em ação de saúde, funeral de pessoa presa). ds_resumo e ds_objeto
+          trazem só um texto fixo e nm_local_execucao fica vazio.
+        tests:
+          - not_null
+
+      - name: ds_resumo
+        description: "Resumo do contrato, sem identificador pessoal, processo judicial nem nome do contratado pessoa física"
+
+      - name: ds_objeto
+        description: "Objeto do contrato, com a mesma limpeza do resumo"
+
+      - name: ds_resumo_original
+        description: "Resumo como veio da fonte. Só para classificar o ramo: não pode sair do staging"
+
+      - name: ds_objeto_original
+        description: "Objeto como veio da fonte. Só para classificar o ramo: não pode sair do staging"
+
       - name: sistema_origem
         description: "SIGEF quando o número tem o formato 2024CT000123; os demais vêm do SICOP (obras)"
         tests:
@@ -235,6 +255,90 @@ unit_tests:
         - {nu_contrato: "9", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "Fulana, cédula de identidade nº [removido], e Beltrana, RG nº [removido] SSP/SC"}
         - {nu_contrato: "10", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "Impressora RG 9000 e contrato 1234567"}
         - {nu_contrato: "11", id_contratado: "11.111.111/0001-11", nm_contratado: "EMPRESA", ds_objeto: "RG [removido] SSP, processo 1234/2024"}
+
+  - name: stg_contratos_omite_texto_de_pessoa_atendida
+    description: "Contrato de uma pessoa determinada perde o texto inteiro; os demais, só o processo judicial. Casos fictícios."
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {nucontrato: "1", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Exames", objeto: "Exames para a paciente F.T.", nmlocalexecucao: "Hospital X"}
+          - {nucontrato: "2", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Internação", objeto: "Internação de Fulano de Tal, nascido em 01/02/1990", nmlocalexecucao: null}
+          - {nucontrato: "3", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Tratamento", objeto: "Pessoa atendida, CNS 700 0000 0000 0000", nmlocalexecucao: null}
+          - {nucontrato: "4", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Avaliação", objeto: "Avaliação com CID 10 F00", nmlocalexecucao: null}
+          - {nucontrato: "5", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Acolhimento institucional", objeto: "Autos nº 5000001-02.2020.8.24.0001, acolhimento de F. T.", nmlocalexecucao: null}
+          - {nucontrato: "6", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Acolhimentode F.T.", objeto: "Serviço de longa permanência", nmlocalexecucao: null}
+          - {nucontrato: "7", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Oxigenoterapia, autora: F.T.", objeto: "Decisão judicial", nmlocalexecucao: null}
+          - {nucontrato: "8", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Fisioterapia", objeto: "Fisioterapia semanal por força de ordem judicial", nmlocalexecucao: null}
+          - {nucontrato: "9", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Atendimento domiciliar", objeto: "Atendimento domiciliar ao Sr. Fulano de Tal", nmlocalexecucao: null}
+          - {nucontrato: "10", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Serviços funerários", objeto: "Funeral do interno Fulano de Tal", nmlocalexecucao: null}
+          - {nucontrato: "11", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Refeições", objeto: "Refeições para pacientes e acompanhantes", nmlocalexecucao: "Hospital X"}
+          - {nucontrato: "12", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Limpeza", objeto: "Limpeza do hospital, processo 1234/2024", nmlocalexecucao: null}
+          - {nucontrato: "13", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Fisioterapia", objeto: "Fisioterapia para atendimento de ordens judiciais", nmlocalexecucao: null}
+          - {nucontrato: "14", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Reforma", objeto: "Reforma da escola Cid Fulano", nmlocalexecucao: null}
+          - {nucontrato: "15", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Seguro", objeto: "Apólice nº 0123456789012345678901", nmlocalexecucao: null}
+          - {nucontrato: "16", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Monitor", objeto: "Monitor de sinais vitais do paciente", nmlocalexecucao: null}
+          - {nucontrato: "17", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Água", objeto: "Água da delegacia da comarca de Exemplo", nmlocalexecucao: null}
+          - {nucontrato: "18", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Auditoria", objeto: "Laudo nos autos nº 5000001-02.2020.8.24.0001", nmlocalexecucao: null}
+          - {nucontrato: "19", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Perícia", objeto: "Perícia nos processos: RTOrd. 0000001-02.2020.5.12.0001, Fulano de Tal; RTOrd. 0000002-02.2020.5.12.0001, Beltrana de Tal", nmlocalexecucao: null}
+          - {nucontrato: "20", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Residência inclusiva", objeto: "Residência inclusiva por  decisão  judicial  do  processo  500.0001-02.2020.8.24.0001", nmlocalexecucao: null}
+          - {nucontrato: "21", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Terapia", objeto: "Terapia, conforme  determinação  judicial", nmlocalexecucao: null}
+          - {nucontrato: "22", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Vistoria", objeto: "Vistoria nos autos 500.0001-02.2020.8.24.0001", nmlocalexecucao: null}
+          - {nucontrato: "23", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Energia", objeto: "Energia, ação nº 5000001-02.2020.8.24/0001/SC", nmlocalexecucao: null}
+          - {nucontrato: "24", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "EMPRESA", resumo: "Limpeza", objeto: "Processo SED 12345/2021 - 123/2021 e processo 12345.123456/2021-12", nmlocalexecucao: null}
+      - input: ref('stg_excecao_valor')
+        rows: []
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows: []
+    expect:
+      rows:
+        - {nu_contrato: "1", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Exames para a paciente F.T."}
+        - {nu_contrato: "2", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Internação de Fulano de Tal, nascido em 01/02/1990"}
+        - {nu_contrato: "3", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Pessoa atendida, CNS 700 0000 0000 0000"}
+        - {nu_contrato: "4", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Avaliação com CID 10 F00"}
+        - {nu_contrato: "5", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Autos nº 5000001-02.2020.8.24.0001, acolhimento de F. T."}
+        - {nu_contrato: "6", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Serviço de longa permanência"}
+        - {nu_contrato: "7", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Decisão judicial"}
+        - {nu_contrato: "8", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Fisioterapia semanal por força de ordem judicial"}
+        - {nu_contrato: "9", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Atendimento domiciliar ao Sr. Fulano de Tal"}
+        - {nu_contrato: "10", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Funeral do interno Fulano de Tal"}
+        - {nu_contrato: "11", fl_texto_omitido: false, ds_resumo: "Refeições", ds_objeto: "Refeições para pacientes e acompanhantes", nm_local_execucao: "Hospital X", ds_objeto_original: "Refeições para pacientes e acompanhantes"}
+        - {nu_contrato: "12", fl_texto_omitido: false, ds_resumo: "Limpeza", ds_objeto: "Limpeza do hospital, processo 1234/2024", nm_local_execucao: null, ds_objeto_original: "Limpeza do hospital, processo 1234/2024"}
+        - {nu_contrato: "13", fl_texto_omitido: false, ds_resumo: "Fisioterapia", ds_objeto: "Fisioterapia para atendimento de ordens judiciais", nm_local_execucao: null, ds_objeto_original: "Fisioterapia para atendimento de ordens judiciais"}
+        - {nu_contrato: "14", fl_texto_omitido: false, ds_resumo: "Reforma", ds_objeto: "Reforma da escola Cid Fulano", nm_local_execucao: null, ds_objeto_original: "Reforma da escola Cid Fulano"}
+        - {nu_contrato: "15", fl_texto_omitido: false, ds_resumo: "Seguro", ds_objeto: "Apólice nº 0123456789012345678901", nm_local_execucao: null, ds_objeto_original: "Apólice nº 0123456789012345678901"}
+        - {nu_contrato: "16", fl_texto_omitido: false, ds_resumo: "Monitor", ds_objeto: "Monitor de sinais vitais do paciente", nm_local_execucao: null, ds_objeto_original: "Monitor de sinais vitais do paciente"}
+        - {nu_contrato: "17", fl_texto_omitido: false, ds_resumo: "Água", ds_objeto: "Água da delegacia da comarca de Exemplo", nm_local_execucao: null, ds_objeto_original: "Água da delegacia da comarca de Exemplo"}
+        - {nu_contrato: "18", fl_texto_omitido: false, ds_resumo: "Auditoria", ds_objeto: "Laudo nos autos nº [removido]", nm_local_execucao: null, ds_objeto_original: "Laudo nos autos nº 5000001-02.2020.8.24.0001"}
+        - {nu_contrato: "19", fl_texto_omitido: false, ds_resumo: "Perícia", ds_objeto: "Perícia nos processos: RTOrd. [removido]", nm_local_execucao: null, ds_objeto_original: "Perícia nos processos: RTOrd. 0000001-02.2020.5.12.0001, Fulano de Tal; RTOrd. 0000002-02.2020.5.12.0001, Beltrana de Tal"}
+        - {nu_contrato: "20", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Residência inclusiva por  decisão  judicial  do  processo  500.0001-02.2020.8.24.0001"}
+        - {nu_contrato: "21", fl_texto_omitido: true, ds_resumo: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", ds_objeto: "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela.", nm_local_execucao: null, ds_objeto_original: "Terapia, conforme  determinação  judicial"}
+        - {nu_contrato: "22", fl_texto_omitido: false, ds_resumo: "Vistoria", ds_objeto: "Vistoria nos autos [removido]", nm_local_execucao: null, ds_objeto_original: "Vistoria nos autos 500.0001-02.2020.8.24.0001"}
+        - {nu_contrato: "23", fl_texto_omitido: false, ds_resumo: "Energia", ds_objeto: "Energia, ação nº [removido]/SC", nm_local_execucao: null, ds_objeto_original: "Energia, ação nº 5000001-02.2020.8.24/0001/SC"}
+        - {nu_contrato: "24", fl_texto_omitido: false, ds_resumo: "Limpeza", ds_objeto: "Processo SED 12345/2021 - 123/2021 e processo 12345.123456/2021-12", nm_local_execucao: null, ds_objeto_original: "Processo SED 12345/2021 - 123/2021 e processo 12345.123456/2021-12"}
+
+  - name: stg_contratos_remove_nome_de_pessoa_fisica
+    description: "O nome do contratado pessoa física sai do texto, com ou sem acento, espaço e partícula. Casos fictícios."
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {nucontrato: "1", dtassinatura: "2024-01-01", idcontratado: "***.111.111-**", contratado: "FULANO DE TAL SOUZA", resumo: "Docente Fulano de Tal Souza", objeto: "Contratação de FULANO TAL, mestre", nmlocalexecucao: "Sala de Fulano  de  Tal  Souza"}
+          - {nucontrato: "2", dtassinatura: "2024-01-01", idcontratado: "***.222.222-**", contratado: "BELTRÃO EXEMPLO", resumo: "Aluguel - beltraoexemplo", objeto: "Imóvel de Beltrao Exemplo, em São José", nmlocalexecucao: null}
+          - {nucontrato: "3", dtassinatura: "2024-01-01", idcontratado: "***.333.333-**", contratado: "SICRANA MATTOS LUIZ", resumo: "Contratação de Sicrana Matos Luís", objeto: "Curso com a docente Sicrana para servidores", nmlocalexecucao: null}
+          - {nucontrato: "4", dtassinatura: "2024-01-01", idcontratado: "***.444.444-**", contratado: "JOSE DE TAL", resumo: "Locação em São José", objeto: "Locação de imóvel na Rua Exemplo", nmlocalexecucao: null}
+          - {nucontrato: "5", dtassinatura: "2024-01-01", idcontratado: "11.111.111/0001-11", contratado: "FULANO DE TAL ME", resumo: "Obra", objeto: "Obra de Fulano de Tal ME", nmlocalexecucao: null}
+      - input: ref('stg_excecao_valor')
+        rows: []
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows: []
+    expect:
+      rows:
+        - {nu_contrato: "1", ds_resumo: "Docente [removido]", ds_objeto: "Contratação de [removido], mestre", nm_local_execucao: "Sala de [removido]"}
+        - {nu_contrato: "2", ds_resumo: "Aluguel - [removido]", ds_objeto: "Imóvel de [removido], em São José", nm_local_execucao: null}
+        - {nu_contrato: "3", ds_resumo: "Contratação de [removido]", ds_objeto: "Curso com a docente [removido] para servidores", nm_local_execucao: null}
+        - {nu_contrato: "4", ds_resumo: "Locação em São José", ds_objeto: "Locação de imóvel na Rua Exemplo", nm_local_execucao: null}
+        - {nu_contrato: "5", ds_resumo: "Obra", ds_objeto: "Obra de Fulano de Tal ME", nm_local_execucao: null}
 
   - name: stg_contratos_corrige_acentos
     description: "Conserta o acento quebrado na fonte e não toca no til correto."

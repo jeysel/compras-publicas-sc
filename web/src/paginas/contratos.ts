@@ -1,0 +1,186 @@
+import { pedir, umPorVez } from "../api.ts";
+import { achar, h, link, trocar, type Filho } from "../dom.ts";
+import { comSinal, contar, data, numero, reaisPorExtenso, reais } from "../formato.ts";
+import { nomeFornecedor, tabelaContratos, type Visao } from "../partes/contratos.ts";
+import { carregando, falha, limpar, vazio } from "../partes/estados.ts";
+import { paginar } from "../partes/paginas.ts";
+import type { Filtros, ListaContratos } from "../tipos.ts";
+import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
+
+const CHAVES = ["aba", "q", "ramo", "orgao", "ano", "tipo", "fornecedor", "ordenar", "pagina"] as const;
+const PADRAO: Estado = { aba: "todos" };
+const ABAS = ["todos", "aumentos", "reducoes"] as const;
+
+const TEXTOS: Record<string, string> = {
+  aumentos: "A diferença reúne prorrogações, reajustes e acréscimos. A fonte não separa um do outro no arquivo aberto.",
+  reducoes: "Na maioria dos casos é saldo não usado no encerramento, não corte do contrato.",
+};
+
+const ORDENS: Record<string, [string, string][]> = {
+  todos: [["", "Mais recentes"], ["antigos", "Mais antigos"], ["maior", "Maior valor"], ["menor", "Menor valor"]],
+  aumentos: [["", "Maior aumento"], ["recentes", "Mais recentes"], ["maior", "Maior valor na assinatura"]],
+  reducoes: [["", "Maior redução"], ["recentes", "Mais recentes"], ["maior", "Maior valor na assinatura"]],
+};
+
+function resumoDoRamo(d: ListaContratos): void {
+  const onde = achar("ramo-resumo");
+  const r = d.ramo;
+  onde.hidden = r === undefined || d.total.contratos === 0;
+  if (r === undefined || onde.hidden) return;
+  const m = r.maior_contrato;
+  trocar(onde,
+    h("div", { class: "larga" },
+      h("h2", {}, `${r.nome}: ${reaisPorExtenso(d.total.valor)} em ${contar(d.total.contratos, "contrato", "contratos")}`),
+      h("p", { class: "nota" }, "Classificação automática pelo texto do contrato. ", link("/metodologia#ramo", "Como calculamos"))),
+    m && h("div", {},
+      h("h3", {}, "Maior contrato"),
+      h("p", {}, link(m.href, reais(m.valor_original ?? 0)), `, com ${m.fornecedor.replace(/\.$/, "")}. ${m.objeto}`),
+      h("p", { class: "nota" }, `${m.orgao}, assinado em ${data(m.assinatura)}`)),
+    r.fornecedores.length > 0 && h("div", {},
+      h("h3", {}, "Principais fornecedores"),
+      h("ol", {}, ...r.fornecedores.map((f) => h("li", {}, h("span", {}, nomeFornecedor(f.nome, f.raiz_cnpj)), h("span", {}, reais(f.valor)))))));
+}
+
+function contagem(d: ListaContratos, visao: Visao): Filho[] {
+  const t = d.total;
+  if (t.registros === 0) return [];
+  if (visao === "aumentos" || visao === "reducoes") {
+    return [`${contar(t.contratos, "contrato", "contratos")}, com diferença somada de ${comSinal(t.diferenca)}. Na assinatura, valiam ${reaisPorExtenso(t.valor)}.`];
+  }
+  const fora = t.registros - t.contratos;
+  const oque = visao === "atas"
+    ? `${contar(t.contratos, "ata", "atas")}, com limite somado de ${reaisPorExtenso(t.valor)}.`
+    : `${contar(t.contratos, "contrato", "contratos")}, somando ${reaisPorExtenso(t.valor)} na assinatura.`;
+  return fora === 0 ? [oque] : [oque, " ",
+    h("span", { class: "nota" }, `A lista tem mais ${contar(fora, "registro", "registros")} fora da soma, com o motivo em cada um. `, link("/metodologia#fora-da-conta", "Por quê"))];
+}
+
+export function iniciar(): void {
+  const form = achar<HTMLFormElement>("filtros");
+  const campos = ["ramo", "orgao", "ano", "tipo", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
+  const q = achar<HTMLInputElement>("q");
+  const abas = ABAS.map((a) => achar<HTMLButtonElement>(`aba-${a}`));
+  const aviso = achar("estado");
+  const tabela = achar("lista");
+  const sinal = umPorVez();
+  let estado = ler();
+
+  function ler(): Estado {
+    const e = lerBusca(window.location.search, CHAVES, PADRAO);
+    if (!(ABAS as readonly string[]).includes(e.aba ?? "")) e.aba = "todos";
+    return e;
+  }
+
+  const aba = (): string => estado.aba ?? "todos";
+
+  /** Põe o estado da URL nos campos; opção que não existe fica em branco. */
+  const refletir = (): void => {
+    abas.forEach((b) => {
+      const sim = b.dataset.aba === aba();
+      b.setAttribute("aria-selected", String(sim));
+      b.tabIndex = sim ? 0 : -1;
+    });
+    achar("painel").setAttribute("aria-labelledby", `aba-${aba()}`);
+    const texto = achar("texto-aba");
+    texto.hidden = TEXTOS[aba()] === undefined;
+    texto.textContent = TEXTOS[aba()] ?? "";
+    achar("ordenar").replaceChildren(...(ORDENS[aba()] ?? []).map(([v, t]) => h("option", { value: v }, t)));
+    const ata = achar<HTMLSelectElement>("tipo").querySelector<HTMLOptionElement>('option[value="ata"]');
+    if (ata) ata.hidden = ata.disabled = aba() !== "todos";
+    for (const c of campos) c.value = estado[c.id] ?? "";
+    if (document.activeElement !== q) q.value = estado.q ?? "";
+    const ativos = ["q", "ramo", "orgao", "ano", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
+    achar("abrir-filtros").textContent = ativos === 0 ? "Filtros" : `Filtros (${ativos})`;
+    achar<HTMLButtonElement>("limpar").disabled = ativos === 0 && (estado.ordenar ?? "") === "";
+  };
+
+  const abrir = async (): Promise<void> => {
+    refletir();
+    if (tabela.childElementCount === 0) carregando(aviso, 8);
+    tabela.classList.add("carregando");
+    const busca = montarBusca(estado, PADRAO);
+    achar<HTMLAnchorElement>("csv").href = `/api/v1/contratos.csv${montarBusca({ ...estado, pagina: "" }, PADRAO)}`;
+    try {
+      const d = await pedir<ListaContratos>(`/api/v1/contratos${busca}`, sinal());
+      limpar(aviso);
+      tabela.classList.remove("carregando");
+      const visao: Visao = aba() === "todos" ? (estado.tipo === "ata" ? "atas" : "todos") : (aba() as Visao);
+      trocar(achar("contagem"), ...contagem(d, visao));
+      achar("csv").textContent = d.total.registros > 50_000 ? "Baixar CSV (primeiras 50 mil linhas)" : "Baixar CSV";
+      resumoDoRamo(d);
+      paginar(achar("paginas"), d.pagina, d.por_pagina, d.total.registros, (n) => {
+        ir({ pagina: n === 1 ? "" : String(n) });
+        achar("painel").scrollIntoView();
+      });
+      if (d.itens.length === 0) {
+        vazio(tabela, estado.q && /(\d\D*){11}/.test(estado.q)
+          ? "Nenhum contrato encontrado. Por proteção de dados, a busca não consulta números de 11 dígitos."
+          : "Nenhum contrato com estes filtros. Tente menos palavras ou limpe um dos filtros.");
+        return;
+      }
+      const legenda = `Página ${numero(d.pagina)}, com ${numero(d.itens.length)} de ${contar(d.total.registros, "registro", "registros")}`;
+      tabela.replaceChildren(tabelaContratos(legenda, d.itens, visao));
+    } catch (e) {
+      if (e instanceof DOMException) return;
+      tabela.replaceChildren();
+      tabela.classList.remove("carregando");
+      achar("contagem").textContent = "";
+      achar("ramo-resumo").hidden = achar("paginas").hidden = true;
+      falha(aviso, e, () => void abrir());
+    }
+  };
+
+  const ir = (muda: Estado, modo: "push" | "replace" = "push"): void => {
+    estado = { ...estado, pagina: "", ...muda };
+    gravarURL(montarBusca(estado, PADRAO), modo);
+    void abrir();
+  };
+
+  abas.forEach((b, i) => {
+    b.addEventListener("click", () => ir({ aba: b.dataset.aba ?? "todos", ordenar: "", ...(b.dataset.aba !== "todos" && estado.tipo === "ata" ? { tipo: "" } : {}) }));
+    b.addEventListener("keydown", (e) => {
+      const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+      if (passo === 0) return;
+      e.preventDefault();
+      const alvo = abas[(i + passo + abas.length) % abas.length];
+      alvo?.focus();
+      alvo?.click();
+    });
+  });
+  for (const c of campos) c.addEventListener("change", () => ir({ [c.id]: c.value }));
+  let relogio: number | undefined;
+  q.addEventListener("input", () => {
+    window.clearTimeout(relogio);
+    relogio = window.setTimeout(() => ir({ q: q.value.trim() }, "replace"), 300);
+  });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    window.clearTimeout(relogio);
+    ir({ q: q.value.trim() });
+  });
+  achar("limpar").addEventListener("click", () => {
+    q.value = "";
+    ir({ q: "", ramo: "", orgao: "", ano: "", tipo: "", fornecedor: "", ordenar: "" });
+  });
+  achar("abrir-filtros").addEventListener("click", (e) => {
+    const aberto = form.classList.toggle("aberto");
+    (e.currentTarget as HTMLElement).setAttribute("aria-expanded", String(aberto));
+  });
+  window.addEventListener("popstate", () => {
+    estado = ler();
+    q.value = estado.q ?? "";
+    void abrir();
+  });
+
+  void pedir<Filtros>("/api/v1/contratos/filtros").then((f) => {
+    const por = (id: string, itens: { valor: string; nome: string }[]): void =>
+      achar(id).append(...itens.map((i) => h("option", { value: i.valor }, i.nome)));
+    por("ramo", f.ramos);
+    por("orgao", f.orgaos);
+    por("ano", f.anos.map((a) => ({ valor: String(a), nome: String(a) })));
+    refletir();
+  }).catch(() => {
+    // sem as opções, a busca por texto e as abas continuam funcionando
+  });
+  void abrir();
+}

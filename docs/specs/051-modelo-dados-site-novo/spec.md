@@ -4,7 +4,7 @@
 [x] Nova feature  [ ] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 Tabelas prontas para o site novo: contratos sem contagem dupla, corte por
@@ -74,6 +74,19 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 - R14: THE SYSTEM SHALL remover identificador pessoal de campos de texto, inclusive
   incompleto ou mascarado. — `unit:stg_contratos_limpa_identificador_pessoal`,
   `assert_marts_sem_identificador_pessoal`
+- R20: WHEN o contrato trata de uma pessoa determinada (paciente, pessoa acolhida,
+  parte em ação de saúde, funeral de pessoa presa), THE SYSTEM SHALL marcar
+  `fl_texto_omitido`, trocar resumo e objeto inteiros por um texto fixo e deixar o
+  local vazio; na dúvida, o texto sai. O ramo continua vindo do texto original, que
+  não passa do staging. — `unit:stg_contratos_omite_texto_de_pessoa_atendida`,
+  `assert_marts_sem_pessoa_determinada`
+- R21: THE SYSTEM SHALL trocar por `[removido]` o número de processo judicial dos
+  demais contratos. — `unit:stg_contratos_omite_texto_de_pessoa_atendida`,
+  `assert_marts_sem_pessoa_determinada`
+- R22: THE SYSTEM SHALL remover de resumo, objeto, local e busca o nome do contratado
+  pessoa física, sem diferenciar acento, maiúscula ou espaço.
+  — `unit:stg_contratos_remove_nome_de_pessoa_fisica`,
+  `assert_marts_sem_nome_de_pessoa_fisica`
 - R15: THE SYSTEM SHALL ter um nome, uma sigla e um `slug_orgao` único por unidade
   gestora. — `unit:int_orgaos_nome_e_sigla`, `unique` de `slug_orgao`
 - R16: THE SYSTEM SHALL classificar o ramo pelo resumo e, só se ele não bastar, pelo
@@ -103,6 +116,7 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 | Data de carga gravada pelo `ingest` | Assinatura mais recente | Uma carga sem contrato novo também conta como carga |
 | Índice de trigramas só onde `pg_trgm` existe | Criar a extensão | O banco do CI não a tem, e modelo não cria extensão |
 | Classificador novo ao lado do antigo | Trocar o antigo | O site atual não muda até o novo entrar |
+| Omitir o texto inteiro do contrato de uma pessoa atendida | Apagar só nome e processo | O resto do texto (doença, idade, cidade) ainda identifica |
 | `cod_fornecedor` = raiz do CNPJ ou código da fonte | Só raiz | Fornecedor estrangeiro não tem CNPJ |
 
 ### Componentes afetados
@@ -121,10 +135,14 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 - Fornecedor só com contratos fora das somas → tem página, com total zero.
 
 ## Limites conhecidos
+- `fl_texto_omitido` vem de expressões sobre o texto. Um jeito novo de citar alguém
+  pode escapar, e o teste das marts só conhece os sinais já vistos.
+- Num contrato com pessoa física, o nome de outra pessoa citada no texto (cônjuge,
+  coproprietário) continua lá.
 - O recadastro é uma aproximação: sem número de documento legal comparável, o
   registro continua contando.
-- A amostra do ramo foi rotulada por uma pessoa só e as regras foram ajustadas com
-  ela. A primeira medida, antes do ajuste, foi de 84,2% no geral.
+- A amostra do ramo foi rotulada por um agente de IA, sem ver a resposta da regra, e
+  ninguém a revisou. As regras foram ajustadas com ela. A primeira medida, antes do ajuste, foi de 84,2% no geral.
 
 ## Fora do escopo
 - Telas, rotas da API e texto da metodologia do site novo. O texto precisa dizer

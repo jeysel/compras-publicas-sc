@@ -1,4 +1,4 @@
--- Confere a classificação de ramo com a amostra rotulada à mão (spec 051):
+-- Confere a classificação de ramo com a amostra rotulada por um agente de IA (spec 051):
 -- acerto de pelo menos 90% em cada ramo de TI e de 80% no geral. A classificação
 -- é a mesma do modelo, pela macro classificar_ramo. Falha com a medida que ficou
 -- abaixo do mínimo.

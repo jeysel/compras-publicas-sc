@@ -12,10 +12,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Anos Disponiveis
-         * @description Intervalo real de ano_assinatura em fct_contratos (grão de contrato, fonte de todo o dado usado pelos filtros de ano) — usado para popular os dropdowns de ano no frontend sem hardcode de intervalo, que ficava desatualizado tanto pra trás (dados anteriores a 2016 ficavam de fora) quanto pra frente (anos futuros sem dado real apareciam como opção).
+         * Intervalo real de anos disponíveis
+         * @deprecated
          */
-        get: operations["get_anos_disponiveis_api_v1_anos_disponiveis_get"];
+        get: operations["get_anos_disponiveis"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24,58 +24,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/escalada-custo": {
+    "/api/v1/busca": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Escalada Custo
-         * @description Escalada de custo por contrato (mart_escalada_custo, spec 007/013/014).
-         */
-        get: operations["get_escalada_custo_api_v1_escalada_custo_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/diversidade-vencedores": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Diversidade Vencedores
-         * @description Diversidade de vencedores por processo licitatório (mart_diversidade_vencedores, spec 007). ano_inicio/ano_fim filtram por ano_abertura (ano de dt_primeiro_contrato, spec 029) — o grão continua sendo o processo, não período; processos multi-ano ficam atribuídos ao ano de abertura.
-         */
-        get: operations["get_diversidade_vencedores_api_v1_diversidade_vencedores_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/contratos-temporal": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Contratos Temporal
-         * @description Série temporal de valor contratado (mart_contratos_temporal, spec 007/013).
-         */
-        get: operations["get_contratos_temporal_api_v1_contratos_temporal_get"];
+        /** Até 5 órgãos, 5 empresas e 5 contratos */
+        get: operations["buscar"];
         put?: never;
         post?: never;
         delete?: never;
@@ -92,10 +49,178 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Concentracao Fornecedor
-         * @description Concentração de gasto por fornecedor (mart_concentracao_fornecedor, spec 007/013/014/024/029). A mart tem grão (órgão, fornecedor, ano_assinatura) desde a spec 029 — rank/perc armazenados na mart só valem dentro de um único ano, então este endpoint sempre reagrega (SUM) e recalcula rank/perc no próprio SQL sobre o intervalo ano_inicio/ano_fim informado (ou sobre todo o histórico, se nenhum dos dois for informado — resultado idêntico ao grão antigo, pré-spec-029). Com cod_unidade_gestora informado, ordena e limita por rank_no_orgao recalculado. Sem cod_unidade_gestora, agrega por fornecedor somando todos os órgãos e ordena por rank_estado recalculado; cod_unidade_gestora/nm_unidade_gestora exibidos passam a ser o órgão de maior gasto do fornecedor dentro do intervalo (antes era um órgão arbitrário via DISTINCT ON).
+         * Concentração de gasto por fornecedor
+         * @deprecated
          */
-        get: operations["get_concentracao_fornecedor_api_v1_concentracao_fornecedor_get"];
+        get: operations["get_concentracao_fornecedor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Lista de contratos, 50 por página, com o total do recorte */
+        get: operations["list_contratos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos-temporal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Série temporal de valor contratado
+         * @deprecated
+         */
+        get: operations["get_contratos_temporal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exporta a lista de contratos, com os mesmos filtros e no máximo 50 mil linhas */
+        get: operations["export_contratos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/filtros": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Opções dos filtros da lista de contratos */
+        get: operations["get_contratos_filtros"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/contratos/{ug}/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ficha de um contrato */
+        get: operations["get_contrato"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diversidade-vencedores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Diversidade de vencedores por processo
+         * @deprecated
+         */
+        get: operations["get_diversidade_vencedores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/diversidade-vencedores/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agregação anual de diversidade de vencedores
+         * @deprecated
+         */
+        get: operations["get_diversidade_vencedores_resumo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/escalada-custo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Escalada de custo por contrato (streaming)
+         * @deprecated
+         */
+        get: operations["get_escalada_custo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/escalada-custo/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Agregação anual server-side de escalada de custo
+         * @deprecated
+         */
+        get: operations["get_escalada_custo_resumo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -112,10 +237,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Fornecedor Por Segmento
-         * @description Top fornecedores por ramo de atividade (spec 031) — agrega marts.fct_contratos_ramo por (ramo_atividade, id_contratado, nm_contratado) direto no SQL, sem mart nova (mesmo padrão de qualidade_dado_orgao.py). Sem ramo_atividade informado, o ranking mistura fornecedores de diferentes ramos, ordenado só por valor. Exclui fl_valor_suspeito = true (spec 021/031, REQ-16) — achado real: sem esse filtro, o topo do ranking era dominado por contratos com corrupção de dado conhecida (Piata Comercio de Pecas, VS Vida Saudavel, Claro), não gasto real.
+         * Top fornecedores por ramo de atividade
+         * @deprecated
          */
-        get: operations["get_fornecedor_por_segmento_api_v1_fornecedor_por_segmento_get"];
+        get: operations["get_fornecedor_por_segmento"];
         put?: never;
         post?: never;
         delete?: never;
@@ -132,10 +257,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Fornecedor Por Segmento Contratos
-         * @description Listagem de contratos individuais por segmento (spec 031, REQ-3/REQ-4). SELECT explícito e estreito (6 colunas) sobre marts.fct_contratos_ramo — validado sob carga real a 512Mi (ver spec 031, seção Validação); qualquer coluna adicional exige repetir esse teste antes do merge (REQ-7). Exclui fl_valor_suspeito = true (spec 021/031, REQ-16), mesmo critério do endpoint de gráfico. Response + TypeAdapter (não response_model), mesmo padrão de diversidade_vencedores.py/contratos_temporal.py, para evitar o OOM de 2026-08-21.
+         * Contratos individuais por segmento
+         * @deprecated
          */
-        get: operations["get_fornecedor_por_segmento_contratos_api_v1_fornecedor_por_segmento_contratos_get"];
+        get: operations["get_fornecedor_por_segmento_contratos"];
         put?: never;
         post?: never;
         delete?: never;
@@ -144,18 +269,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orgaos": {
+    "/api/v1/fornecedores.csv": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Orgaos
-         * @description Lista de órgãos (dim_orgaos, spec 007) — usada para popular filtro de órgão no frontend (sem ano_inicio/ano_fim) e para o gráfico de distribuição por perfil (com, spec 029). ano_inicio/ano_fim filtram órgãos por atividade — ao menos um contrato em fct_contratos dentro do intervalo — sem recalcular ds_perfil_contratacao, que continua histórico/acumulado. Sem os parâmetros, comportamento idêntico ao anterior à spec 029 (REQ-8).
-         */
-        get: operations["get_orgaos_api_v1_orgaos_get"];
+        /** Exporta o ranking de empresas de um ano, ou de todos */
+        get: operations["export_fornecedores"];
         put?: never;
         post?: never;
         delete?: never;
@@ -164,18 +286,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/modalidades": {
+    "/api/v1/fornecedores/lista": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Modalidades
-         * @description Lista de modalidades de licitação (dim_modalidades, spec 007) — usada para popular filtro de modalidade no frontend, incluindo a categoria 'Não informado'.
-         */
-        get: operations["get_modalidades_api_v1_modalidades_get"];
+        /** Empresas por valor contratado, em um ano ou em todos */
+        get: operations["list_fornecedores_site"];
         put?: never;
         post?: never;
         delete?: never;
@@ -184,18 +303,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/qualidade-dado-orgao": {
+    "/api/v1/fornecedores/{raiz}/resumo": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Qualidade Dado Orgao
-         * @description Ranking de órgãos por qualidade de dado (spec 025) — agrega fl_aditivo_inconsistente/fl_valor_suspeito por cod_unidade_gestora direto no SQL sobre marts.mart_escalada_custo. As duas flags são a métrica aqui, não um filtro — nenhum contrato é excluído da contagem.
-         */
-        get: operations["get_qualidade_dado_orgao_api_v1_qualidade_dado_orgao_get"];
+        /** Página de uma empresa, pela raiz do CNPJ */
+        get: operations["get_fornecedor_resumo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -204,38 +320,15 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/variacao-custo-modalidade": {
+    "/api/v1/home/resumo": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * Get Variacao Custo Modalidade
-         * @description Variação de custo por modalidade (spec 025) — agrega perc_variacao por nm_modalidade_norm direto no SQL sobre marts.mart_escalada_custo. Considera só contratos com vl_variacao <> 0 (proxy de 'teve aditivo que mudou valor' — vl_aditado não é exposto pela mart, spec 013/014). Exclui contratos com fl_aditivo_inconsistente ou fl_valor_suspeito, mesmo critério do gráfico escalada-custo.
-         */
-        get: operations["get_variacao_custo_modalidade_api_v1_variacao_custo_modalidade_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/variacao-prazo-modalidade": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get Variacao Prazo Modalidade
-         * @description Variação de prazo por modalidade (spec 025) — agrega dias_variacao por nm_modalidade_norm direto no SQL sobre marts.mart_escalada_custo. Considera só contratos com dias_variacao <> 0 (proxy de 'teve aditivo que mudou prazo'). Exclui contratos com fl_aditivo_inconsistente ou fl_valor_suspeito, mesmo critério do gráfico escalada-custo.
-         */
-        get: operations["get_variacao_prazo_modalidade_api_v1_variacao_prazo_modalidade_get"];
+        /** Tudo o que a página inicial mostra */
+        get: operations["get_home_resumo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -252,10 +345,118 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Kpis Resumo
-         * @description KPIs resumo da home (spec 026) — agregado em 1 linha sobre marts.mart_escalada_custo. Sem campos de SUM de valor (valor_total/total_aditivos) — achado durante a spec 026: fl_valor_suspeito não cobre 13 contratos com |vl_variacao| > R$100mi (gap de detecção anterior à spec 021, não corrigido aqui), então qualquer SUM de vl_atual/vl_variacao fica sensível a um único outlier não sinalizado. Contagens (count) não são afetadas por esse gap — a classificação de um contrato como outlier não muda se ele é contado ou não.
+         * KPIs executivos da home
+         * @deprecated
          */
-        get: operations["get_kpis_resumo_api_v1_kpis_resumo_get"];
+        get: operations["get_kpis_resumo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/metodologia/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Quantos registros cada regra tira das somas */
+        get: operations["get_metodologia_resumo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/modalidades": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista de modalidades de licitação
+         * @deprecated
+         */
+        get: operations["get_modalidades"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgaos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista de órgãos
+         * @deprecated
+         */
+        get: operations["get_orgaos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgaos.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Exporta a lista de órgãos de um ano, ou de todos */
+        get: operations["export_orgaos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgaos/lista": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Órgãos por valor contratado, em um ano ou em todos */
+        get: operations["list_orgaos_site"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgaos/{slug}/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Página de um órgão */
+        get: operations["get_orgao_resumo"];
         put?: never;
         post?: never;
         delete?: never;
@@ -272,10 +473,110 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get Perfil Fornecedores
-         * @description Distribuição de fornecedores por porte (spec 026) — GROUP BY porte_fornecedor sobre marts.dim_fornecedores; a classificação já vem pronta da mart (dim_fornecedores.sql), este endpoint só agrega o que já existe, não reclassifica nada. ano_inicio/ano_fim (spec 029) filtram fornecedores por atividade — ao menos um contrato em fct_contratos dentro do intervalo — sem recalcular porte_fornecedor, que continua histórico/acumulado.
+         * Distribuição de fornecedores por porte
+         * @deprecated
          */
-        get: operations["get_perfil_fornecedores_api_v1_perfil_fornecedores_get"];
+        get: operations["get_perfil_fornecedores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/qualidade-dado-orgao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ranking de órgãos por qualidade de dado
+         * @deprecated
+         */
+        get: operations["get_qualidade_dado_orgao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ramos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Lista de ramos de atividade
+         * @deprecated
+         */
+        get: operations["get_ramos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/top-aditivos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Top-N contratos com maior aditivo de acréscimo
+         * @deprecated
+         */
+        get: operations["get_top_aditivos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variacao-custo-modalidade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Variação de custo por modalidade
+         * @deprecated
+         */
+        get: operations["get_variacao_custo_modalidade"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/variacao-prazo-modalidade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Variação de prazo por modalidade
+         * @deprecated
+         */
+        get: operations["get_variacao_prazo_modalidade"];
         put?: never;
         post?: never;
         delete?: never;
@@ -288,726 +589,791 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AnosDisponiveis */
+        Ano: {
+            /** Format: int64 */
+            ano: number;
+            /** Format: double */
+            bens_e_servicos: number;
+            /** Format: int64 */
+            contratos: number;
+            incompleto: boolean;
+            /** Format: double */
+            obras: number;
+        };
         AnosDisponiveis: {
             /**
-             * Ano Min
-             * @description Menor ano_assinatura com contrato real
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/AnosDisponiveis.json
              */
-            ano_min: number;
+            readonly $schema?: string;
             /**
-             * Ano Max
+             * Format: int32
              * @description Maior ano_assinatura com contrato real
              */
             ano_max: number;
+            /**
+             * Format: int32
+             * @description Menor ano_assinatura com contrato real
+             */
+            ano_min: number;
         };
-        /** ConcentracaoFornecedor */
+        Bloco: {
+            curto: string;
+            fornecedor: string;
+            href: string;
+            numero: string;
+            objeto: string;
+            obra: boolean;
+            orgao: string;
+            /** Format: double */
+            valor: number;
+        };
+        Busca: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Busca.json
+             */
+            readonly $schema?: string;
+            contratos: components["schemas"]["ItemBusca"][];
+            fornecedores: components["schemas"]["ItemBusca"][];
+            orgaos: components["schemas"]["ItemBusca"][];
+        };
         ConcentracaoFornecedor: {
-            /**
-             * Cod Unidade Gestora
-             * @description Código da unidade gestora
-             */
+            /** Format: int32 */
+            ano_assinatura: number | null;
             cod_unidade_gestora: string;
-            /**
-             * Nm Unidade Gestora
-             * @description Nome da unidade gestora
-             */
-            nm_unidade_gestora?: string | null;
-            /**
-             * Id Contratado
-             * @description Identificador do fornecedor. CNPJ exibido por completo; CPF já chega mascarado pela fonte (ex.: '***.006.069-**') — spec 012, achado 2026-08-20.
-             */
             id_contratado: string;
-            /**
-             * Nm Contratado
-             * @description Nome/razão social do fornecedor
-             */
-            nm_contratado?: string | null;
-            /**
-             * Ano Assinatura
-             * @description Ano de assinatura (spec 029). Sem ano_inicio/ano_fim, este campo reflete o valor agregado no router (não corresponde a uma linha única da mart) — None nesse caso.
-             */
-            ano_assinatura?: number | null;
-            /**
-             * Vl Total Fornecedor Orgao
-             * @description Soma de vl_atual dos contratos deste fornecedor com este órgão
-             */
-            vl_total_fornecedor_orgao?: string | null;
-            /**
-             * Vl Total Orgao
-             * @description Soma de vl_atual de todos os fornecedores deste órgão
-             */
-            vl_total_orgao?: string | null;
-            /**
-             * Rank No Orgao
-             * @description Ranking do fornecedor por gasto dentro do órgão (1 = maior)
-             */
-            rank_no_orgao?: number | null;
-            /**
-             * Perc Sobre Total Orgao
-             * @description Percentual do gasto do órgão concentrado neste fornecedor
-             */
-            perc_sobre_total_orgao?: string | null;
-            /**
-             * Vl Total Fornecedor Estado
-             * @description Soma de vl_atual de todos os contratos deste fornecedor, todos os órgãos
-             */
-            vl_total_fornecedor_estado?: string | null;
-            /**
-             * Vl Total Estado
-             * @description Soma de vl_atual de todos os contratos do estado
-             */
-            vl_total_estado?: string | null;
-            /**
-             * Rank Estado
-             * @description Ranking do fornecedor por gasto no estado inteiro
-             */
-            rank_estado?: number | null;
-            /**
-             * Perc Sobre Total Estado
-             * @description Percentual do gasto total do estado concentrado neste fornecedor
-             */
-            perc_sobre_total_estado?: string | null;
+            nm_contratado: string | null;
+            nm_unidade_gestora: string | null;
+            perc_sobre_total_estado: string | null;
+            perc_sobre_total_orgao: string | null;
+            /** Format: int64 */
+            rank_estado: number | null;
+            /** Format: int64 */
+            rank_no_orgao: number | null;
+            vl_total_estado: string | null;
+            vl_total_fornecedor_estado: string | null;
+            vl_total_fornecedor_orgao: string | null;
+            vl_total_orgao: string | null;
         };
-        /** ContratosTemporal */
+        Contrato: {
+            assinatura: string;
+            /** Format: double */
+            diferenca: number | null;
+            fora_das_somas?: components["schemas"]["Motivo"];
+            fornecedor: string;
+            href: string;
+            /** Format: double */
+            limite_ata: number | null;
+            link_oficial: string;
+            numero: string;
+            objeto: string;
+            orgao: string;
+            orgao_slug: string;
+            raiz_cnpj?: string;
+            ramo: string;
+            ramo_slug: string;
+            /** @description O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado */
+            texto_omitido: boolean;
+            /** @enum {string} */
+            tipo: "contrato" | "autorizacao" | "obra" | "ata";
+            /**
+             * Format: double
+             * @description Em contrato recadastrado, o valor do registro mais recente
+             */
+            valor_atual: number | null;
+            /** Format: double */
+            valor_original: number | null;
+        };
         ContratosTemporal: {
-            /**
-             * Tp Recorte
-             * @description Nível de recorte: 'Geral', 'Órgão' ou 'Modalidade'
-             */
-            tp_recorte: string;
-            /**
-             * Ano Assinatura
-             * @description Ano de assinatura do contrato
-             */
+            /** Format: int32 */
             ano_assinatura: number;
-            /**
-             * Mes Assinatura
-             * @description Mês de assinatura do contrato
-             */
+            cod_unidade_gestora: string | null;
+            /** Format: int32 */
             mes_assinatura: number;
-            /**
-             * Cod Unidade Gestora
-             * @description Código da unidade gestora — preenchido só quando tp_recorte = 'Órgão'
-             */
-            cod_unidade_gestora?: string | null;
-            /**
-             * Nm Unidade Gestora
-             * @description Nome da unidade gestora — preenchido só quando tp_recorte = 'Órgão'
-             */
-            nm_unidade_gestora?: string | null;
-            /**
-             * Nm Modalidade
-             * @description Modalidade de licitação — preenchida só quando tp_recorte = 'Modalidade'
-             */
-            nm_modalidade?: string | null;
-            /**
-             * Qt Contratos
-             * @description Quantidade de contratos no período/recorte
-             */
+            nm_modalidade: string | null;
+            nm_unidade_gestora: string | null;
+            perc_variacao_ano_anterior: string | null;
+            /** Format: int64 */
             qt_contratos: number;
-            /**
-             * Vl Total Original
-             * @description Soma dos valores originais no período/recorte
-             */
-            vl_total_original?: string | null;
-            /**
-             * Vl Total Atual
-             * @description Soma dos valores atuais no período/recorte
-             */
-            vl_total_atual?: string | null;
-            /**
-             * Vl Total Variacao
-             * @description Soma da variação no período/recorte
-             */
-            vl_total_variacao?: string | null;
-            /**
-             * Qt Contratos Acumulado Ano
-             * @description Quantidade acumulada de contratos no ano até o mês — só em tp_recorte = 'Geral'
-             */
-            qt_contratos_acumulado_ano?: number | null;
-            /**
-             * Vl Acumulado Ano
-             * @description Valor acumulado no ano até o mês — só em tp_recorte = 'Geral'
-             */
-            vl_acumulado_ano?: string | null;
-            /**
-             * Vl Mesmo Mes Ano Anterior
-             * @description vl_total_atual do mesmo mês, ano-1, no mesmo recorte — null se não houver ano-1
-             */
-            vl_mesmo_mes_ano_anterior?: string | null;
-            /**
-             * Vl Variacao Ano Anterior
-             * @description vl_total_atual - vl_mesmo_mes_ano_anterior — null se não houver ano-1
-             */
-            vl_variacao_ano_anterior?: string | null;
-            /**
-             * Perc Variacao Ano Anterior
-             * @description Percentual de variação sobre o mesmo mês do ano anterior
-             */
-            perc_variacao_ano_anterior?: string | null;
-            /**
-             * Vl Media Movel 3Anos
-             * @description Média de vl_total_atual dos últimos 3 anos-calendário para o mesmo mês/recorte
-             */
-            vl_media_movel_3anos?: string | null;
+            /** Format: int64 */
+            qt_contratos_acumulado_ano: number | null;
+            tp_recorte: string;
+            vl_acumulado_ano: string | null;
+            vl_media_movel_3anos: string | null;
+            vl_mesmo_mes_ano_anterior: string | null;
+            vl_total_atual: string | null;
+            vl_total_original: string | null;
+            vl_total_variacao: string | null;
+            vl_variacao_ano_anterior: string | null;
         };
-        /** DiversidadeVencedores */
+        Corte: {
+            /** Format: int64 */
+            ano: number;
+            /** @description Menor das duas datas de carga (AAAA-MM-DD) */
+            data: string;
+            /** @description Mesmo dia, no ano anterior */
+            data_ano_anterior: string;
+            /** @description Data da carga de obras */
+            sicop: string;
+            /** @description Data da carga de bens e serviços */
+            sigef: string;
+        };
+        Destaque: {
+            conferido_em: string;
+            fonte: string;
+            href: string;
+            nome: string;
+            texto: string;
+            /** @enum {string} */
+            tipo: "maior_contrato" | "maior_fornecedor" | "maior_aumento";
+            url_fonte?: string;
+            /** Format: double */
+            valor: number;
+        };
         DiversidadeVencedores: {
-            /**
-             * Cod Unidade Gestora
-             * @description Código da unidade gestora
-             */
+            /** Format: int32 */
+            ano_abertura: number | null;
             cod_unidade_gestora: string;
-            /**
-             * Nm Unidade Gestora
-             * @description Nome da unidade gestora
-             */
-            nm_unidade_gestora?: string | null;
-            /**
-             * Nu Processo
-             * @description Número do processo licitatório
-             */
+            ds_diversidade: string | null;
+            dt_primeiro_contrato: string | null;
+            dt_ultimo_contrato: string | null;
+            nm_unidade_gestora: string | null;
             nu_processo: string;
-            /**
-             * Qt Contratos
-             * @description Quantidade de contratos vinculados a este processo
-             */
+            /** Format: int64 */
             qt_contratos: number;
-            /**
-             * Qt Fornecedores Distintos
-             * @description Quantidade de fornecedores distintos que venceram contratos deste processo
-             */
+            /** Format: int64 */
             qt_fornecedores_distintos: number;
-            /**
-             * Qt Modalidades Distintas
-             * @description Quantidade de modalidades distintas usadas nos contratos deste processo
-             */
-            qt_modalidades_distintas?: number | null;
-            /**
-             * Vl Total Original
-             * @description Soma de vl_original dos contratos deste processo
-             */
-            vl_total_original?: string | null;
-            /**
-             * Vl Total Atual
-             * @description Soma de vl_atual dos contratos deste processo
-             */
-            vl_total_atual?: string | null;
-            /**
-             * Vl Total Variacao
-             * @description Soma de vl_variacao dos contratos deste processo
-             */
-            vl_total_variacao?: string | null;
-            /**
-             * Dt Primeiro Contrato
-             * @description Data de assinatura do contrato mais antigo
-             */
-            dt_primeiro_contrato?: string | null;
-            /**
-             * Dt Ultimo Contrato
-             * @description Data de assinatura do contrato mais recente
-             */
-            dt_ultimo_contrato?: string | null;
-            /**
-             * Ano Abertura
-             * @description Ano de dt_primeiro_contrato — usado como filtro de ano do processo (spec 029)
-             */
-            ano_abertura?: number | null;
-            /**
-             * Ds Diversidade
-             * @description Classificação: 'Fornecedor único' ou 'Múltiplos fornecedores'
-             */
-            ds_diversidade?: string | null;
-            /**
-             * Rank Por Diversidade
-             * @description Ranking do processo por quantidade de fornecedores distintos (1 = mais diverso)
-             */
-            rank_por_diversidade?: number | null;
+            /** Format: int64 */
+            qt_modalidades_distintas: number | null;
+            /** Format: int64 */
+            rank_por_diversidade: number | null;
+            vl_total_atual: string | null;
+            vl_total_original: string | null;
+            vl_total_variacao: string | null;
         };
-        /** EscaladaCusto */
+        DiversidadeVencedoresResumo: {
+            /** Format: int32 */
+            ano_abertura: number;
+            perc_multiplos: string;
+            /** Format: int64 */
+            qt_fornecedor_unico: number;
+            /** Format: int64 */
+            qt_multiplos_fornecedores: number;
+            /** Format: int64 */
+            qt_total: number;
+        };
+        EmConferencia: {
+            data: string;
+            fonte: string;
+            href: string;
+            link_oficial: string;
+            motivo: string;
+            numero: string;
+            orgao: string;
+        };
+        ErrorDetail: {
+            /** @description Where the error occurred, e.g. 'body.items[3].tags' or 'path.thing-id' */
+            location?: string;
+            /** @description Error message text */
+            message?: string;
+            /** @description The value at the given location */
+            value?: unknown;
+        };
+        ErrorModel: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ErrorModel.json
+             */
+            readonly $schema?: string;
+            /**
+             * @description A human-readable explanation specific to this occurrence of the problem.
+             * @example Property foo is required but is missing.
+             */
+            detail?: string;
+            /** @description Optional list of individual error details */
+            errors?: components["schemas"]["ErrorDetail"][] | null;
+            /**
+             * Format: uri
+             * @description A URI reference that identifies the specific occurrence of the problem.
+             * @example https://example.com/error-log/abc123
+             */
+            instance?: string;
+            /**
+             * Format: int64
+             * @description HTTP status code
+             * @example 400
+             */
+            status?: number;
+            /**
+             * @description A short, human-readable summary of the problem type. This value should not change between occurrences of the error.
+             * @example Bad Request
+             */
+            title?: string;
+            /**
+             * Format: uri
+             * @description A URI reference to human-readable documentation for the error.
+             * @default about:blank
+             * @example https://example.com/errors/example
+             */
+            type: string;
+        };
         EscaladaCusto: {
-            /**
-             * Cod Unidade Gestora
-             * @description Código da unidade gestora
-             */
+            /** Format: int32 */
+            ano_assinatura: number | null;
             cod_unidade_gestora: string;
-            /**
-             * Nu Contrato
-             * @description Número do contrato
-             */
-            nu_contrato: string;
-            /**
-             * Nm Unidade Gestora
-             * @description Nome da unidade gestora
-             */
-            nm_unidade_gestora?: string | null;
-            /**
-             * Nm Modalidade
-             * @description Modalidade de licitação (valor bruto da fonte)
-             */
-            nm_modalidade?: string | null;
-            /**
-             * Ano Assinatura
-             * @description Ano de assinatura do contrato
-             */
-            ano_assinatura?: number | null;
-            /**
-             * Mes Assinatura
-             * @description Mês de assinatura do contrato
-             */
-            mes_assinatura?: number | null;
-            /**
-             * Dt Assinatura
-             * @description Data de assinatura do contrato
-             */
-            dt_assinatura?: string | null;
-            /**
-             * Id Contratado
-             * @description Identificador do fornecedor (CNPJ ou CPF pré-mascarado pela fonte)
-             */
+            /** Format: int32 */
+            dias_atuais: number | null;
+            /** Format: int32 */
+            dias_originais: number | null;
+            /** Format: int32 */
+            dias_variacao: number | null;
+            dt_assinatura: string | null;
+            fl_aditivo_inconsistente: boolean | null;
+            fl_valor_suspeito: boolean | null;
             id_contratado: string;
-            /**
-             * Nm Contratado
-             * @description Nome/razão social do fornecedor
-             */
-            nm_contratado?: string | null;
-            /**
-             * Vl Original
-             * @description Valor original do contrato
-             */
-            vl_original?: string | null;
-            /**
-             * Vl Atual
-             * @description Valor atual do contrato
-             */
-            vl_atual?: string | null;
-            /**
-             * Vl Variacao
-             * @description Escalada de custo — métrica oficial (vl_atual - vl_original), spec 013/014
-             */
-            vl_variacao?: string | null;
-            /**
-             * Perc Variacao
-             * @description Percentual de variação sobre vl_original
-             */
-            perc_variacao?: string | null;
-            /**
-             * Dias Originais
-             * @description Prazo original em dias
-             */
-            dias_originais?: number | null;
-            /**
-             * Dias Atuais
-             * @description Prazo atual em dias
-             */
-            dias_atuais?: number | null;
-            /**
-             * Dias Variacao
-             * @description Variação de prazo em dias
-             */
-            dias_variacao?: number | null;
-            /**
-             * Tp Variacao
-             * @description Classificação da variação de valor
-             */
-            tp_variacao?: string | null;
-            /**
-             * Fl Aditivo Inconsistente
-             * @description Sinal de qualidade de dado (spec 013/014): true quando vl_aditado diverge de vl_variacao
-             */
-            fl_aditivo_inconsistente?: boolean | null;
-            /**
-             * Fl Valor Suspeito
-             * @description Sinal de valor implausível em vl_original/vl_atual (spec 021): três padrões de corrupção de valor, ver mart
-             */
-            fl_valor_suspeito?: boolean | null;
+            /** Format: int32 */
+            mes_assinatura: number | null;
+            nm_contratado: string | null;
+            nm_modalidade: string | null;
+            nm_unidade_gestora: string | null;
+            nu_contrato: string;
+            perc_variacao: string | null;
+            tp_variacao: string | null;
+            vl_atual: string | null;
+            vl_original: string | null;
+            vl_variacao: string | null;
         };
-        /** FornecedorPorSegmentoContrato */
+        EscaladaCustoResumo: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/EscaladaCustoResumo.json
+             */
+            readonly $schema?: string;
+            /** Format: int64 */
+            excluidos_aditivo: number;
+            /** Format: int64 */
+            excluidos_valor: number;
+            series: components["schemas"]["EscaladaCustoSerieAnual"][] | null;
+            /** Format: int64 */
+            total_contratos: number;
+            /** Format: int64 */
+            total_excluidos: number;
+        };
+        EscaladaCustoSerieAnual: {
+            /** Format: int32 */
+            ano_assinatura: number;
+            perc_variacao_media: string;
+            perc_variacao_mediana: string;
+            perc_variacao_ponderada: string;
+            /** Format: int64 */
+            qt_contratos: number;
+            vl_variacao_total: string;
+        };
+        Faixa: {
+            chave: string;
+            /** Format: int64 */
+            contratos: number;
+            /** Format: double */
+            valor: number;
+        };
+        Ficha: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Ficha.json
+             */
+            readonly $schema?: string;
+            assinatura: string;
+            corte: components["schemas"]["Corte"];
+            /** @description Falso quando o link leva à consulta geral do portal */
+            detalhe_oficial: boolean;
+            /** Format: double */
+            diferenca: number | null;
+            edital: string;
+            fim: string;
+            fim_atual: string;
+            fora_das_somas?: components["schemas"]["Motivo"];
+            fornecedor: string;
+            href: string;
+            inicio: string;
+            /** Format: double */
+            limite_ata: number | null;
+            link_oficial: string;
+            local_execucao: string;
+            modalidade: string;
+            numero: string;
+            objeto: string;
+            objeto_completo: string;
+            orgao: string;
+            orgao_slug: string;
+            pessoa_fisica: boolean;
+            processo: string;
+            raiz_cnpj?: string;
+            ramo: string;
+            ramo_slug: string;
+            regime_execucao: string;
+            registro_mais_recente?: components["schemas"]["Motivo"];
+            /** @enum {string} */
+            sistema: "SIGEF" | "SICOP";
+            situacao: string;
+            /** @description O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado */
+            texto_omitido: boolean;
+            /** @enum {string} */
+            tipo: "contrato" | "autorizacao" | "obra" | "ata";
+            /**
+             * Format: double
+             * @description Em contrato recadastrado, o valor do registro mais recente
+             */
+            valor_atual: number | null;
+            /** Format: double */
+            valor_original: number | null;
+        };
+        Filtros: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Filtros.json
+             */
+            readonly $schema?: string;
+            anos: number[];
+            orgaos: components["schemas"]["Opcao"][];
+            ramos: components["schemas"]["Opcao"][];
+        };
+        Fornecedor: {
+            /** Format: int64 */
+            contratos: number;
+            empresa_publica_estadual: boolean;
+            nome: string;
+            /** Format: int64 */
+            orgaos: number;
+            /**
+             * Format: int64
+             * @description Posição no ranking do período, antes da busca
+             */
+            posicao: number;
+            raiz_cnpj?: string;
+            /** Format: double */
+            valor: number;
+        };
         FornecedorPorSegmentoContrato: {
-            /**
-             * Nu Contrato
-             * @description Número do contrato
-             */
+            dt_fim_atual: string | null;
+            dt_inicio: string | null;
+            nm_contratado: string | null;
             nu_contrato: string;
-            /**
-             * Nm Contratado
-             * @description Nome/razão social do fornecedor
-             */
-            nm_contratado?: string | null;
-            /**
-             * Vl Atual
-             * @description Valor atual do contrato
-             */
-            vl_atual?: string | null;
-            /**
-             * Dt Inicio
-             * @description Data de início de vigência — pode ser nula na fonte
-             */
-            dt_inicio?: string | null;
-            /**
-             * Dt Fim Atual
-             * @description Data de fim de vigência atualizada — pode ser nula na fonte
-             */
-            dt_fim_atual?: string | null;
-            /**
-             * Ramo Atividade
-             * @description Ramo de atividade classificado por palavras-chave do objeto
-             */
             ramo_atividade: string;
+            vl_atual: string | null;
         };
-        /** FornecedorPorSegmentoGrafico */
         FornecedorPorSegmentoGrafico: {
-            /**
-             * Ramo Atividade
-             * @description Ramo de atividade classificado por palavras-chave do objeto
-             */
-            ramo_atividade: string;
-            /**
-             * Id Contratado
-             * @description Identificador do fornecedor (CNPJ ou CPF pré-mascarado pela fonte)
-             */
             id_contratado: string;
-            /**
-             * Nm Contratado
-             * @description Nome/razão social do fornecedor
-             */
-            nm_contratado?: string | null;
-            /**
-             * Vl Total
-             * @description Soma de vl_atual dos contratos deste fornecedor neste ramo
-             */
+            nm_contratado: string | null;
+            ramo_atividade: string;
             vl_total: string;
         };
-        /** HTTPValidationError */
-        HTTPValidationError: {
-            /** Detail */
-            detail?: components["schemas"]["ValidationError"][];
+        FornecedorResumo: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/FornecedorResumo.json
+             */
+            readonly $schema?: string;
+            anos: components["schemas"]["Ano"][];
+            /** Format: int64 */
+            contratos: number;
+            corte: components["schemas"]["Corte"];
+            empresa_publica_estadual: boolean;
+            /** Format: int64 */
+            estabelecimentos: number;
+            no_ano: components["schemas"]["Periodo"];
+            nome: string;
+            orgaos: components["schemas"]["OrgaoValor"][];
+            primeiro_contrato: string;
+            /** Format: int64 */
+            qt_orgaos: number;
+            raiz_cnpj: string;
+            recentes: components["schemas"]["Contrato"][];
+            /** Format: int64 */
+            registros: number;
+            ultimo_contrato: string;
+            /** Format: double */
+            valor: number;
         };
-        /** KpisResumo */
+        FornecedorValor: {
+            /** Format: int64 */
+            contratos: number;
+            nome: string;
+            raiz_cnpj?: string;
+            /** Format: double */
+            valor: number;
+        };
+        Home: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Home.json
+             */
+            readonly $schema?: string;
+            anos: components["schemas"]["Ano"][];
+            corte: components["schemas"]["Corte"];
+            destaques: components["schemas"]["Destaque"][];
+            faixas: components["schemas"]["Faixa"][];
+            grandes: components["schemas"]["Bloco"][];
+            /** Format: double */
+            mediana: number;
+            obras: components["schemas"]["Periodo"];
+            orgaos: components["schemas"]["OrgaoHome"][];
+            total: components["schemas"]["Periodo"];
+        };
+        ItemBusca: {
+            apoio: string;
+            href: string;
+            titulo: string;
+        };
         KpisResumo: {
             /**
-             * Total Contratos
-             * @description Total de contratos
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/KpisResumo.json
              */
-            total_contratos: number;
+            readonly $schema?: string;
             /**
-             * Fornecedores Distintos
-             * @description Quantidade de fornecedores distintos
-             */
-            fornecedores_distintos: number;
-            /**
-             * Orgaos Distintos
-             * @description Quantidade de órgãos distintos
-             */
-            orgaos_distintos: number;
-            /**
-             * Contratos Com Aditivo
+             * Format: int64
              * @description Quantidade de contratos com vl_variacao <> 0
              */
             contratos_com_aditivo: number;
             /**
-             * Valor Total Atual
-             * @description Soma de vl_atual dos contratos válidos (excluindo fl_valor_suspeito)
+             * Format: int64
+             * @description Quantidade de fornecedores distintos
              */
+            fornecedores_distintos: number;
+            /**
+             * Format: int64
+             * @description Quantidade de órgãos distintos
+             */
+            orgaos_distintos: number;
+            /**
+             * Format: int64
+             * @description Total de contratos
+             */
+            total_contratos: number;
+            /** @description Data do último insert/carga (fallback para MAX(dt_assinatura)) */
+            ultima_atualizacao: string | null;
+            /** @description Soma de vl_atual dos contratos válidos (excluindo fl_valor_suspeito) */
             valor_total_atual: string;
-            /**
-             * Ultima Atualizacao
-             * @description Data da última atualização dos dados (pipeline_metadata ou maior dt_assinatura)
-             */
-            ultima_atualizacao?: string | null;
         };
-        /** Modalidade */
+        ListaContratos: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListaContratos.json
+             */
+            readonly $schema?: string;
+            corte: components["schemas"]["Corte"];
+            itens: components["schemas"]["Contrato"][];
+            /** Format: int64 */
+            pagina: number;
+            /** Format: int64 */
+            por_pagina: number;
+            ramo?: components["schemas"]["RamoResumo"];
+            total: components["schemas"]["TotalLista"];
+        };
+        ListaFornecedores: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListaFornecedores.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description 0 quando soma todos os anos
+             */
+            ano: number;
+            anos: number[];
+            corte: components["schemas"]["Corte"];
+            /** Format: double */
+            dez_maiores: number;
+            /** Format: int64 */
+            empresas: number;
+            itens: components["schemas"]["Fornecedor"][];
+            /** Format: int64 */
+            pagina: number;
+            /** Format: int64 */
+            por_pagina: number;
+            /**
+             * Format: int64
+             * @description Empresas que atendem à busca
+             */
+            registros: number;
+            /**
+             * Format: double
+             * @description Soma de todos os contratos do período, com pessoas físicas
+             */
+            total: number;
+        };
+        ListaOrgaos: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/ListaOrgaos.json
+             */
+            readonly $schema?: string;
+            /**
+             * Format: int64
+             * @description 0 quando soma todos os anos
+             */
+            ano: number;
+            anos: number[];
+            /** Format: int64 */
+            contratos: number;
+            corte: components["schemas"]["Corte"];
+            itens: components["schemas"]["OrgaoLinha"][];
+            /** Format: int64 */
+            pagina: number;
+            /** Format: int64 */
+            por_pagina: number;
+            /** Format: int64 */
+            registros: number;
+            /** Format: int64 */
+            sem_contratos_recentes: number;
+            /** Format: double */
+            total: number;
+        };
+        Metodologia: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/Metodologia.json
+             */
+            readonly $schema?: string;
+            corte: components["schemas"]["Corte"];
+            /** Format: int64 */
+            depois_do_corte: number;
+            destaques: components["schemas"]["Destaque"][];
+            em_conferencia: components["schemas"]["EmConferencia"][];
+            /** Format: int64 */
+            na_soma: number;
+            /** Format: int64 */
+            registros: number;
+            /** @description Cada registro conta em uma regra só */
+            regras: components["schemas"]["RegraFora"][];
+            regras_de_valor: components["schemas"]["RegraFora"][];
+            /**
+             * Format: int64
+             * @description Contratos de atendimento a uma pessoa, com o texto omitido
+             */
+            textos_omitidos: number;
+        };
         Modalidade: {
-            /**
-             * Nm Modalidade
-             * @description Nome da modalidade de licitação
-             */
             nm_modalidade: string;
-            /**
-             * Qt Contratos
-             * @description Total de contratos na modalidade
-             */
+            perc_contratos_com_aditivo: string | null;
+            perc_sobre_total_qt: string | null;
+            perc_sobre_total_valor: string | null;
+            /** Format: int64 */
             qt_contratos: number;
-            /**
-             * Qt Orgaos Distintos
-             * @description Quantidade de órgãos distintos que usaram a modalidade
-             */
-            qt_orgaos_distintos?: number | null;
-            /**
-             * Qt Fornecedores Distintos
-             * @description Quantidade de fornecedores distintos na modalidade
-             */
-            qt_fornecedores_distintos?: number | null;
-            /**
-             * Vl Total Original
-             * @description Soma dos valores originais
-             */
-            vl_total_original?: string | null;
-            /**
-             * Vl Total Atual
-             * @description Soma dos valores atuais
-             */
-            vl_total_atual?: string | null;
-            /**
-             * Vl Total Aditado
-             * @description Soma dos valores de aditivo
-             */
-            vl_total_aditado?: string | null;
-            /**
-             * Vl Total Variacao
-             * @description Soma da variação total
-             */
-            vl_total_variacao?: string | null;
-            /**
-             * Vl Medio Contrato
-             * @description Valor médio dos contratos
-             */
-            vl_medio_contrato?: string | null;
-            /**
-             * Vl Maior Contrato
-             * @description Valor do maior contrato
-             */
-            vl_maior_contrato?: string | null;
-            /**
-             * Vl Menor Contrato
-             * @description Valor do menor contrato
-             */
-            vl_menor_contrato?: string | null;
-            /**
-             * Perc Contratos Com Aditivo
-             * @description Percentual de contratos que tiveram aditivo
-             */
-            perc_contratos_com_aditivo?: string | null;
-            /**
-             * Rank Por Quantidade
-             * @description Ranking por quantidade de contratos
-             */
-            rank_por_quantidade?: number | null;
-            /**
-             * Rank Por Valor
-             * @description Ranking por valor total
-             */
-            rank_por_valor?: number | null;
-            /**
-             * Perc Sobre Total Qt
-             * @description Percentual da modalidade sobre o total de contratos
-             */
-            perc_sobre_total_qt?: string | null;
-            /**
-             * Perc Sobre Total Valor
-             * @description Percentual da modalidade sobre o valor total
-             */
-            perc_sobre_total_valor?: string | null;
+            /** Format: int64 */
+            qt_fornecedores_distintos: number | null;
+            /** Format: int64 */
+            qt_orgaos_distintos: number | null;
+            /** Format: int64 */
+            rank_por_quantidade: number | null;
+            /** Format: int64 */
+            rank_por_valor: number | null;
+            vl_maior_contrato: string | null;
+            vl_medio_contrato: string | null;
+            vl_menor_contrato: string | null;
+            vl_total_aditado: string | null;
+            vl_total_atual: string | null;
+            vl_total_original: string | null;
+            vl_total_variacao: string | null;
         };
-        /** Orgao */
+        Motivo: {
+            /** @enum {string} */
+            codigo: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "ata" | "depois_do_corte";
+            detalhe?: string;
+            href?: string;
+            /** @description Outro registro do mesmo contrato */
+            numero?: string;
+            texto: string;
+        };
+        Opcao: {
+            nome: string;
+            valor: string;
+        };
         Orgao: {
-            /**
-             * Cod Unidade Gestora
-             * @description Código da unidade gestora
-             */
+            cod_gestao: string | null;
             cod_unidade_gestora: string;
-            /**
-             * Nm Unidade Gestora
-             * @description Nome da unidade gestora
-             */
+            ds_perfil_contratacao: string | null;
+            ds_situacao_aditivo: string | null;
+            dt_primeiro_contrato: string | null;
+            dt_ultimo_contrato: string | null;
+            nm_gestao: string | null;
             nm_unidade_gestora: string;
-            /**
-             * Cod Gestao
-             * @description Código da gestão
-             */
-            cod_gestao?: string | null;
-            /**
-             * Nm Gestao
-             * @description Nome da gestão
-             */
-            nm_gestao?: string | null;
-            /**
-             * Qt Contratos
-             * @description Total de contratos do órgão
-             */
+            /** Format: int64 */
             qt_contratos: number;
-            /**
-             * Qt Fornecedores Distintos
-             * @description Quantidade de fornecedores distintos contratados
-             */
-            qt_fornecedores_distintos?: number | null;
-            /**
-             * Vl Total Original
-             * @description Soma dos valores originais
-             */
-            vl_total_original?: string | null;
-            /**
-             * Vl Total Atual
-             * @description Soma dos valores atuais
-             */
-            vl_total_atual?: string | null;
-            /**
-             * Vl Total Aditado
-             * @description Soma dos valores de aditivo
-             */
-            vl_total_aditado?: string | null;
-            /**
-             * Vl Total Variacao
-             * @description Soma da variação total
-             */
-            vl_total_variacao?: string | null;
-            /**
-             * Vl Medio Contrato
-             * @description Valor médio dos contratos
-             */
-            vl_medio_contrato?: string | null;
-            /**
-             * Vl Maior Contrato
-             * @description Valor do maior contrato
-             */
-            vl_maior_contrato?: string | null;
-            /**
-             * Vl Menor Contrato
-             * @description Valor do menor contrato
-             */
-            vl_menor_contrato?: string | null;
-            /**
-             * Dt Primeiro Contrato
-             * @description Data do primeiro contrato
-             */
-            dt_primeiro_contrato?: string | null;
-            /**
-             * Dt Ultimo Contrato
-             * @description Data do último contrato
-             */
-            dt_ultimo_contrato?: string | null;
-            /**
-             * Rank Por Valor
-             * @description Ranking do órgão por valor total contratado
-             */
-            rank_por_valor?: number | null;
-            /**
-             * Rank Por Quantidade
-             * @description Ranking do órgão por quantidade de contratos
-             */
-            rank_por_quantidade?: number | null;
-            /**
-             * Ds Situacao Aditivo
-             * @description Classificação textual da situação de aditivo do órgão
-             */
-            ds_situacao_aditivo?: string | null;
-            /**
-             * Ds Perfil Contratacao
-             * @description Classificação textual do perfil de contratação do órgão
-             */
-            ds_perfil_contratacao?: string | null;
+            /** Format: int64 */
+            qt_fornecedores_distintos: number | null;
+            /** Format: int64 */
+            rank_por_quantidade: number | null;
+            /** Format: int64 */
+            rank_por_valor: number | null;
+            vl_maior_contrato: string | null;
+            vl_medio_contrato: string | null;
+            vl_menor_contrato: string | null;
+            vl_total_aditado: string | null;
+            vl_total_atual: string | null;
+            vl_total_original: string | null;
+            vl_total_variacao: string | null;
         };
-        /** PerfilFornecedores */
+        OrgaoHome: {
+            /** Format: int64 */
+            contratos: number;
+            curto: string;
+            /** @description Nome com artigo; vazio quando o artigo não é certo */
+            frase: string;
+            nome: string;
+            /**
+             * Format: int64
+             * @description Posição no mesmo período do ano anterior; 0 se não contratou
+             */
+            posicao_anterior: number;
+            slug: string;
+            /** Format: double */
+            valor: number;
+            /** Format: double */
+            valor_anterior: number;
+        };
+        OrgaoLinha: {
+            ativo: boolean;
+            /** Format: int64 */
+            contratos: number;
+            frase: string;
+            maior_href: string;
+            maior_numero: string;
+            /** Format: double */
+            maior_valor: number | null;
+            /** Format: double */
+            mediana: number | null;
+            nome: string;
+            sigla: string;
+            slug: string;
+            ultimo_contrato: string;
+            /** Format: double */
+            valor: number;
+        };
+        OrgaoResumo: {
+            /**
+             * Format: uri
+             * @description A URL to the JSON Schema for this object.
+             * @example https://example.com/schemas/OrgaoResumo.json
+             */
+            readonly $schema?: string;
+            anos: components["schemas"]["Ano"][];
+            ativo: boolean;
+            /** Format: int64 */
+            contratos: number;
+            corte: components["schemas"]["Corte"];
+            fornecedores: components["schemas"]["FornecedorValor"][];
+            maior_contrato?: components["schemas"]["Contrato"];
+            /** Format: double */
+            mediana_no_ano: number | null;
+            no_ano: components["schemas"]["Periodo"];
+            nome: string;
+            primeiro_contrato: string;
+            recentes: components["schemas"]["Contrato"][];
+            sigla: string;
+            slug: string;
+            ultimo_contrato: string;
+            /** Format: double */
+            valor: number;
+        };
+        OrgaoValor: {
+            /** Format: int64 */
+            contratos: number;
+            nome: string;
+            slug: string;
+            /** Format: double */
+            valor: number;
+        };
         PerfilFornecedores: {
-            /**
-             * Porte Fornecedor
-             * @description Classificação por porte: Micro, Pequeno, Médio, Grande
-             */
             porte_fornecedor: string;
-            /**
-             * Qt Fornecedores
-             * @description Quantidade de fornecedores na faixa
-             */
+            /** Format: int64 */
             qt_fornecedores: number;
-            /**
-             * Valor Total
-             * @description Soma de vl_total_atual dos fornecedores na faixa
-             */
-            valor_total?: string | null;
+            valor_total: string | null;
         };
-        /** QualidadeDadoOrgao */
+        Periodo: {
+            /** Format: int64 */
+            contratos: number;
+            /** Format: int64 */
+            contratos_anterior: number;
+            /** Format: double */
+            valor: number;
+            /** Format: double */
+            valor_anterior: number;
+        };
         QualidadeDadoOrgao: {
-            /**
-             * Cod Unidade Gestora
-             * @description Código da unidade gestora
-             */
             cod_unidade_gestora: string;
-            /**
-             * Nm Unidade Gestora
-             * @description Nome da unidade gestora
-             */
-            nm_unidade_gestora?: string | null;
-            /**
-             * Qt Contratos
-             * @description Total de contratos do órgão em mart_escalada_custo
-             */
-            qt_contratos: number;
-            /**
-             * Qt Aditivo Inconsistente
-             * @description Quantidade de contratos com fl_aditivo_inconsistente = true
-             */
-            qt_aditivo_inconsistente: number;
-            /**
-             * Perc Aditivo Inconsistente
-             * @description Percentual de contratos com fl_aditivo_inconsistente = true
-             */
+            nm_unidade_gestora: string | null;
             perc_aditivo_inconsistente: string;
-            /**
-             * Qt Valor Suspeito
-             * @description Quantidade de contratos com fl_valor_suspeito = true
-             */
-            qt_valor_suspeito: number;
-            /**
-             * Perc Valor Suspeito
-             * @description Percentual de contratos com fl_valor_suspeito = true
-             */
             perc_valor_suspeito: string;
+            /** Format: int64 */
+            qt_aditivo_inconsistente: number;
+            /** Format: int64 */
+            qt_contratos: number;
+            /** Format: int64 */
+            qt_valor_suspeito: number;
         };
-        /** ValidationError */
-        ValidationError: {
-            /** Location */
-            loc: (string | number)[];
-            /** Message */
-            msg: string;
-            /** Error Type */
-            type: string;
+        RamoAtividade: {
+            perc_sobre_total_qt: string | null;
+            perc_sobre_total_valor: string | null;
+            /** Format: int64 */
+            qt_contratos: number;
+            ramo_atividade: string;
+            vl_total_atual: string;
         };
-        /** VariacaoCustoModalidade */
+        RamoResumo: {
+            fornecedores: components["schemas"]["FornecedorValor"][];
+            maior_contrato?: components["schemas"]["Contrato"];
+            nome: string;
+        };
+        RegraFora: {
+            codigo: string;
+            /** Format: int64 */
+            registros: number;
+        };
+        TotalLista: {
+            /**
+             * Format: int64
+             * @description Registros que entram na soma
+             */
+            contratos: number;
+            /** Format: double */
+            diferenca: number;
+            /** Format: int64 */
+            registros: number;
+            /**
+             * Format: double
+             * @description Valor na assinatura, ou limite das atas
+             */
+            valor: number;
+        };
         VariacaoCustoModalidade: {
-            /**
-             * Nm Modalidade
-             * @description Modalidade de licitação normalizada (nm_modalidade_norm, spec 025)
-             */
             nm_modalidade: string;
-            /**
-             * Qt Contratos Com Aditivo
-             * @description Quantidade de contratos com vl_variacao <> 0, excluindo fl_aditivo_inconsistente/fl_valor_suspeito
-             */
-            qt_contratos_com_aditivo: number;
-            /**
-             * Perc Variacao Media
-             * @description Média de perc_variacao entre os contratos com aditivo de valor
-             */
             perc_variacao_media: string;
-            /**
-             * Perc Variacao Mediana
-             * @description Mediana de perc_variacao entre os contratos com aditivo de valor (resiliente a outliers)
-             */
             perc_variacao_mediana: string;
-            /**
-             * Perc Variacao Ponderada
-             * @description Variação percentual ponderada pelo valor: sum(vl_variacao) / sum(vl_original) * 100
-             */
             perc_variacao_ponderada: string;
+            /** Format: int64 */
+            qt_contratos_com_aditivo: number;
         };
-        /** VariacaoPrazoModalidade */
         VariacaoPrazoModalidade: {
-            /**
-             * Nm Modalidade
-             * @description Modalidade de licitação normalizada (nm_modalidade_norm, spec 025)
-             */
-            nm_modalidade: string;
-            /**
-             * Qt Contratos Com Aditivo Prazo
-             * @description Quantidade de contratos com dias_variacao <> 0, excluindo fl_aditivo_inconsistente/fl_valor_suspeito
-             */
-            qt_contratos_com_aditivo_prazo: number;
-            /**
-             * Dias Variacao Media
-             * @description Média de dias_variacao entre os contratos com aditivo de prazo
-             */
             dias_variacao_media: string;
+            nm_modalidade: string;
+            /** Format: int64 */
+            qt_contratos_com_aditivo_prazo: number;
         };
     };
     responses: never;
@@ -1018,7 +1384,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    get_anos_disponiveis_api_v1_anos_disponiveis_get: {
+    get_anos_disponiveis: {
         parameters: {
             query?: never;
             header?: never;
@@ -1027,7 +1393,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1036,21 +1402,21 @@ export interface operations {
                     "application/json": components["schemas"]["AnosDisponiveis"];
                 };
             };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
-    get_escalada_custo_api_v1_escalada_custo_get: {
+    buscar: {
         parameters: {
             query?: {
-                /** @description Código da unidade gestora */
-                cod_unidade_gestora?: string | null;
-                /** @description Modalidade de licitação */
-                nm_modalidade?: string | null;
-                /** @description Ano inicial de assinatura do contrato (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final de assinatura do contrato (inclusive) */
-                ano_fim?: number | null;
-                /** @description Teto de segurança — não é paginação. O frontend consome o dataset completo (grão é contrato, 1:1 com raw.contratos); volume real em dev é ~76041 linhas, teto de raw.contratos confirmado em 95508 linhas (spec 019, 2026-08-21). */
-                limit?: number;
+                q?: string;
             };
             header?: never;
             path?: never;
@@ -1058,115 +1424,36 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["EscaladaCusto"][];
+                    "application/json": components["schemas"]["Busca"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_diversidade_vencedores_api_v1_diversidade_vencedores_get: {
+    get_concentracao_fornecedor: {
         parameters: {
             query?: {
                 /** @description Código da unidade gestora */
-                cod_unidade_gestora?: string | null;
-                /** @description Ano inicial de ano_abertura (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final de ano_abertura (inclusive) */
-                ano_fim?: number | null;
-                /** @description Teto de segurança — não é paginação. O frontend consome o dataset completo (grão é processo, não é 'top N'); volume real em staging é ~51812 linhas (2026-08-21). */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DiversidadeVencedores"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_contratos_temporal_api_v1_contratos_temporal_get: {
-        parameters: {
-            query?: {
-                /** @description Recorte da série. Os três cobrem os mesmos contratos: sem este filtro todos são devolvidos e não devem ser somados entre si (spec 045). */
-                tp_recorte?: ("Geral" | "Órgão" | "Modalidade") | null;
-                /** @description Código da unidade gestora */
-                cod_unidade_gestora?: string | null;
-                /** @description Modalidade de licitação */
-                nm_modalidade?: string | null;
-                /** @description Ano inicial do período (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final do período (inclusive) */
-                ano_fim?: number | null;
-                /** @description Teto de segurança — não é paginação. O frontend consome a série completa (agregado, não é 'top N'); volume real em staging é ~10810 linhas (2026-08-21). */
-                limit?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ContratosTemporal"][];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_concentracao_fornecedor_api_v1_concentracao_fornecedor_get: {
-        parameters: {
-            query?: {
-                /** @description Código da unidade gestora */
-                cod_unidade_gestora?: string | null;
+                cod_unidade_gestora?: string;
                 /** @description Ano inicial de ano_assinatura (inclusive) */
-                ano_inicio?: number | null;
+                ano_inicio?: number;
                 /** @description Ano final de ano_assinatura (inclusive) */
-                ano_fim?: number | null;
+                ano_fim?: number;
                 /** @description Quantidade máxima de fornecedores retornados */
                 top_n?: number;
             };
@@ -1176,37 +1463,44 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ConcentracaoFornecedor"][];
+                    "application/json": components["schemas"]["ConcentracaoFornecedor"][] | null;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_fornecedor_por_segmento_api_v1_fornecedor_por_segmento_get: {
+    list_contratos: {
         parameters: {
             query?: {
-                /** @description Ramo de atividade (18 ramos + 'Outros') */
-                ramo_atividade?: string | null;
-                /** @description Quantidade máxima de fornecedores retornados */
-                top_n?: number;
-                /** @description Filtra contratos com dt_inicio a partir desta data (inclusive) */
-                dt_inicio_de?: string | null;
-                /** @description Filtra contratos com dt_inicio até esta data (inclusive) */
-                dt_inicio_ate?: string | null;
+                /** @description Trechos do número, do fornecedor ou do objeto; todos precisam aparecer */
+                q?: string;
+                /** @description Slug do ramo de atividade */
+                ramo?: string;
+                /** @description Slug do órgão */
+                orgao?: string;
+                /** @description Raiz do CNPJ, com 8 dígitos */
+                fornecedor?: string;
+                /** @description Ano da assinatura */
+                ano?: number;
+                /** @description Sem este filtro, as atas de registro de preço ficam de fora */
+                tipo?: "contrato" | "autorizacao" | "obra" | "ata";
+                aba?: "todos" | "aumentos" | "reducoes";
+                ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
+                pagina?: number;
             };
             header?: never;
             path?: never;
@@ -1214,38 +1508,41 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
+                    "Cache-Control"?: string;
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FornecedorPorSegmentoGrafico"][];
+                    "application/json": components["schemas"]["ListaContratos"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_fornecedor_por_segmento_contratos_api_v1_fornecedor_por_segmento_contratos_get: {
+    get_contratos_temporal: {
         parameters: {
             query?: {
-                /** @description Ramo de atividade (18 ramos + 'Outros') */
-                ramo_atividade?: string | null;
-                /** @description Busca por nome do fornecedor (parcial, case-insensitive) */
-                nm_contratado?: string | null;
-                /** @description Filtra contratos com dt_inicio a partir desta data (inclusive) */
-                dt_inicio_de?: string | null;
-                /** @description Filtra contratos com dt_inicio até esta data (inclusive) */
-                dt_inicio_ate?: string | null;
-                /** @description Teto de segurança — não é paginação. O frontend consome o dataset completo (grão é contrato); volume real em produção ~93978 linhas (spec 031), não reproduzível em dev local (seed menor). */
+                /** @description Recorte da série (Geral, Órgão ou Modalidade) */
+                tp_recorte?: "" | "Geral" | "Órgão" | "Modalidade";
+                /** @description Código da unidade gestora */
+                cod_unidade_gestora?: string;
+                /** @description Modalidade de licitação */
+                nm_modalidade?: string;
+                /** @description Ano inicial do período (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final do período (inclusive) */
+                ano_fim?: number;
+                /** @description Teto de segurança */
                 limit?: number;
             };
             header?: never;
@@ -1254,33 +1551,43 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["FornecedorPorSegmentoContrato"][];
+                    "application/json": components["schemas"]["ContratosTemporal"][] | null;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_orgaos_api_v1_orgaos_get: {
+    export_contratos: {
         parameters: {
             query?: {
-                /** @description Ano inicial de atividade (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final de atividade (inclusive) */
-                ano_fim?: number | null;
+                /** @description Trechos do número, do fornecedor ou do objeto; todos precisam aparecer */
+                q?: string;
+                /** @description Slug do ramo de atividade */
+                ramo?: string;
+                /** @description Slug do órgão */
+                orgao?: string;
+                /** @description Raiz do CNPJ, com 8 dígitos */
+                fornecedor?: string;
+                /** @description Ano da assinatura */
+                ano?: number;
+                /** @description Sem este filtro, as atas de registro de preço ficam de fora */
+                tipo?: "contrato" | "autorizacao" | "obra" | "ata";
+                aba?: "todos" | "aumentos" | "reducoes";
+                ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
             };
             header?: never;
             path?: never;
@@ -1288,27 +1595,27 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description Arquivo CSV em UTF-8, separado por ponto e vírgula */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Orgao"][];
+                    "text/csv": string;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_modalidades_api_v1_modalidades_get: {
+    get_contratos_filtros: {
         parameters: {
             query?: never;
             header?: never;
@@ -1317,24 +1624,72 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Filtros"];
+                };
+            };
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Modalidade"][];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_qualidade_dado_orgao_api_v1_qualidade_dado_orgao_get: {
+    get_contrato: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Slug da unidade gestora */
+                ug: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Ficha"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_diversidade_vencedores: {
         parameters: {
             query?: {
-                /** @description Ano inicial do período (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final do período (inclusive) */
-                ano_fim?: number | null;
+                /** @description Código da unidade gestora */
+                cod_unidade_gestora?: string;
+                /** @description Ano inicial de ano_abertura (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final de ano_abertura (inclusive) */
+                ano_fim?: number;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -1342,33 +1697,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["QualidadeDadoOrgao"][];
+                    "application/json": components["schemas"]["DiversidadeVencedores"][] | null;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_variacao_custo_modalidade_api_v1_variacao_custo_modalidade_get: {
+    get_diversidade_vencedores_resumo: {
         parameters: {
             query?: {
-                /** @description Ano inicial do período (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final do período (inclusive) */
-                ano_fim?: number | null;
+                /** @description Código da unidade gestora */
+                cod_unidade_gestora?: string;
+                /** @description Ano inicial de ano_abertura (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final de ano_abertura (inclusive) */
+                ano_fim?: number;
             };
             header?: never;
             path?: never;
@@ -1376,33 +1733,35 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VariacaoCustoModalidade"][];
+                    "application/json": components["schemas"]["DiversidadeVencedoresResumo"][] | null;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_variacao_prazo_modalidade_api_v1_variacao_prazo_modalidade_get: {
+    get_escalada_custo: {
         parameters: {
             query?: {
-                /** @description Ano inicial do período (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final do período (inclusive) */
-                ano_fim?: number | null;
+                cod_unidade_gestora?: string;
+                nm_modalidade?: string;
+                ano_inicio?: number;
+                ano_fim?: number;
+                limit?: number;
+                offset?: number;
             };
             header?: never;
             path?: never;
@@ -1410,27 +1769,234 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_escalada_custo_resumo: {
+        parameters: {
+            query?: {
+                cod_unidade_gestora?: string;
+                nm_modalidade?: string;
+                ano_inicio?: number;
+                ano_fim?: number;
+                tipo_variacao?: "acrescimo" | "reducao" | "todos";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["VariacaoPrazoModalidade"][];
+                    "application/json": components["schemas"]["EscaladaCustoResumo"];
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };
     };
-    get_kpis_resumo_api_v1_kpis_resumo_get: {
+    get_fornecedor_por_segmento: {
+        parameters: {
+            query?: {
+                ramo_atividade?: string;
+                nm_contratado?: string;
+                top_n?: number;
+                dt_inicio_de?: string;
+                dt_inicio_ate?: string;
+                dt_fim_ate?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FornecedorPorSegmentoGrafico"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_fornecedor_por_segmento_contratos: {
+        parameters: {
+            query?: {
+                ramo_atividade?: string;
+                nm_contratado?: string;
+                dt_inicio_de?: string;
+                dt_inicio_ate?: string;
+                dt_fim_ate?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FornecedorPorSegmentoContrato"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    export_fornecedores: {
+        parameters: {
+            query?: {
+                q?: string;
+                ano?: number;
+                todos_os_anos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo CSV em UTF-8, separado por ponto e vírgula */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    list_fornecedores_site: {
+        parameters: {
+            query?: {
+                q?: string;
+                /** @description Sem valor, usa o ano do corte */
+                ano?: number;
+                /** @description Soma todos os anos, desde 2016 */
+                todos_os_anos?: boolean;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaFornecedores"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_fornecedor_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                raiz: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FornecedorResumo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_home_resumo: {
         parameters: {
             query?: never;
             header?: never;
@@ -1439,7 +2005,37 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Home"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_kpis_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1448,15 +2044,83 @@ export interface operations {
                     "application/json": components["schemas"]["KpisResumo"];
                 };
             };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
         };
     };
-    get_perfil_fornecedores_api_v1_perfil_fornecedores_get: {
+    get_metodologia_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Metodologia"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_modalidades: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Modalidade"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_orgaos: {
         parameters: {
             query?: {
-                /** @description Ano inicial de atividade (inclusive) */
-                ano_inicio?: number | null;
-                /** @description Ano final de atividade (inclusive) */
-                ano_fim?: number | null;
+                /** @description Ano inicial (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final (inclusive) */
+                ano_fim?: number;
             };
             header?: never;
             path?: never;
@@ -1464,22 +2128,324 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Successful Response */
+            /** @description OK */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PerfilFornecedores"][];
+                    "application/json": components["schemas"]["Orgao"][] | null;
                 };
             };
-            /** @description Validation Error */
-            422: {
+            /** @description Error */
+            default: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    export_orgaos: {
+        parameters: {
+            query?: {
+                ano?: number;
+                todos_os_anos?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Arquivo CSV em UTF-8, separado por ponto e vírgula */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    list_orgaos_site: {
+        parameters: {
+            query?: {
+                q?: string;
+                /** @description Sem valor, usa o ano do corte */
+                ano?: number;
+                /** @description Soma todos os anos, desde 2016 */
+                todos_os_anos?: boolean;
+                pagina?: number;
+                /** @description Inclui órgãos sem contrato há 24 meses */
+                sem_recentes?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaOrgaos"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_orgao_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgaoResumo"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_perfil_fornecedores: {
+        parameters: {
+            query?: {
+                /** @description Ano inicial (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final (inclusive) */
+                ano_fim?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PerfilFornecedores"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_qualidade_dado_orgao: {
+        parameters: {
+            query?: {
+                /** @description Ano inicial (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final (inclusive) */
+                ano_fim?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QualidadeDadoOrgao"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_ramos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RamoAtividade"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_top_aditivos: {
+        parameters: {
+            query?: {
+                /** @description Quantidade máxima de contratos retornados */
+                top_n?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EscaladaCusto"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_variacao_custo_modalidade: {
+        parameters: {
+            query?: {
+                /** @description Ano inicial do período (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final do período (inclusive) */
+                ano_fim?: number;
+                /** @description Sentido da variação: acrescimo, reducao ou todos */
+                tipo_variacao?: "acrescimo" | "reducao" | "todos";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariacaoCustoModalidade"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_variacao_prazo_modalidade: {
+        parameters: {
+            query?: {
+                /** @description Ano inicial (inclusive) */
+                ano_inicio?: number;
+                /** @description Ano final (inclusive) */
+                ano_fim?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VariacaoPrazoModalidade"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
                 };
             };
         };

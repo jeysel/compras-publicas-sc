@@ -11,7 +11,6 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jackc/pgx/v5/pgtype"
-	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/jeysel/compras-publicas-sc/api/internal/cache"
 	"github.com/jeysel/compras-publicas-sc/api/internal/httpapi/dto"
@@ -21,7 +20,7 @@ import (
 
 // API agrupa o pool pgx, queries geradas pelo sqlc e caches TTL por domínio.
 type API struct {
-	pool    *pgxpool.Pool
+	pool    sqlc.DBTX
 	queries *sqlc.Queries
 	logger  *slog.Logger
 
@@ -33,7 +32,7 @@ type API struct {
 }
 
 // New cria o conjunto de handlers da API v1.
-func New(pool *pgxpool.Pool, ttl time.Duration, logger *slog.Logger) *API {
+func New(pool sqlc.DBTX, ttl time.Duration, logger *slog.Logger) *API {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -49,7 +48,8 @@ func New(pool *pgxpool.Pool, ttl time.Duration, logger *slog.Logger) *API {
 	}
 }
 
-// Register registra todos os 15 domínios de /api/v1/* no Huma v2 (OpenAPI 3.1 automático).
+// Register registra os 15 domínios da API anterior ao site novo. Continuam no ar
+// para quem já usa, marcados como deprecated no OpenAPI (spec 052).
 func (a *API) Register(api huma.API) {
 	a.registerAnosDisponiveis(api)
 	a.registerKpisResumo(api)
@@ -124,6 +124,7 @@ func (a *API) registerAnosDisponiveis(api huma.API) {
 		Path:        "/api/v1/anos-disponiveis",
 		Tags:        []string{"anos-disponiveis"},
 		Summary:     "Intervalo real de anos disponíveis",
+		Deprecated:  true,
 	}, func(ctx context.Context, _ *struct{}) (*anosDisponiveisOut, error) {
 		if cached, ok := a.cacheAnos.Get("anos"); ok {
 			return &anosDisponiveisOut{Body: cached}, nil
@@ -151,6 +152,7 @@ func (a *API) registerKpisResumo(api huma.API) {
 		Path:        "/api/v1/kpis-resumo",
 		Tags:        []string{"kpis-resumo"},
 		Summary:     "KPIs executivos da home",
+		Deprecated:  true,
 	}, func(ctx context.Context, _ *struct{}) (*kpisResumoOut, error) {
 		if cached, ok := a.cacheKpis.Get("kpis_resumo"); ok {
 			return &kpisResumoOut{Body: cached}, nil
@@ -194,6 +196,7 @@ func (a *API) registerModalidades(api huma.API) {
 		Path:        "/api/v1/modalidades",
 		Tags:        []string{"modalidades"},
 		Summary:     "Lista de modalidades de licitação",
+		Deprecated:  true,
 	}, func(ctx context.Context, _ *struct{}) (*modalidadesOut, error) {
 		if cached, ok := a.cacheModalidades.Get("modalidades"); ok {
 			return &modalidadesOut{Body: cached}, nil
@@ -241,6 +244,7 @@ func (a *API) registerRamos(api huma.API) {
 		Path:        "/api/v1/ramos",
 		Tags:        []string{"ramos"},
 		Summary:     "Lista de ramos de atividade",
+		Deprecated:  true,
 	}, func(ctx context.Context, _ *struct{}) (*ramosOut, error) {
 		if cached, ok := a.cacheRamos.Get("ramos"); ok {
 			return &ramosOut{Body: cached}, nil
@@ -282,15 +286,13 @@ func (a *API) registerOrgaos(api huma.API) {
 		Path:        "/api/v1/orgaos",
 		Tags:        []string{"orgaos"},
 		Summary:     "Lista de órgãos",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *anoRangeIn) (*orgaosOut, error) {
 		key := fmt.Sprintf("%d:%d", in.AnoInicio, in.AnoFim)
 		if cached, ok := a.cacheOrgaos.Get(key); ok {
 			return &orgaosOut{Body: cached}, nil
 		}
-		rows, err := a.queries.ListOrgaos(ctx, sqlc.ListOrgaosParams{
-			AnoInicio: optInt32(in.AnoInicio),
-			AnoFim:    optInt32(in.AnoFim),
-		})
+		rows, err := a.listarOrgaos(ctx, in)
 		if err != nil {
 			return nil, huma.Error500InternalServerError("erro ao consultar órgãos", err)
 		}
@@ -323,6 +325,45 @@ func (a *API) registerOrgaos(api huma.API) {
 	})
 }
 
+// listarOrgaos lê a dimensão pronta; com filtro de ano, soma só o período.
+func (a *API) listarOrgaos(ctx context.Context, in *anoRangeIn) ([]sqlc.ListOrgaosRow, error) {
+	if in.AnoInicio == 0 && in.AnoFim == 0 {
+		return a.queries.ListOrgaos(ctx)
+	}
+	rows, err := a.queries.ListOrgaosPeriodo(ctx, sqlc.ListOrgaosPeriodoParams{
+		AnoInicio: optInt32(in.AnoInicio),
+		AnoFim:    optInt32(in.AnoFim),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sqlc.ListOrgaosRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, sqlc.ListOrgaosRow{
+			CodUnidadeGestora:       r.CodUnidadeGestora,
+			NmUnidadeGestora:        r.NmUnidadeGestora,
+			CodGestao:               r.CodGestao,
+			NmGestao:                r.NmGestao,
+			QtContratos:             r.QtContratos,
+			QtFornecedoresDistintos: &r.QtFornecedoresDistintos,
+			VlTotalOriginal:         r.VlTotalOriginal,
+			VlTotalAtual:            r.VlTotalAtual,
+			VlTotalAditado:          r.VlTotalAditado,
+			VlTotalVariacao:         r.VlTotalVariacao,
+			VlMedioContrato:         r.VlMedioContrato,
+			VlMaiorContrato:         r.VlMaiorContrato,
+			VlMenorContrato:         r.VlMenorContrato,
+			DtPrimeiroContrato:      r.DtPrimeiroContrato,
+			DtUltimoContrato:        r.DtUltimoContrato,
+			RankPorValor:            &r.RankPorValor,
+			RankPorQuantidade:       &r.RankPorQuantidade,
+			DsSituacaoAditivo:       &r.DsSituacaoAditivo,
+			DsPerfilContratacao:     &r.DsPerfilContratacao,
+		})
+	}
+	return out, nil
+}
+
 // ── 6. /api/v1/perfil-fornecedores ───────────────────────────────────────────
 
 type perfilFornecedoresOut struct {
@@ -336,11 +377,9 @@ func (a *API) registerPerfilFornecedores(api huma.API) {
 		Path:        "/api/v1/perfil-fornecedores",
 		Tags:        []string{"perfil-fornecedores"},
 		Summary:     "Distribuição de fornecedores por porte",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *anoRangeIn) (*perfilFornecedoresOut, error) {
-		rows, err := a.queries.ListPerfilFornecedores(ctx, sqlc.ListPerfilFornecedoresParams{
-			AnoInicio: optInt32(in.AnoInicio),
-			AnoFim:    optInt32(in.AnoFim),
-		})
+		rows, err := a.listarPerfilFornecedores(ctx, in)
 		if err != nil {
 			return nil, huma.Error500InternalServerError("erro ao consultar perfil de fornecedores", err)
 		}
@@ -356,6 +395,24 @@ func (a *API) registerPerfilFornecedores(api huma.API) {
 	})
 }
 
+func (a *API) listarPerfilFornecedores(ctx context.Context, in *anoRangeIn) ([]sqlc.ListPerfilFornecedoresRow, error) {
+	if in.AnoInicio == 0 && in.AnoFim == 0 {
+		return a.queries.ListPerfilFornecedores(ctx)
+	}
+	rows, err := a.queries.ListPerfilFornecedoresPeriodo(ctx, sqlc.ListPerfilFornecedoresPeriodoParams{
+		AnoInicio: optInt32(in.AnoInicio),
+		AnoFim:    optInt32(in.AnoFim),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]sqlc.ListPerfilFornecedoresRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, sqlc.ListPerfilFornecedoresRow(r))
+	}
+	return out, nil
+}
+
 // ── 7. /api/v1/qualidade-dado-orgao ──────────────────────────────────────────
 
 type qualidadeDadoOrgaoOut struct {
@@ -369,6 +426,7 @@ func (a *API) registerQualidadeDadoOrgao(api huma.API) {
 		Path:        "/api/v1/qualidade-dado-orgao",
 		Tags:        []string{"qualidade-dado-orgao"},
 		Summary:     "Ranking de órgãos por qualidade de dado",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *anoRangeIn) (*qualidadeDadoOrgaoOut, error) {
 		rows, err := a.queries.ListQualidadeDadoOrgao(ctx, sqlc.ListQualidadeDadoOrgaoParams{
 			AnoInicio: optInt32(in.AnoInicio),
@@ -410,6 +468,7 @@ func (a *API) registerTopAditivos(api huma.API) {
 		Path:        "/api/v1/top-aditivos",
 		Tags:        []string{"top-aditivos"},
 		Summary:     "Top-N contratos com maior aditivo de acréscimo",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *topAditivosIn) (*escaladaListOut, error) {
 		rows, err := a.queries.ListTopAditivos(ctx, int32(in.TopN))
 		if err != nil {
@@ -456,6 +515,7 @@ func (a *API) registerVariacaoPrazoModalidade(api huma.API) {
 		Path:        "/api/v1/variacao-prazo-modalidade",
 		Tags:        []string{"variacao-prazo-modalidade"},
 		Summary:     "Variação de prazo por modalidade",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *anoRangeIn) (*variacaoPrazoOut, error) {
 		rows, err := a.queries.ListVariacaoPrazoModalidade(ctx, sqlc.ListVariacaoPrazoModalidadeParams{
 			AnoInicio: optInt32(in.AnoInicio),
@@ -495,6 +555,7 @@ func (a *API) registerVariacaoCustoModalidade(api huma.API) {
 		Path:        "/api/v1/variacao-custo-modalidade",
 		Tags:        []string{"variacao-custo-modalidade"},
 		Summary:     "Variação de custo por modalidade",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *variacaoCustoModalidadeIn) (*variacaoCustoModalidadeOut, error) {
 		varClause := "vl_variacao <> 0"
 		switch in.TipoVariacao {
@@ -568,6 +629,7 @@ func (a *API) registerConcentracaoFornecedor(api huma.API) {
 		Path:        "/api/v1/concentracao-fornecedor",
 		Tags:        []string{"concentracao-fornecedor"},
 		Summary:     "Concentração de gasto por fornecedor",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *concentracaoFornecedorIn) (*concentracaoFornecedorOut, error) {
 		out := make([]dto.ConcentracaoFornecedor, 0, in.TopN)
 		if in.CodUnidadeGestora != "" {
@@ -642,6 +704,7 @@ func (a *API) registerContratosTemporal(api huma.API) {
 		Path:        "/api/v1/contratos-temporal",
 		Tags:        []string{"contratos-temporal"},
 		Summary:     "Série temporal de valor contratado",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *contratosTemporalIn) (*contratosTemporalOut, error) {
 		rows, err := a.queries.ListContratosTemporal(ctx, sqlc.ListContratosTemporalParams{
 			TpRecorte:         optString(in.TpRecorte),
@@ -710,6 +773,7 @@ func (a *API) registerDiversidadeVencedores(api huma.API) {
 		Path:        "/api/v1/diversidade-vencedores",
 		Tags:        []string{"diversidade-vencedores"},
 		Summary:     "Diversidade de vencedores por processo",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *diversidadeIn) (*diversidadeOut, error) {
 		rows, err := a.queries.ListDiversidadeVencedores(ctx, sqlc.ListDiversidadeVencedoresParams{
 			CodUnidadeGestora: optString(in.CodUnidadeGestora),
@@ -749,6 +813,7 @@ func (a *API) registerDiversidadeVencedores(api huma.API) {
 		Path:        "/api/v1/diversidade-vencedores/resumo",
 		Tags:        []string{"diversidade-vencedores"},
 		Summary:     "Agregação anual de diversidade de vencedores",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *diversidadeResumoIn) (*diversidadeResumoOut, error) {
 		rows, err := a.queries.ListDiversidadeVencedoresResumo(ctx, sqlc.ListDiversidadeVencedoresResumoParams{
 			CodUnidadeGestora: optString(in.CodUnidadeGestora),
@@ -803,6 +868,7 @@ func (a *API) registerEscaladaCusto(api huma.API) {
 		Path:        "/api/v1/escalada-custo",
 		Tags:        []string{"escalada-custo"},
 		Summary:     "Escalada de custo por contrato (streaming)",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *escaladaCustoIn) (*huma.StreamResponse, error) {
 		return &huma.StreamResponse{
 			Body: func(hctx huma.Context) {
@@ -849,8 +915,8 @@ func (a *API) registerEscaladaCusto(api huma.API) {
 				first := true
 				for rows.Next() {
 					var (
-						item                                           dto.EscaladaCusto
-						dtAssin, vlOrig, vlAtual, vlVar, percVar       string
+						item                                     dto.EscaladaCusto
+						dtAssin, vlOrig, vlAtual, vlVar, percVar string
 					)
 					if err := rows.Scan(
 						&item.CodUnidadeGestora,
@@ -900,6 +966,7 @@ func (a *API) registerEscaladaCusto(api huma.API) {
 		Path:        "/api/v1/escalada-custo/resumo",
 		Tags:        []string{"escalada-custo"},
 		Summary:     "Agregação anual server-side de escalada de custo",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *escaladaCustoResumoIn) (*escaladaCustoResumoOut, error) {
 		pUG := optString(in.CodUnidadeGestora)
 		pMod := optString(in.NmModalidade)
@@ -1008,7 +1075,7 @@ type fornecedorSegmentoContratosIn struct {
 	DtInicioDe    string `query:"dt_inicio_de"`
 	DtInicioAte   string `query:"dt_inicio_ate"`
 	DtFimAte      string `query:"dt_fim_ate"`
-	Limit         int    `query:"limit" default:"150000" minimum:"1" maximum:"150000"`
+	Limit         int    `query:"limit" default:"500" minimum:"1" maximum:"5000"`
 }
 
 type fornecedorSegmentoContratosOut struct {
@@ -1022,6 +1089,7 @@ func (a *API) registerFornecedorPorSegmento(api huma.API) {
 		Path:        "/api/v1/fornecedor-por-segmento",
 		Tags:        []string{"fornecedor-por-segmento"},
 		Summary:     "Top fornecedores por ramo de atividade",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *fornecedorSegmentoIn) (*fornecedorSegmentoOut, error) {
 		dtDe, err := parseOptionalDate(in.DtInicioDe)
 		if err != nil {
@@ -1070,6 +1138,7 @@ func (a *API) registerFornecedorPorSegmento(api huma.API) {
 		Path:        "/api/v1/fornecedor-por-segmento/contratos",
 		Tags:        []string{"fornecedor-por-segmento"},
 		Summary:     "Contratos individuais por segmento",
+		Deprecated:  true,
 	}, func(ctx context.Context, in *fornecedorSegmentoContratosIn) (*fornecedorSegmentoContratosOut, error) {
 		dtDe, err := parseOptionalDate(in.DtInicioDe)
 		if err != nil {

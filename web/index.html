@@ -1,30 +1,14 @@
 <!doctype html>
-<html lang="pt-br">
+<html lang="pt-BR">
   <head>
-    <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Compras Públicas SC (dev)</title>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Contratos SC (desenvolvimento)</title>
   </head>
-  <body data-page="home">
-    <div style="font: 14px/1.5 system-ui, sans-serif; color: #333; max-width: 640px; margin: 32px auto; padding: 0 16px">
-      <p><strong>Scaffold de dev (Vite)</strong> — nunca é servido em produção.</p>
-      <p>
-        A home real é <code>api/app/templates/home.html</code> (Jinja2), renderizada pela API —
-        essa é a única fonte de verdade de estrutura/HTML.
-      </p>
-      <p>
-        Fetches relativos (<code>/api/v1/...</code>) não resolvem aqui sem proxy (não configurado).
-        Para testar contra dados reais, use
-        <code>docker compose --profile api up api -d --build</code> e abra a página renderizada
-        pela API.
-      </p>
-      <p>
-        Para iterar em um gráfico específico neste modo, troque <code>data-page</code> no
-        <code>&lt;body&gt;</code> e/ou adicione manualmente os elementos que o chart espera (ver
-        <code>web/src/main.ts</code> para o mapeamento page → render).
-      </p>
-    </div>
-    <script type="module" src="/src/main.ts"></script>
+  <body>
+    <p>
+      As páginas ficam em <code>api/webembed/templates</code> e são servidas pela API. Rode
+      <code>npm run build</code> aqui e depois a API: o README mostra os comandos.
+    </p>
   </body>
 </html>

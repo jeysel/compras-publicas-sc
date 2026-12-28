@@ -1,6 +1,6 @@
 version: 2
 
-# Tabelas do site novo (spec 051). As telas somam só o que tem fl_conta_no_total.
+# Tabelas que o site lê (specs 051 e 052). As telas somam só o que tem fl_conta_no_total.
 models:
   - name: mart_corte
     description: >
@@ -36,6 +36,9 @@ models:
         tests: [not_null]
       - name: cod_fornecedor
         description: "Raiz do CNPJ ou, sem CNPJ, o código da fonte; nulo para pessoa física"
+      - name: fl_texto_omitido
+        description: "Contrato que trata de uma pessoa determinada: resumo e objeto são um texto fixo e o link leva à consulta geral"
+        tests: [not_null]
       - name: ramo
         description: "Ramo de atividade"
         tests: [not_null]

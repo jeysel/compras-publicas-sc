@@ -46,12 +46,9 @@ func (c *TTLCache[K, V]) Get(key K) (V, bool) {
 	if !ok {
 		return zero, false
 	}
+	// O vencido fica até ser regravado: apagar aqui deixaria a chave repetida em
+	// order, e a fila expulsaria valores ainda válidos.
 	if !now.Before(e.expiresAt) {
-		c.mu.Lock()
-		if curr, exists := c.store[key]; exists && !time.Now().Before(curr.expiresAt) {
-			delete(c.store, key)
-		}
-		c.mu.Unlock()
 		return zero, false
 	}
 	return e.value, true

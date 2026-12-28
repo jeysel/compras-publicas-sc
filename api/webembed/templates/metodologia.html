@@ -1,0 +1,111 @@
+{{ define "conteudo" }}
+<header class="abertura">
+  <h1>De onde vêm os números</h1>
+  <p class="chamada">O que entra na conta, o que fica fora e o que estes dados não permitem concluir.</p>
+</header>
+<div class="artigo">
+<nav class="indice" aria-label="Nesta página">
+  <ol>
+    <li><a href="#fonte">Fonte e datas</a></li>
+    <li><a href="#valores">Qual valor usamos</a></li>
+    <li><a href="#periodo">Ano incompleto</a></li>
+    <li><a href="#fora-da-conta">O que sai da conta</a></li>
+    <li><a href="#destaques">Conferência dos destaques</a></li>
+    <li><a href="#ramo">Ramo de atividade</a></li>
+    <li><a href="#pessoas">Pessoas físicas</a></li>
+    <li><a href="#limites">O que não dá para concluir</a></li>
+    <li><a href="#correcoes">Correções</a></li>
+  </ol>
+</nav>
+<div class="prosa">
+<div id="estado"></div>
+
+<section id="fonte">
+  <h2>1. Fonte e data de cada carga</h2>
+  <p>Os dados vêm do arquivo de contratos do <a href="https://www.transparencia.sc.gov.br/contratos">Portal da Transparência</a> do Poder Executivo de Santa Catarina. O arquivo junta dois sistemas:</p>
+  <ul>
+    <li><strong>SIGEF</strong>, com contratos de bens e serviços, autorizações de fornecimento e atas de registro de preço.</li>
+    <li><strong>SICOP</strong>, com obras.</li>
+  </ul>
+  <p id="datas"></p>
+  <p>O site mostra contratos assinados a partir de 2016. Antes disso, o arquivo tem anos com falhas e quase sem registro.</p>
+</section>
+
+<section id="valores">
+  <h2>2. Qual valor usamos</h2>
+  <dl>
+    <dt>Valor original</dt><dd>O valor na assinatura. É a medida usada em todas as somas, médias e listas dos maiores, porque é a que menos muda com o tempo e permite comparar um ano com outro. A fonte às vezes registra ali um valor já com aditivos.</dd>
+    <dt>Valor atual</dt><dd>O valor depois de prorrogações, reajustes, acréscimos e reduções. Aparece na ficha do contrato e nas abas Aumentos e Reduções.</dd>
+    <dt>Limite da ata</dt><dd>O máximo que pode ser comprado com uma ata de registro de preço. Não é gasto nem compromisso, por isso nunca entra nas somas.</dd>
+    <dt>Empenhado</dt><dd>O dinheiro reservado no orçamento para o contrato. Não está neste site.</dd>
+    <dt>Pago</dt><dd>O que saiu do caixa. Também não está neste site: consulte o portal oficial.</dd>
+  </dl>
+</section>
+
+<section id="periodo">
+  <h2>3. Como o ano incompleto é comparado</h2>
+  <p>O ano em curso vai de 1º de janeiro até a data de corte, que é a carga mais antiga entre os dois sistemas. A comparação usa os mesmos dias do ano anterior, nunca o ano inteiro. Nos gráficos, esse ano aparece tracejado.</p>
+  <p>Os números recentes ainda sobem: um contrato pode entrar no sistema meses depois de assinado. Contratos assinados depois da data de corte já aparecem na lista, mas só entram na soma quando os dois sistemas chegarem a essa data.</p>
+</section>
+
+<section id="fora-da-conta">
+  <h2>4. O que sai da conta</h2>
+  <p>Nenhum registro é apagado: todos continuam na busca, com o motivo escrito. Cada um aparece em uma linha só desta tabela.</p>
+  <div id="tabela-regras"></div>
+  <ul>
+    <li><strong>Atas de registro de preço</strong> são limite de compra.</li>
+    <li><strong>Registros inativos</strong> foram desativados pelo próprio sistema de origem.</li>
+    <li><strong>Repetidos entre sistemas</strong>: a mesma obra aparece no SIGEF e no SICOP. Contamos a do SICOP quando órgão, empresa e valor são iguais, com assinaturas a até 30 dias uma da outra.</li>
+    <li><strong>Recadastros</strong>: alguns contratos ganham um número novo a cada ano de execução. Contamos só o primeiro. É uma aproximação: quando a fonte não traz um número de documento legal que se possa comparar, o mesmo contrato ainda pode ser contado duas vezes.</li>
+    <li><strong>Valores em conferência</strong>: o valor publicado não combina com o próprio contrato. Uma parte cai em regras automáticas; outra foi lida uma a uma.</li>
+  </ul>
+  <h3>Regras dos valores em conferência</h3>
+  <div id="tabela-valores"></div>
+  <h3>Contratos conferidos um a um</h3>
+  <div id="tabela-conferidos"></div>
+</section>
+
+<section id="destaques">
+  <h2>5. Como os destaques são conferidos</h2>
+  <p>A página inicial mostra o maior contrato, o maior fornecedor e o maior aumento. O primeiro colocado é conferido na página do contrato no portal, no Diário Oficial ou em notícia da licitação. A fonte usada aparece na tabela. Se ele ainda não foi conferido, o destaque some da página. O segundo colocado nunca é promovido a maior.</p>
+  <div id="tabela-destaques"></div>
+</section>
+
+<section id="ramo">
+  <h2>6. Ramo de atividade</h2>
+  <p>A fonte não informa o ramo. O site classifica cada contrato por palavras do texto do objeto, com regras escritas à mão. O que não casa com nenhuma regra fica em "Outros".</p>
+  <p>Na primeira medida, com uma amostra de contratos lidos e rotulados por um agente de IA, sem ver a resposta da regra, o acerto foi de 84,2%. Depois as regras foram ajustadas com a mesma amostra, e o acerto nela subiu para 92,6%. Esse segundo número é otimista, porque a amostra que corrigiu as regras é a mesma que as avaliou.</p>
+</section>
+
+<section id="pessoas">
+  <h2>7. Pessoas físicas</h2>
+  <p>Contratos com pessoas físicas, como aluguel de imóvel, entram nas somas, mas aparecem só como "Pessoa física". O interesse público está no gasto do Estado, não em montar o histórico de alguém. Elas não têm página, não entram em listas de maiores e não podem ser buscadas pelo nome. Uma busca com 11 dígitos não consulta nada. Quando o texto do próprio contrato traz o nome da pessoa contratada, o nome é trocado por "[removido]".</p>
+  <p>Alguns contratos pagam o atendimento de uma pessoa determinada: internação, acolhimento, tratamento por ordem judicial ou funeral. Na fonte, o texto pode trazer nome, iniciais, data de nascimento, diagnóstico ou número do processo judicial. Nesses contratos, o site troca o resumo e o objeto inteiros por um aviso, deixa o local em branco e leva à consulta geral do portal. Valor, órgão, empresa e data continuam visíveis, e o contrato entra nas somas como os outros. Hoje são <strong id="textos-omitidos">alguns</strong> contratos. A escolha é feita por regras automáticas e, na dúvida, o texto é omitido. Nos demais contratos, só o número de processo judicial é trocado por "[removido]".</p>
+</section>
+
+<section id="limites">
+  <h2>8. O que estes dados não permitem concluir</h2>
+  <ul>
+    <li>Quanto foi pago.</li>
+    <li>Se um preço é alto ou baixo.</li>
+    <li>Se houve concorrência.</li>
+    <li>Por que um valor mudou.</li>
+    <li>Qualquer irregularidade.</li>
+  </ul>
+  <p>O site não cobre prefeituras, outros Poderes, concessões nem parcerias público-privadas.</p>
+</section>
+
+<section id="correcoes">
+  <h2>9. Correções</h2>
+  <p>Erros que já estiveram no ar, todos corrigidos em dezembro de 2026:</p>
+  <ul>
+    <li><strong>Gráfico anual da página inicial.</strong> Mostrava três vezes o valor de cada ano, porque somava o total geral com as visões por órgão e por modalidade, que reúnem os mesmos contratos.</li>
+    <li><strong>Ordem dos maiores aditivos.</strong> Os valores eram ordenados como texto, e R$ 99.999,88 vinha antes de R$ 100.000,00.</li>
+    <li><strong>Filtro de ano em órgãos e fornecedores.</strong> O filtro escolhia quem aparecia, mas o valor mostrado era o de todos os anos.</li>
+    <li><strong>Contagem de "contratos com aditivo".</strong> Contava qualquer contrato cujo valor mudou, inclusive os que só encerraram com saldo não usado. O site agora separa aumentos e reduções.</li>
+    <li><strong>Obras fora dos aumentos.</strong> Obras com diferença entre o aditivo informado e o valor calculado ficavam de fora da lista. Agora entram.</li>
+  </ul>
+</section>
+</div>
+</div>
+{{ end }}

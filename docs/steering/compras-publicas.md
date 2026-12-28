@@ -28,7 +28,7 @@ arquitetura em regime, não o histórico de como ela chegou lá.
    │  pgx/v5 + sqlc (api/internal/db, api/internal/sqlc)
    ▼
  API em Go (api/): rotas /api/v1/* em JSON e páginas em html/template,
- com o frontend de web/ (TypeScript + ECharts) embutido no binário
+ com o frontend de web/ (TypeScript, sem framework) embutido no binário
 ```
 
 Os modelos de cada camada estão em [Lineage dbt](#lineage-dbt).
@@ -81,7 +81,8 @@ mart_diversidade_vencedores · mart_escalada_custo
 control.pipeline_metadata ──► mart_pipeline_metadata
 ```
 
-Tabelas do site novo ([[051-modelo-dados-site-novo]]), que o site atual não lê:
+Tabelas que o site lê ([[051-modelo-dados-site-novo]], [[052-site-por-pergunta]]). As marts acima ficam
+para os endpoints antigos:
 
 ```
 stg_excecao_valor ──► stg_contratos ──► int_contratos_repetidos ──► int_contratos_recadastro
@@ -107,7 +108,7 @@ calendário começa antes do piso de 2016 de propósito (spec 020 não é a
 mesma decisão que a spec 034 — a dimensão cobre o range, o corte de dado
 real é feito em `stg_contratos`).
 
-### O que entra nas somas do site novo
+### O que entra nas somas do site
 
 `mart_contrato.fl_conta_no_total` é a única porta. Fica fora:
 
@@ -124,8 +125,7 @@ real é feito em `stg_contratos`).
   e SICOP, e é comparado com o mesmo período do ano anterior. O contrato assinado
   depois dela está na lista (`fl_depois_do_corte`) e não nas somas.
 - A regra do recadastro é uma aproximação: caso sem número de documento
-  comparável continua contando. O texto da metodologia do site novo tem de dizer
-  isso.
+  comparável continua contando. A página de metodologia diz isso.
 
 ## Schemas Postgres em produção
 
@@ -134,7 +134,7 @@ real é feito em `stg_contratos`).
 | `raw` | upsert manual (`ingest upsert`); no CI e no ambiente local, seed fictício | `contratos` — histórico completo recebido até hoje, incluindo a cauda pré-2016 não exposta |
 | `staging` | dbt (view) | `stg_contratos` (corta `ano_assinatura < 2016` e limpa identificador pessoal), `stg_dim_datas`; `stg_codigo_pessoa_fisica` é tabela |
 | `intermediate` | dbt (view) | agregações por órgão/fornecedor/modalidade/ramo, concentração de fornecedor, evolução anual; `int_contratos_ramo`, `int_contratos_repetidos`, `int_contratos_recadastro` e `int_orgaos` são tabelas — base para as marts, não consumido direto pela API |
-| `marts` | dbt (table) | dimensões (`dim_*`), fatos (`fct_*`), as 4 marts analíticas, `mart_pipeline_metadata` e as tabelas do site novo; é o único schema que a API consulta |
+| `marts` | dbt (table) | dimensões (`dim_*`), fatos (`fct_*`), as 4 marts analíticas, `mart_pipeline_metadata` e as tabelas do site; é o único schema que a API consulta |
 | `control` | CLI `ingest` | `pipeline_metadata` — registro da última carga, fora do dbt; `carga_sigef` e `carga_sicop` guardam a data de cada sistema e só mudam quando o arquivo traz registros dele. O `dbt run` cria as duas se faltarem |
 
 ## Ingestão — manual, sem cron automático
@@ -239,10 +239,15 @@ A limpeza é feita em `stg_contratos`, num ponto só, pelas macros de
 - **Demais nomes** perdem o número pessoal que a fonte acrescenta.
 - **Objeto, resumo e local de execução** trocam o identificador por
   `[removido]`. Número de contrato, processo, telefone e CNPJ ficam.
+- **Contrato que trata de uma pessoa determinada** (paciente, pessoa acolhida, funeral)
+  recebe `fl_texto_omitido`: resumo e objeto viram um texto fixo e o local fica vazio.
+  O ramo usa `ds_resumo_original` e `ds_objeto_original`, que não saem do staging.
+- **Número de processo judicial** e **nome do contratado pessoa física** viram
+  `[removido]` no texto dos demais contratos.
 - **Nomes de fiscais e representantes** não passam de `raw.contratos`.
 
-`assert_marts_sem_identificador_pessoal` e
-`assert_marts_sem_nome_de_representante` conferem as marts a cada `dbt test`.
+`assert_marts_sem_identificador_pessoal`, `assert_marts_sem_nome_de_representante`,
+`assert_marts_sem_pessoa_determinada` e `assert_marts_sem_nome_de_pessoa_fisica` conferem as marts a cada `dbt test`.
 CNPJ é exibido por completo ([[012-eixo-frontend-biblioteca-grafico]]).
 
 ## Detalhes técnicos importantes
@@ -252,31 +257,51 @@ O roteador é `chi` (`api/internal/httpapi/server.go`) e atende:
 
 - **`/api/v1/*`** (`api/internal/httpapi/handlers`), registradas no Huma v2,
   que valida os parâmetros (`422` quando inválidos) e gera o OpenAPI 3.1 em
-  `/openapi.json` e `/docs`. São 15 domínios: `anos-disponiveis`,
+  `/openapi.json` e `/docs`. O site usa `home/resumo`, `orgaos/lista`,
+  `orgaos/{slug}/resumo`, `fornecedores/lista`, `fornecedores/{raiz}/resumo`,
+  `contratos`, `contratos/filtros`, `contratos/{ug}/{slug}`, `busca`,
+  `metodologia/resumo` e três CSVs (`api/internal/site`). Os 15 domínios antigos
+  respondem marcados como `deprecated`: `anos-disponiveis`,
   `kpis-resumo`, `modalidades`, `ramos`, `orgaos`, `perfil-fornecedores`,
   `qualidade-dado-orgao`, `top-aditivos`, `variacao-prazo-modalidade`,
   `variacao-custo-modalidade`, `concentracao-fornecedor`,
   `contratos-temporal`, `diversidade-vencedores` (+ `/resumo`),
   `escalada-custo` (+ `/resumo`) e `fornecedor-por-segmento`
-  (+ `/contratos`). `variacao-prazo-modalidade` responde, mas não tem página
-  própria.
-- **7 páginas** em `html/template` (`api/internal/webpages`,
-  `api/webembed/templates`), que só montam o HTML; os dados chegam pelo
-  navegador, via `/api/v1/*`.
-- **12 redirects `308`** das URLs antigas (ADR-001), `/static/*` e `/health`.
+  (+ `/contratos`).
+- **As páginas** em `html/template` (`api/internal/webpages/rotas.go`,
+  `api/webembed/templates`), que montam cabeçalho, título e descrição; os dados
+  chegam pelo navegador, via `/api/v1/*`. Órgão, empresa ou contrato que não
+  existe responde `404` com página própria.
+- **15 redirects `308`** das URLs antigas ([ADR-003](../adr/003-site-por-pergunta-e-sistema-visual-proprio.md)), direto ao destino
+  final, mais `/sitemap.xml`, `/robots.txt`, `/static/*` e `/health`.
 
 ### Acesso a dados
-- As queries ficam em `api/sql/queries/marts.sql`, e o `sqlc` gera o código
-  tipado em `api/internal/sqlc`. Ao expor uma coluna nova de mart, atualizar a
+- O site usa SQL escrito à mão em `api/internal/site`, com filtros sempre por
+  parâmetro. As queries dos endpoints antigos ficam em
+  `api/sql/queries/marts.sql`, e o `sqlc` gera o código tipado em
+  `api/internal/sqlc`. Ao expor uma coluna nova de mart, atualizar a
   query e o schema em `api/sql/schema/` e gerar de novo.
 - `/api/v1/escalada-custo` é a exceção: usa `pgx` direto e escreve o JSON linha
   a linha, sem montar o resultado inteiro em memória. Aceita `limit` (até
   5.000) e `offset`.
 - Pool explícito de conexões em `api/internal/db/pool.go`
   ([[043-pool-conexoes-explicito]]).
+- Ordenar dinheiro sempre pela coluna numérica da tabela, com apelido de tabela
+  (`m.vl_variacao`): o apelido convertido com `::text` ordena como texto.
 - Cache em memória por réplica, com TTL configurável (`CACHE_TTL_SECONDS`,
-  padrão 300 s), só em `anos-disponiveis`, `kpis-resumo`, `modalidades`,
-  `ramos` e `orgaos`.
+  padrão 300 s), na página inicial, na metodologia, nas listas sem filtro e em
+  `anos-disponiveis`, `kpis-resumo`, `modalidades`, `ramos` e `orgaos`. No site,
+  pedidos simultâneos esperam uma consulta só.
+- Os CSVs saem linha a linha, no máximo três ao mesmo tempo por réplica e 50 mil
+  linhas em contratos.
+
+### Pessoa física, busca e endereço público
+- Pessoa física não entra em busca, ranking, página de fornecedor nem sitemap; no
+  contrato aparece só como "Pessoa física".
+- Busca com 11 dígitos não consulta o banco, e o texto buscado não vai para o log
+  da aplicação.
+- `PUBLIC_BASE_URL` define o endereço usado em link canônico, sitemap e imagem de
+  compartilhamento; o padrão é o de produção.
 
 ### Filtros de ano sempre passam pelo piso de `anos-disponiveis`
 Qualquer página/rota que aceite filtro de ano (`ano_inicio`/`ano_fim`,
@@ -285,7 +310,11 @@ Qualquer página/rota que aceite filtro de ano (`ano_inicio`/`ano_fim`,
 do usuário sem validar contra esse piso, senão a UI pode pedir dado que o
 staging já cortou e receber resultado vazio silenciosamente.
 
-### `web/` é Vite + ECharts, build versionado por hash de conteúdo
+### `web/` é Vite + TypeScript, build versionado por hash de conteúdo
+Cada página baixa só o próprio código. Não há biblioteca de gráficos: as barras e
+o mapa são HTML e CSS, com cálculo em `web/src/mapa.ts` e cores em
+`web/src/style.css`.
+
 O build sai em `api/webembed/static` e é embutido no binário; a API lê o
 `manifest.json` do Vite para achar o bundle. Os tipos TypeScript vêm de
 `/openapi.json` (`npm run generate-types`).

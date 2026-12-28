@@ -1,0 +1,15 @@
+{{ define "conteudo" }}
+<header class="abertura">
+  <p class="nota" id="periodo">Quem fornece?</p>
+  <h1 id="manchete">Empresas que mais contratam com o Estado</h1>
+  <p class="chamada" id="apoio">Valor na assinatura, com matriz e filiais somadas. Pessoas físicas não aparecem. <a href="/metodologia#pessoas">Por quê</a></p>
+</header>
+<form class="filtros-linha" id="filtros" role="search">
+  <div class="campo campo-largo"><label for="q">Busque por nome ou CNPJ</label><input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: Orbenk ou 03.928.516" autocomplete="off" /></div>
+  <div class="campo"><label for="ano">Ano</label><select id="ano" name="ano"></select></div>
+</form>
+<div class="barra"><p id="contagem" class="nota" role="status"></p><a id="csv" class="botao" href="/api/v1/fornecedores.csv" download>Baixar CSV</a></div>
+<div id="estado"></div>
+<div id="lista"></div>
+<nav id="paginas" class="paginas" aria-label="Páginas" hidden></nav>
+{{ end }}

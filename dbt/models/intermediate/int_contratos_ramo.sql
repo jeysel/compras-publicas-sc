@@ -3,8 +3,8 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- int_contratos_ramo.sql
 -- Ramo de atividade de cada contrato (spec 051). A regra está na macro
--- classificar_ramo; a amostra rotulada à mão, em
--- tests/assert_ramo_amostra_rotulada.sql. As marts antigas seguem com
+-- classificar_ramo; a amostra rotulada por um agente de IA, em
+-- tests/assert_ramo_amostra_rotulada.sql. Lê o texto original, que não sai do staging. As marts antigas seguem com
 -- classificar_ramo_atividade até o site novo entrar.
 -- ─────────────────────────────────────────────────────────────────────────────
 
@@ -15,8 +15,8 @@ with contratos as materialized (
         nu_contrato,
         cod_unidade_gestora || '|' || nu_contrato as chave,
         sistema_origem,
-        ds_resumo,
-        ds_objeto
+        ds_resumo_original as ds_resumo,
+        ds_objeto_original as ds_objeto
     from {{ ref('stg_contratos') }}
 
 ),

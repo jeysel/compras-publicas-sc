@@ -2,7 +2,7 @@ package webembed
 
 import "embed"
 
-// Templates contém o layout base e as 7 páginas analíticas em html/template.
+// Templates contém o layout base e as páginas em html/template.
 //
 //go:embed templates/*.html
 var Templates embed.FS

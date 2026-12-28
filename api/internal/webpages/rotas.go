@@ -1,0 +1,215 @@
+package webpages
+
+import (
+	"context"
+	"encoding/xml"
+	"net/http"
+	"strings"
+
+	"github.com/go-chi/chi/v5"
+
+	"github.com/jeysel/compras-publicas-sc/api/internal/site"
+)
+
+const marca = " | Contratos SC"
+
+// Fixas são as páginas que não dependem de um registro do banco.
+var Fixas = []Pagina{
+	{
+		Modelo: "inicio", Menu: "/", Caminho: "/", Dados: "/api/v1/home/resumo",
+		Titulo:    "Quanto o Governo de Santa Catarina contratou" + marca,
+		Descricao: "Contratos do Governo do Estado de Santa Catarina no ano: valor na assinatura, maiores contratos, órgãos que mais contratam e a comparação com o ano anterior.",
+	},
+	{
+		Modelo: "orgaos", Menu: "/orgaos", Caminho: "/orgaos",
+		Titulo:    "Quem compra: órgãos do Governo de Santa Catarina" + marca,
+		Descricao: "Quanto cada órgão do Governo de Santa Catarina contratou por ano, com quantidade, contrato típico e maior contrato.",
+	},
+	{
+		Modelo: "fornecedores", Menu: "/fornecedores", Caminho: "/fornecedores",
+		Titulo:    "Quem fornece: empresas contratadas por Santa Catarina" + marca,
+		Descricao: "Empresas contratadas pelo Governo de Santa Catarina por ano, com busca por nome ou CNPJ.",
+	},
+	{
+		Modelo: "contratos", Menu: "/contratos", Caminho: "/contratos",
+		Titulo:    "O que foi contratado e o que mudou" + marca,
+		Descricao: "Lista de contratos do Governo de Santa Catarina desde 2016, com busca, filtros por ramo, órgão, ano e tipo, aumentos e reduções de valor.",
+	},
+	{
+		Modelo: "metodologia", Caminho: "/metodologia", Dados: "/api/v1/metodologia/resumo",
+		Titulo:    "Metodologia: de onde vêm os números" + marca,
+		Descricao: "Fonte, datas de carga, o que entra e o que sai da conta, como os destaques são conferidos e o que estes dados não permitem concluir.",
+	},
+	{
+		Modelo: "como-foi-feito", Menu: "/como-foi-feito", Caminho: "/como-foi-feito",
+		Titulo:    "Como foi feito" + marca,
+		Descricao: "Do requisito à tela: arquitetura, papel da pessoa e dos agentes de IA, testes, decisões registradas e limites conhecidos.",
+	},
+}
+
+// Redirecionamento manda um endereço antigo direto ao destino final (ADR 003).
+type Redirecionamento struct {
+	Antigo string
+	Novo   string
+}
+
+var Redirecionamentos = []Redirecionamento{
+	{"/serie-temporal", "/"},
+	{"/graficos/serie-temporal", "/"},
+	{"/aditivos", "/contratos?aba=aumentos"},
+	{"/graficos/escalada-custo", "/contratos?aba=aumentos"},
+	{"/relatorios/variacao-custo-modalidade", "/contratos?aba=aumentos"},
+	{"/relatorios/variacao-prazo-modalidade", "/contratos?aba=aumentos"},
+	{"/segmentos", "/contratos"},
+	{"/graficos/fornecedor-por-segmento", "/contratos"},
+	{"/relatorios/fornecedor-por-segmento", "/contratos"},
+	{"/graficos/concentracao-fornecedor", "/fornecedores"},
+	{"/relatorios/perfil-fornecedores", "/fornecedores"},
+	{"/graficos/diversidade-vencedores", "/orgaos"},
+	{"/relatorios/perfil-orgaos", "/orgaos"},
+	{"/qualidade", "/metodologia"},
+	{"/relatorios/qualidade-dado-orgao", "/metodologia"},
+}
+
+// Fonte é o que as páginas precisam do banco.
+type Fonte interface {
+	Corte(ctx context.Context) (site.Corte, error)
+	NomeOrgao(ctx context.Context, slug string) (string, error)
+	NomeFornecedor(ctx context.Context, raiz string) (string, error)
+	NomeContrato(ctx context.Context, slugOrgao, slugContrato string) (numero, orgao string, err error)
+	Sitemap(ctx context.Context) ([]string, error)
+}
+
+// Registrar liga páginas, redirecionamentos, sitemap, robots e a 404.
+func (r *Renderer) Registrar(m chi.Router, f Fonte) {
+	mostrar := func(w http.ResponseWriter, req *http.Request, status int, p Pagina) {
+		r.escrever(w, status, p, datas(req.Context(), f))
+	}
+	naoAchou := func(w http.ResponseWriter, req *http.Request) {
+		mostrar(w, req, http.StatusNotFound, Pagina{
+			Modelo: "erro", Titulo: "Página não encontrada" + marca, Noindex: true,
+			Descricao: "Este endereço não existe.", Cabecalho: "Página não encontrada",
+			Mensagem: "Este endereço não existe ou mudou. Procure o contrato, a empresa ou o órgão pela busca.",
+		})
+	}
+	// registro mostra a página de um item, ou 404 quando ele não existe.
+	registro := func(ler func(*http.Request) (Pagina, error)) http.HandlerFunc {
+		return func(w http.ResponseWriter, req *http.Request) {
+			p, err := ler(req)
+			switch {
+			case err == nil:
+				mostrar(w, req, http.StatusOK, p)
+			case site.NaoExiste(err):
+				naoAchou(w, req)
+			default:
+				w.Header().Set("Retry-After", "60")
+				r.escrever(w, http.StatusServiceUnavailable, Pagina{
+					Modelo: "erro", Titulo: "Dados indisponíveis" + marca, Noindex: true,
+					Descricao: "Os dados não responderam agora.", Cabecalho: "Os dados não responderam",
+					Mensagem: "Tente de novo em um minuto.",
+				}, nil)
+			}
+		}
+	}
+
+	for _, p := range Fixas {
+		m.Get(p.Caminho, func(w http.ResponseWriter, req *http.Request) { mostrar(w, req, http.StatusOK, p) })
+	}
+	m.Get("/orgaos/{slug}", registro(func(req *http.Request) (Pagina, error) {
+		slug := chi.URLParam(req, "slug")
+		nome, err := f.NomeOrgao(req.Context(), slug)
+		return Pagina{
+			Modelo: "orgao", Menu: "/orgaos", Caminho: "/orgaos/" + slug, Dados: "/api/v1/orgaos/" + slug + "/resumo",
+			Titulo: nome + ": contratos" + marca, Cabecalho: nome,
+			Descricao: "Contratos de " + nome + " desde 2016: total do ano, evolução, maior contrato e maiores fornecedores.",
+		}, err
+	}))
+	m.Get("/fornecedores/{raiz}", registro(func(req *http.Request) (Pagina, error) {
+		raiz := chi.URLParam(req, "raiz")
+		nome, err := f.NomeFornecedor(req.Context(), raiz)
+		return Pagina{
+			Modelo: "fornecedor", Menu: "/fornecedores", Caminho: "/fornecedores/" + raiz,
+			Dados: "/api/v1/fornecedores/" + raiz + "/resumo", Titulo: nome + ": contratos com o Estado" + marca, Cabecalho: nome,
+			Descricao: "Contratos de " + nome + " com o Governo de Santa Catarina desde 2016: total, órgãos compradores e evolução por ano.",
+		}, err
+	}))
+	m.Get("/contratos/{ug}/{slug}", registro(func(req *http.Request) (Pagina, error) {
+		ug, slug := chi.URLParam(req, "ug"), chi.URLParam(req, "slug")
+		numero, orgao, err := f.NomeContrato(req.Context(), ug, slug)
+		return Pagina{
+			Modelo: "contrato", Menu: "/contratos", Caminho: "/contratos/" + ug + "/" + slug,
+			Dados: "/api/v1/contratos/" + ug + "/" + slug, Titulo: "Contrato " + numero + ", " + orgao + marca,
+			Cabecalho: "Contrato " + numero,
+			Descricao: "Contrato " + numero + " de " + orgao + ": objeto, fornecedor, datas, valor na assinatura e valor atual.",
+		}, err
+	}))
+
+	for _, red := range Redirecionamentos {
+		m.Get(red.Antigo, func(w http.ResponseWriter, req *http.Request) {
+			w.Header().Set("Cache-Control", "max-age=3600")
+			http.Redirect(w, req, red.Novo, http.StatusPermanentRedirect)
+		})
+	}
+
+	m.Get("/robots.txt", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte("User-agent: *\nDisallow: /api/\n\nSitemap: " + r.base + "/sitemap.xml\n"))
+	})
+	m.Get("/sitemap.xml", func(w http.ResponseWriter, req *http.Request) {
+		itens, err := f.Sitemap(req.Context())
+		if err != nil {
+			http.Error(w, "sitemap indisponível", http.StatusServiceUnavailable)
+			return
+		}
+		r.sitemap(w, itens)
+	})
+
+	m.NotFound(func(w http.ResponseWriter, req *http.Request) {
+		if strings.HasPrefix(req.URL.Path, "/api/") {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"title":"Not Found","status":404,"detail":"endpoint não encontrado"}`))
+			return
+		}
+		naoAchou(w, req)
+	})
+}
+
+func datas(ctx context.Context, f Fonte) *Datas {
+	c, err := f.Corte(ctx)
+	if err != nil {
+		return nil
+	}
+	return &Datas{Sigef: dataBR(c.Sigef), Sicop: dataBR(c.Sicop)}
+}
+
+func dataBR(iso string) string {
+	p := strings.Split(iso, "-")
+	if len(p) != 3 {
+		return iso
+	}
+	return p[2] + "/" + p[1] + "/" + p[0]
+}
+
+type urlset struct {
+	XMLName xml.Name `xml:"http://www.sitemaps.org/schemas/sitemap/0.9 urlset"`
+	URL     []urlLoc `xml:"url"`
+}
+
+type urlLoc struct {
+	Loc string `xml:"loc"`
+}
+
+func (r *Renderer) sitemap(w http.ResponseWriter, itens []string) {
+	var s urlset
+	for _, p := range Fixas {
+		s.URL = append(s.URL, urlLoc{r.base + p.Caminho})
+	}
+	for _, i := range itens {
+		s.URL = append(s.URL, urlLoc{r.base + i})
+	}
+	w.Header().Set("Content-Type", "application/xml; charset=utf-8")
+	w.Header().Set("Cache-Control", "max-age=3600")
+	_, _ = w.Write([]byte(xml.Header))
+	_ = xml.NewEncoder(w).Encode(s)
+}
