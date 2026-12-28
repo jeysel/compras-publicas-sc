@@ -62,16 +62,22 @@ regras as (
     select
         candidatos.*,
         case
-            when qt_gestoes > 1 then 'duas_gestoes'
-            when not fl_unidades_diferentes and fl_no_documento then 'mesma_unidade'
-            when fl_no_documento and not fl_no_empenho then 'so_unidade_documento'
-            when fl_no_empenho and not fl_no_documento then 'so_unidade_empenho'
-            when fl_no_documento and fl_no_empenho and fl_credor_ug_documento <> fl_credor_ug_empenho then 'credor'
-            when fl_no_documento and fl_no_empenho then 'duvida'
-            when sistema_origem = 'SICOP' and qt_unidades = 1 and cod_ug_obra is not null then 'obra_outra_unidade'
-            when qt_unidades = 0 then 'fora_da_base'
-            when sistema_origem = 'SIGEF' then 'numero_em_outra_unidade'
-            when qt_unidades > 1 then 'obra_varias_unidades'
+            when candidatos.qt_gestoes > 1 then 'duas_gestoes'
+            when not candidatos.fl_unidades_diferentes and candidatos.fl_no_documento then 'mesma_unidade'
+            when candidatos.fl_no_documento and not candidatos.fl_no_empenho then 'so_unidade_documento'
+            when candidatos.fl_no_empenho and not candidatos.fl_no_documento then 'so_unidade_empenho'
+            when
+                candidatos.fl_no_documento and candidatos.fl_no_empenho
+                and candidatos.fl_credor_ug_documento <> candidatos.fl_credor_ug_empenho
+                then 'credor'
+            when candidatos.fl_no_documento and candidatos.fl_no_empenho then 'duvida'
+            when
+                candidatos.sistema_origem = 'SICOP' and candidatos.qt_unidades = 1
+                and candidatos.cod_ug_obra is not null
+                then 'obra_outra_unidade'
+            when candidatos.qt_unidades = 0 then 'fora_da_base'
+            when candidatos.sistema_origem = 'SIGEF' then 'numero_em_outra_unidade'
+            when candidatos.qt_unidades > 1 then 'obra_varias_unidades'
             else 'obra_outro_credor'
         end as regra
     from candidatos
@@ -83,11 +89,11 @@ ligados as (
     select
         regras.*,
         case
-            when regra in ('mesma_unidade', 'so_unidade_documento') then cod_ug_documento
-            when regra = 'so_unidade_empenho' then cod_ug_empenho
-            when regra = 'credor' and fl_credor_ug_documento then cod_ug_documento
-            when regra = 'credor' then cod_ug_empenho
-            when regra = 'obra_outra_unidade' then cod_ug_obra
+            when regras.regra in ('mesma_unidade', 'so_unidade_documento') then regras.cod_ug_documento
+            when regras.regra = 'so_unidade_empenho' then regras.cod_ug_empenho
+            when regras.regra = 'credor' and regras.fl_credor_ug_documento then regras.cod_ug_documento
+            when regras.regra = 'credor' then regras.cod_ug_empenho
+            when regras.regra = 'obra_outra_unidade' then regras.cod_ug_obra
         end as cod_ug_contrato
     from regras
 
