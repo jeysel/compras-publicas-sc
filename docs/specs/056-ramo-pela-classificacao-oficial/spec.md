@@ -1,0 +1,114 @@
+# Spec 056 — Ramo pela classificação oficial
+
+## Tipo
+[x] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
+
+## Status
+[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+
+Nesta etapa, só o leitor, os testes e o rascunho da tabela de códigos. A leitura da fonte, a tabela
+no banco e o site dependem de aprovação.
+
+## Resumo
+Usar a classificação que o Estado dá a cada contrato para definir o ramo de atividade, e deixar o
+texto do contrato para os casos em que ela é ampla ou falta.
+
+## Contexto
+Hoje o ramo sai só do texto. Alguns contratos ficam no ramo errado por causa de uma palavra solta:
+
+| Contrato | Ramo hoje | Classificação oficial |
+|---|---|---|
+| 2018CT015481 | Educação e capacitação | 161, Prestação de Serviços Terceirizados |
+| 2020CT001460 | Licenças de software | 161, Prestação de Serviços Terceirizados |
+| 2023CT001225 | Licenças de software | 161, Prestação de Serviços Terceirizados |
+| 2022CT000693 | Material de escritório e equipamentos | 192, Serviços de Gráfica |
+
+A classificação está na lista de contratos do Portal da Transparência, com 25 contratos por página.
+Ela não está no CSV do portal, no CSV dos Dados Abertos nem no dicionário de dados. Em 28/12/2026,
+16 páginas sorteadas trouxeram 400 contratos, todos com código, e 394 estavam na base. A lista
+informou 78.373 contratos do SIGEF desde 2016.
+
+## Requirements (EARS)
+
+### Leitura
+- R1: THE SYSTEM SHALL ler a lista por mês, com um pedido por vez e pelo menos 2 segundos de pausa
+  depois de cada resposta. Nunca roda junto com outra leitura do mesmo portal.
+- R2: IF a fonte responder 401, 403, 429, 444 ou outro 4xx, redirecionar ou pedir verificação humana,
+  THEN THE SYSTEM SHALL parar tudo, sem tentar de novo.
+- R3: IF houver falha de rede ou 5xx, THEN THE SYSTEM SHALL tentar o pedido até três vezes, com espera
+  crescente, e depois parar.
+- R4: WHEN um mês terminar, THE SYSTEM SHALL comparar os contratos únicos com o total informado. Se não
+  bater, relê o mês, até três leituras. Se ainda não bater, o mês fica pendente e sem arquivo.
+- R5: WHEN a leitura recomeçar, THE SYSTEM SHALL pular os meses prontos.
+- R6: THE SYSTEM SHALL guardar só unidade gestora, gestão, número, código e data da leitura. O resto da
+  resposta é descartado em memória, sem ir para arquivo, log nem mensagem de erro.
+- R7: IF a resposta vier em outro formato, THEN THE SYSTEM SHALL parar sem gravar o mês.
+- R8: Os nomes dos códigos são pedidos uma única vez, no fim. Código sem nome não vira ramo por
+  dedução: vai para revisão.
+
+### Regra do ramo
+- R9: WHERE o código for específico, THE SYSTEM SHALL usar o ramo da tabela de códigos.
+- R10: WHERE o código for amplo, THE SYSTEM SHALL usar o texto. Se o texto não disser o ramo, usa o
+  ramo da tabela de códigos, quando houver.
+- R11: IF o contrato não tiver código, ou o código não estiver na tabela, THEN THE SYSTEM SHALL usar o
+  texto.
+- R12: No texto, o resumo que já define o ramo prevalece sobre uma palavra solta do objeto. Uniforme
+  escolar é "Educação e capacitação"; uniforme de forças de segurança é "Segurança pública".
+- R13: THE SYSTEM SHALL criar os ramos "Serviços terceirizados" e "Serviços bancários e financeiros".
+- R14: Obras do SICOP seguem em "Obras e construção".
+- R15: THE SYSTEM SHALL guardar a origem do ramo de cada contrato: classificação oficial ou texto.
+- R16: A soma dos ramos é igual ao total do site.
+
+### Cargas seguintes
+- R17: IF a leitura falhar, THEN a carga de contratos segue com os códigos já guardados.
+- R18: THE SYSTEM SHALL guardar os códigos em tabela própria. `raw.contratos` não muda.
+
+### Medição
+- R19: THE SYSTEM SHALL medir o acerto em dois grupos separados: 200 contratos sorteados e os 100
+  maiores. Nenhum deles é usado para criar ou ajustar regra.
+- R20: Na Metodologia, THE SYSTEM SHALL publicar o acerto de cada grupo e dizer o que é oficial e o que
+  é automático.
+
+## Design
+
+### Decisões de arquitetura
+| Decisão | Alternativa considerada | Motivo |
+|---|---|---|
+| Subcomando `ingest ler-classificacao` | script avulso | mesmos testes e mesma imagem da carga |
+| Um CSV por mês, gravado só depois de conferido | gravar direto no banco | recomeçar é ver que arquivos existem, e a leitura não depende do banco |
+| Endereço da fonte passado como argumento | endereço fixo no código | o endereço pode mudar sem nova versão |
+| Pausa mínima de 2 segundos sem opção para diminuir | pausa livre | evita engano na linha de comando |
+
+### Amostra da medição
+Foi escolhida em 28/12/2026, antes de qualquer regra nova, entre os contratos do SIGEF que contam na
+soma. Obras do SICOP ficam fora, porque o ramo delas não depende de texto nem de código. Também ficam
+fora os quatro contratos do contexto, que motivaram a mudança. O sorteio não inclui os 100 maiores.
+
+A lista está guardada fora do repositório e será publicada com o resultado. O SHA-256 dela é
+`113f9f16e09f95765918c2e9278e5171f7ec1eec76ae590896367ee0550376d6`.
+
+Dos 100 maiores, 64 já tiveram a ficha oficial lida em conferências anteriores, e um dos sorteados
+também. Os nomes de código do rascunho vieram dessas fichas.
+
+## Casos de borda
+- Mês sem contrato: arquivo só com o cabeçalho.
+- Total que muda durante a leitura, ou contrato com dois códigos: o mês é relido.
+- Contrato novo entre a leitura e a carga: fica sem código e usa o texto até a leitura seguinte.
+
+## Limites conhecidos
+- A classificação é escolhida por quem cadastra o contrato, e pode não descrever bem o objeto.
+- Há códigos amplos. "Serviços de Manutenção em Geral", por exemplo, inclui capina e exames.
+- O portal só dá o código na lista. O nome aparece na ficha de cada contrato.
+
+## Fora do escopo
+- Agendar a leitura.
+- Classificar obras do SICOP em ramos menores.
+
+## Referências de código
+- `ingest/internal/classificacao/` — leitor e testes
+- `ingest/cmd/ingest/classificacao.go` — subcomando
+- `dbt/macros/classificar_ramo.sql` — regra atual, pelo texto
+
+## Ver também
+- [[051-modelo-dados-site-novo]] — ramo de atividade pelo texto
+- [[055-empenhado-e-pago-por-contrato]] — outra leitura do mesmo portal
