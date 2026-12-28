@@ -48,8 +48,9 @@ informou 78.373 contratos do SIGEF desde 2016.
 
 ### Regra do ramo
 - R9: WHERE o código for específico, THE SYSTEM SHALL usar o ramo da tabela de códigos.
-- R10: WHERE o código for amplo, THE SYSTEM SHALL usar o texto. Se o texto não disser o ramo, usa o
-  ramo da tabela de códigos, quando houver.
+- R10: WHERE o código for amplo, THE SYSTEM SHALL usar o ramo do texto só quando ele estiver na lista de
+  ramos aceitos daquele código. Se o texto indicar outro ramo, ou nenhum, vale o ramo da tabela de
+  códigos. Assim, uma palavra solta não leva um contrato do 161 para "Licenças de software".
 - R11: IF o contrato não tiver código, ou o código não estiver na tabela, THEN THE SYSTEM SHALL usar o
   texto.
 - R12: No texto, o resumo que já define o ramo prevalece sobre uma palavra solta do objeto. Uniforme
@@ -59,15 +60,27 @@ informou 78.373 contratos do SIGEF desde 2016.
 - R15: THE SYSTEM SHALL guardar a origem do ramo de cada contrato: classificação oficial ou texto.
 - R16: A soma dos ramos é igual ao total do site.
 
+Ramo esperado dos quatro contratos do contexto, que viram casos de teste:
+
+| Contrato | Código | Ramo esperado |
+|---|---|---|
+| 2018CT015481 | 161 | Serviços terceirizados |
+| 2020CT001460 | 161 | Serviços terceirizados |
+| 2023CT001225 | 161 | Serviços terceirizados |
+| 2022CT000693 | 192 | Outros |
+
 ### Cargas seguintes
 - R17: IF a leitura falhar, THEN a carga de contratos segue com os códigos já guardados.
 - R18: THE SYSTEM SHALL guardar os códigos em tabela própria. `raw.contratos` não muda.
 
 ### Medição
 - R19: THE SYSTEM SHALL medir o acerto em dois grupos separados: 200 contratos sorteados e os 100
-  maiores. Nenhum deles é usado para criar ou ajustar regra.
-- R20: Na Metodologia, THE SYSTEM SHALL publicar o acerto de cada grupo e dizer o que é oficial e o que
-  é automático.
+  maiores. Os 100 maiores são divididos em 64 com a ficha oficial já lida e 36 inéditos. Os 200
+  sorteados e os 36 inéditos não são usados para criar nem ajustar regra. Os 64 já serviram para
+  conhecer nomes de códigos e comparar códigos com ramos, e por isso o acerto deles é publicado à
+  parte.
+- R20: Na Metodologia, THE SYSTEM SHALL publicar o acerto dos 200 sorteados, dos 64 com ficha já
+  lida e dos 36 inéditos, cada um em separado, e dizer o que é oficial e o que é automático.
 
 ## Design
 
@@ -88,11 +101,14 @@ A lista está guardada fora do repositório e será publicada com o resultado. O
 `113f9f16e09f95765918c2e9278e5171f7ec1eec76ae590896367ee0550376d6`.
 
 Dos 100 maiores, 64 já tiveram a ficha oficial lida em conferências anteriores, e um dos sorteados
-também. Os nomes de código do rascunho vieram dessas fichas.
+também. Os nomes de código do rascunho vieram das fichas lidas, e elas foram usadas para comparar
+códigos com ramos.
 
 ## Casos de borda
 - Mês sem contrato: arquivo só com o cabeçalho.
 - Total que muda durante a leitura, ou contrato com dois códigos: o mês é relido.
+- Contrato em mais de um mês: o filtro pegaria contratos vigentes, e não os iniciados no mês. O piloto
+  de dois meses confere isso antes de seguir.
 - Contrato novo entre a leitura e a carga: fica sem código e usa o texto até a leitura seguinte.
 
 ## Limites conhecidos

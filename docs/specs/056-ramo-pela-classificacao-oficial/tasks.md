@@ -24,7 +24,12 @@ Só começa com aviso de que a outra leitura do mesmo portal terminou.
 Nível: médio (cerca de 3.200 pedidos).
 Caminhos: nenhum (arquivos fora do repositório).
 Aceite:
-- [ ] Um mês lido e conferido antes dos outros: total, campos do arquivo e data que o filtro usa.
+- [ ] Piloto com dois meses seguidos. A leitura para, e só segue se tudo bater:
+  - nenhum contrato aparece nos dois meses. Se aparecer, o filtro pega contratos vigentes, e não os
+    iniciados no mês, e a leitura por mês precisa mudar;
+  - o total de cada mês é igual ao de contratos únicos. Se a fonte repetir linhas, a conferência é
+    ajustada antes de seguir;
+  - o tempo por página foi medido, e a duração, recalculada.
 - [ ] 132 meses prontos, ou os pendentes listados com o motivo.
 - [ ] Nomes dos códigos pedidos uma vez.
 
@@ -33,7 +38,9 @@ Nível: baixo (cópia local).
 Caminhos: nenhum.
 Aceite:
 - [ ] Cobertura por ano, em contratos e valor, com explicação dos que ficaram sem código.
-- [ ] Tabela por código: nome, contratos, valor, ramo proposto, tipo e percentual que já cai nesse ramo.
+- [ ] Tabela por código: nome, contratos, valor, ramo proposto, tipo, ramos aceitos do texto e
+  percentual que já cai nesse ramo.
+- [ ] Contratos e valor do código 192, para avaliar um ramo próprio.
 - [ ] Nos específicos, os 10 maiores contratos em que o texto indica outro ramo.
 - [ ] Mudança por ramo, em contratos e valor, e na página inicial.
 - [ ] **Ponto de parada:** a tabela de códigos foi revisada e aprovada.
@@ -43,6 +50,8 @@ Depende da aprovação no ponto de parada da T4.
 Nível: alto (muda a página de ramos).
 Caminhos: `ingest/`, `dbt/`, `api/`, `web/`.
 Aceite:
+- [ ] Os quatro contratos do contexto são casos de teste, com o ramo esperado da spec.
+- [ ] Código amplo com ramo do texto fora da lista fica com o ramo da tabela, por teste.
 - [ ] A soma dos ramos é igual ao total do site, por teste do dbt.
 - [ ] Sem nenhum código guardado, a carga termina e todos os ramos vêm do texto.
 - [ ] A origem do ramo está na tabela e na ficha.
@@ -55,4 +64,4 @@ Aceite:
 - [ ] CSV com número, objeto e ramo aplicado dos 300 contratos, sem nome de pessoa física e com os
   textos omitidos mantidos assim.
 - [ ] **Ponto de parada:** o CSV foi revisado.
-- [ ] Acerto dos 200 sorteados e dos 100 maiores publicado em separado.
+- [ ] Acerto publicado em separado: 200 sorteados, 64 maiores com ficha já lida e 36 maiores inéditos.
