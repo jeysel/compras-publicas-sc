@@ -39,14 +39,19 @@ with listas as (
         cod_unidade_gestora,
         cod_gestao,
         nu_contrato,
-        tipo,
+        -- Total lido no contrato, de vários anos: o atualizado só soma os anos já lançados
+        case when conta = 'documento' then 'assinatura_sem_final' else tipo end,
         vl_original_conferido,
         vl_atual_conferido,
         ds_situacao_conferida,
         dt_assinatura_conferida,
         vl_assinatura,
         null,
-        'O valor original publicado já inclui alterações posteriores à assinatura',
+        case
+            when conta = 'documento'
+                then 'O contrato assinado traz o total de toda a vigência, diferente do valor original publicado'
+            else 'O valor original publicado já inclui alterações posteriores à assinatura'
+        end,
         case
             when documento is not null
                 then 'Ficha e contrato assinado, no Portal da Transparência de SC'

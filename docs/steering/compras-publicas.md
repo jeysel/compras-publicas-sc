@@ -125,7 +125,7 @@ Fica fora:
 | Valor em conferência | Limiares da spec 021 e a lista conferida em `stg_excecao_valor`, que vale enquanto a fonte publica o que foi conferido | Aba, lista e ficha |
 | Teste | Resumo e objeto só com a palavra "teste" | Aba, lista e ficha |
 | Em edição | Situação "Em edição" na fonte | Aba, lista e ficha |
-| Encerrado sem execução | "Encerrado" ou "Rescindido" com valor atual de até `valor_sem_execucao_max` | Aba, lista e ficha |
+| Encerrado sem execução | "Encerrado" ou "Rescindido" com valor atualizado de até `valor_sem_execucao_max` | Aba, lista e ficha |
 
 - As somas usam `vl_conta`: o `vl_original`, salvo no encerrado que passou o saldo
   para outro registro do grupo (valor final), no aberto conferido (empenhado) e no que publica o original já com

@@ -15,19 +15,19 @@ Aceite:
 Nível: alto (muda valores do site).
 Caminhos: `dbt/models/staging/stg_ficha_assinatura.sql`.
 Aceite:
-- [ ] Todas as fichas da R1 lidas, com resultado e motivo.
-- [ ] Contas refeitas por um caminho separado do código principal, sem diferença.
-- [ ] Os 30 maiores ajustes e 20 sorteados lidos um a um.
-- [ ] Nenhum valor na assinatura negativo, zero ou maior que o original publicado sem explicação.
+- [x] Todas as fichas da R1 lidas, com resultado e motivo.
+- [x] Contas refeitas por um caminho separado do código principal, sem diferença.
+- [x] Os 30 maiores ajustes e 20 sorteados lidos um a um.
+- [x] Nenhum valor na assinatura negativo, zero ou maior que o original publicado sem explicação.
 
 ### T3 — Regra no dbt
 Nível: alto.
 Caminhos: `dbt/`.
 Aceite:
-- [ ] `dbt run` com os limites do Job → até 600 segundos; `dbt test` → sem falha.
-- [ ] Testes: correção que persiste (original, atualizado, situação, data); equivalente com 12, 13, 24 e 60
+- [x] `dbt run` com os limites do Job → até 600 segundos (97 segundos); `dbt test` → sem falha.
+- [x] Testes: correção que persiste (original, atualizado, situação, data); equivalente com 12, 13, 24 e 60
   meses, sem prazo e obra; anos, ramos, órgãos e empresas somam o total.
-- [ ] Número de contratos na soma igual ao de antes, por ano.
+- [x] Número de contratos na soma igual ao de antes, por ano.
 
 ### T4 — API e telas
 Depende da T3. Vai em outro PR.

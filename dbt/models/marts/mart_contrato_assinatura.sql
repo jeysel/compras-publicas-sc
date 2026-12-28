@@ -5,8 +5,8 @@
 -- Como se chegou ao valor na assinatura dos contratos em que o Portal da Transparência
 -- publica, como original, um número que já inclui alterações (spec 058):
 --   valor atualizado − alterações feitas depois da assinatura = valor na assinatura
--- fl_conta_fecha: falso quando o valor veio do contrato assinado, e não da conta, ou
--- quando o atualizado mudou depois da leitura. A página então não mostra a conta.
+-- fl_conta_fecha: falso quando o atualizado mudou depois da leitura. A página então não
+-- mostra a conta. Quem tem o valor lido no contrato (conta = documento) não entra aqui.
 -- alteracoes: data;tipo;item;valor, separadas por "|". Só as que mudam valor ou prazo.
 -- ─────────────────────────────────────────────────────────────────────────────
 
@@ -17,8 +17,7 @@ select
     fichas.vl_atual_conferido,
     fichas.vl_atual_conferido - fichas.vl_assinatura as vl_alteracoes,
     fichas.vl_assinatura,
-    coalesce(fichas.conta, '') <> 'documento'
-    and contratos.vl_atual = fichas.vl_atual_conferido as fl_conta_fecha,
+    contratos.vl_atual = fichas.vl_atual_conferido as fl_conta_fecha,
     conferencia.fonte,
     conferencia.dt_conferencia as dt_leitura,
     fichas.alteracoes

@@ -106,7 +106,47 @@ certo, mas não serve para comparar contratos com prazos diferentes.
 | Conta do contrato em tabela própria (`mart_contrato_assinatura`) | mais colunas em `mart_contrato` | só alguns contratos têm a conta |
 
 ### Resultado
-@@RESULTADO@@
+Fichas lidas em 28/12/2026, somadas às que já estavam guardadas de conferências anteriores:
+
+| Resultado | Contratos |
+|---|---:|
+| Corrigido | 584 |
+| Original certo | 557 |
+| Já corrigido antes, com o mesmo valor | 15 |
+| Não trocado: alteração pode ser parcela já prevista | 59 |
+| Não trocado: o original publicado não é explicado pelas alterações | 54 |
+| Não trocado: o contrato assinado traz outro valor | 23 |
+| Não trocado: calculado maior que o original anterior | 8 |
+| Não trocado: atualizado não combina com as alterações | 1 |
+
+O número de contratos na soma não mudou em nenhum ano. O valor mudou assim, na mesma carga:
+
+| Ano | Contratos | Antes | Depois | Bens e serviços: assinado | Equivalente a 12 meses | Prazo não confirmado |
+|---|---:|---:|---:|---:|---:|---:|
+| 2016 | 6983 | 2.243.644.756,85 | 2.220.830.924,93 | 1.369.114.567,91 | 1.313.550.718,64 | 11 |
+| 2017 | 7577 | 1.539.053.936,38 | 1.469.253.835,54 | 1.009.065.080,60 | 975.138.286,13 | 14 |
+| 2018 | 6603 | 2.103.437.175,16 | 1.915.682.341,91 | 1.565.466.407,21 | 1.518.421.340,09 | 43 |
+| 2019 | 4985 | 1.734.517.114,07 | 1.564.502.802,84 | 1.168.350.302,51 | 1.105.623.842,50 | 42 |
+| 2020 | 4436 | 2.346.615.797,23 | 2.027.248.348,69 | 1.516.428.281,44 | 1.396.496.364,04 | 61 |
+| 2021 | 4387 | 4.797.710.154,66 | 4.166.856.680,67 | 2.478.401.509,19 | 2.232.019.760,25 | 41 |
+| 2022 | 5402 | 8.173.862.431,50 | 7.706.911.094,20 | 3.018.503.838,37 | 2.864.498.629,10 | 76 |
+| 2023 | 3798 | 4.585.081.359,03 | 3.989.592.188,23 | 3.046.438.559,41 | 2.734.740.926,76 | 59 |
+| 2024 | 3689 | 4.131.939.871,44 | 4.043.228.485,56 | 2.006.155.848,70 | 1.369.304.511,16 | 27 |
+| 2025 | 5367 | 3.929.209.797,26 | 3.882.282.964,03 | 2.571.200.401,80 | 1.758.284.200,23 | 14 |
+| 2026 | 4433 | 4.789.521.215,81 | 4.789.333.823,96 | 2.803.686.072,32 | 1.900.016.211,35 | 2 |
+| **Total** | **57.660** | **40.374.593.609,39** | **37.775.723.490,56** | | | |
+
+O ano de 2026 vai até o corte da base. O assinado e o equivalente não incluem obras.
+
+Do documento, o que cada leitura decidiu:
+
+| O contrato assinado mostra | O que o site faz |
+|---|---|
+| O valor calculado, ou vigência de até 13 meses sem outro total | Corrige |
+| O total de vários anos, diferente do calculado | Usa o total do documento e não mostra diferença |
+| Vigência de vários anos, sem total legível | A descrição da ficha decide o valor; o prazo é o do documento |
+| Outro valor para o mesmo período | Não troca |
+| Um contrato anterior ao número lido, um anúncio ou texto ilegível | Vale como sem documento |
 
 ### Componentes afetados
 - `ingest/internal/fichas`, `ingest/internal/portal`, `ingest/cmd/ingest` — `ler-fichas` e `gerar-assinatura`.
@@ -118,7 +158,11 @@ certo, mas não serve para comparar contratos com prazos diferentes.
 - `api/`, `web/` — telas.
 
 ## Casos de borda
-- O documento mostra que o valor já era de vários anos → vale o do documento, com a referência guardada.
+- O documento mostra que o valor já era de vários anos → vale o do documento, com a referência guardada. O
+  atualizado desses contratos só soma os anos já lançados na fonte, e por isso a diferença não aparece
+  (`assinatura_sem_final`). O valor pode ficar maior que o original publicado.
+- Uma conferência anterior de outro tipo (final, empenhado, original) dá valor diferente do da ficha → vale a
+  anterior. São 11 contratos, listados para revisão.
 - Alterações com soma negativa → a conta aparece como "Mais as reduções feitas depois da assinatura".
 - A ficha e a base trazem valores diferentes → não troca; o contrato vai para a lista.
 - Contrato que passou o saldo para outro número → continua contando pelo valor final, e a ficha mostra o valor
