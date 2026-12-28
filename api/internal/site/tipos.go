@@ -87,6 +87,24 @@ type Ano struct {
 	Incompleto bool    `json:"incompleto"`
 }
 
+// AnoGrupo junta contratado e pago dos mesmos contratos.
+type AnoGrupo struct {
+	Grupo        string   `json:"grupo" enum:"bens_e_servicos,obras,total"`
+	Contratos    int64    `json:"contratos"`
+	Contratado   float64  `json:"contratado"`
+	ComPagamento *int64   `json:"com_pagamento" doc:"Contratos com pagamento encontrado"`
+	Pago         *float64 `json:"pago" doc:"Pago até pago_ate, em qualquer ano. Não compare a parte paga de um ano com a de outro"`
+}
+
+type AnoResumo struct {
+	Corte           Corte      `json:"corte"`
+	Ano             int        `json:"ano"`
+	Anos            []int      `json:"anos" nullable:"false"`
+	PagoAte         string     `json:"pago_ate,omitempty" doc:"Vazio enquanto não houver pagamentos carregados para o ano"`
+	ObrasForaDaBase bool       `json:"obras_fora_da_base" doc:"Há pagamentos de obras que ainda não estão na base de contratos"`
+	Grupos          []AnoGrupo `json:"grupos" nullable:"false"`
+}
+
 type OrgaoHome struct {
 	Nome            string  `json:"nome"`
 	Curto           string  `json:"curto"`
@@ -162,8 +180,27 @@ type Leitura struct {
 	Data  string `json:"data"`
 }
 
+// ExecucaoAno é o que foi empenhado e pago em um ano. O empenhado vale só para o
+// ano: a soma dos anos não é uma medida do contrato e não sai daqui.
+type ExecucaoAno struct {
+	Ano       int      `json:"ano"`
+	Empenhado *float64 `json:"empenhado_no_ano" doc:"Não some os anos: o que não foi usado em um pode ser empenhado de novo no seguinte. Nulo quando os empenhos do ano não estão todos carregados"`
+	Pago      float64  `json:"pago_no_ano"`
+}
+
+// Execucao é o empenhado e o pago de um contrato (spec 055).
+type Execucao struct {
+	Desde    string        `json:"desde" doc:"Primeiro dia coberto pelos pagamentos"`
+	Ate      string        `json:"ate" doc:"Até que dia vale o pago"`
+	Completa bool          `json:"completa" doc:"Falso quando o contrato é anterior aos dados: o pago é só o do período"`
+	Pago     *float64      `json:"pago" doc:"Nulo quando nenhum pagamento foi encontrado no período"`
+	OutraUG  float64       `json:"pago_por_outra_unidade" doc:"Parte de pago que saiu por outra unidade gestora"`
+	Anos     []ExecucaoAno `json:"anos" nullable:"false"`
+}
+
 type Ficha struct {
 	Contrato
+	Execucao       *Execucao            `json:"execucao,omitempty" doc:"Ausente enquanto não houver pagamentos carregados"`
 	ObjetoCompleto string               `json:"objeto_completo"`
 	Modalidade     string               `json:"modalidade"`
 	Regime         string               `json:"regime_execucao"`

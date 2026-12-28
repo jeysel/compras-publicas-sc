@@ -7,8 +7,8 @@
 [ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
 
 A prova (fase 1) está feita. A carga e o modelo existem e foram conferidos em uma cópia local da base,
-com os empenhos de 2016 a 26/12/2026 e os pagamentos de 2016 a 24/12/2026. A API e as telas estão em
-desenvolvimento.
+com os empenhos de 2016 a 26/12/2026 e os pagamentos de 2016 a 24/12/2026. A API e as telas
+estão prontas, também na cópia local, e aguardam revisão.
 
 ## Resumo
 Mostrar, ao lado do valor contratado, quanto foi pago em cada contrato e quanto foi
@@ -272,7 +272,9 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
   tabela com gráfico, por ano, de "Empenhado no ano" e "Pago no ano". Só a coluna do pago tem
   total.
 - R23: No ano, THE SYSTEM SHALL mostrar "Contratos assinados em AAAA", com o contratado e o pago
-  até a data dos dados, sempre dos mesmos contratos. O empenhado fica só na ficha.
+  até a data dos dados, sempre dos mesmos contratos. O empenhado fica só na ficha. A página avisa que
+  contratos recentes ainda têm pagamentos por vir e não mostra percentual pago. No ano em curso, avisa até
+  quando vão as obras (data do `mart_corte`) e que há pagamentos de obras que ainda não estão na base.
 - R24: WHERE o período carregado não cobrir a vida toda do contrato, THE SYSTEM SHALL escrever o
   período coberto ("Pago de MM/AAAA a MM/AAAA") e não mostrar o valor como total. No resumo do
   ano, só entram anos com cobertura completa.
@@ -284,6 +286,11 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
   físicas.
 - R28: Na Metodologia, THE SYSTEM SHALL explicar as três etapas da despesa, por que o empenho se
   repete a cada ano, por que os anos do empenhado não são somados e os limites desta spec.
+- R29: No CSV de contratos, THE SYSTEM SHALL incluir o valor pago e a data até a qual ele vale, sem
+  empenhado. Sem pagamento encontrado, o valor fica vazio. Contrato anterior aos dados fica com os dois vazios.
+- R30: WHERE uma obra estiver nos dois sistemas, a ficha do registro que não conta aponta para a obra que
+  reúne os pagamentos.
+- R31: IF faltar algum mês de empenho de um ano, THEN a ficha não mostra o empenhado desse ano.
 
 ## Fases
 1. **Prova:** feita. Resultado acima.

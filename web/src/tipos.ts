@@ -4,11 +4,14 @@ import type { components } from "./api-types.ts";
 type S = components["schemas"];
 
 export type Ano = S["Ano"];
+export type AnoResumo = S["AnoResumo"];
 export type Bloco = S["Bloco"];
 export type Busca = S["Busca"];
 export type Contrato = S["Contrato"];
 export type Corte = S["Corte"];
 export type Destaque = S["Destaque"];
+export type Execucao = S["Execucao"];
+export type ExecucaoAno = S["ExecucaoAno"];
 export type Ficha = S["Ficha"];
 export type Filtros = S["Filtros"];
 export type FornecedorResumo = S["FornecedorResumo"];

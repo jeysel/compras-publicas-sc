@@ -67,6 +67,7 @@ function contagem(d: ListaContratos, visao: Visao, estado: Estado): Filho[] {
   const depois = t.registros - t.contratos - t.fora_da_soma;
   const { q, ramo, orgao, ano, tipo, fornecedor } = estado;
   return [oque,
+    visao === "todos" && ano !== undefined && ano !== "" && h("span", { class: "nota" }, " ", link(`/anos/${ano}`, `Contratado e pago dos assinados em ${ano}`), "."),
     t.fora_da_soma > 0 && h("span", { class: "nota" }, ` A lista tem mais ${contar(t.fora_da_soma, "registro", "registros")} fora da soma, com o motivo em cada um. `,
       link(foraDaSoma({ q, ramo, orgao, ano, tipo, fornecedor }), "Por quê"), "."),
     depois > 0 && h("span", { class: "nota" }, ` Outros ${contar(depois, "registro não entra", "registros não entram")} na soma, com o motivo em cada um. `,

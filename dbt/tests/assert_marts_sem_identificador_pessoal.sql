@@ -11,6 +11,7 @@
     'mart_ano', 'mart_conferencia', 'mart_contrato', 'mart_corte', 'mart_fornecedor',
     'mart_fornecedor_ano', 'mart_fornecedor_outro_nome', 'mart_home', 'mart_orgao', 'mart_orgao_ano',
     'mart_contrato_execucao_ano', 'mart_contrato_pagamento', 'mart_documentos_cobertura', 'mart_documentos_mes',
+    'mart_documentos_corte', 'mart_ano_pagamento',
 ] %}
 
 {% if execute %}

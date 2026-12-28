@@ -8,6 +8,7 @@
   <ol>
     <li><a href="#fonte">Fonte e datas</a></li>
     <li><a href="#valores">Qual valor usamos</a></li>
+    <li><a href="#pago">Empenhado e pago</a></li>
     <li><a href="#periodo">Ano incompleto</a></li>
     <li><a href="#fora-da-conta">O que sai da conta</a></li>
     <li><a href="#destaques">Conferência dos destaques</a></li>
@@ -44,8 +45,8 @@
     <dt>Valor original</dt><dd>O valor na assinatura. É o que entra nas somas, médias e listas dos maiores, porque é o que menos muda com o tempo e permite comparar um ano com outro. Há duas exceções: o <a href="#renovacoes">saldo que passa de um número para outro</a> e o <a href="#assinatura">original que a fonte já publica com alterações</a>.</dd>
     <dt>Valor atual</dt><dd>O valor depois de prorrogações, reajustes, acréscimos e reduções. Aparece na ficha do contrato e nas abas Aumentos e Reduções.</dd>
     <dt>Limite da ata</dt><dd>O máximo que pode ser comprado com uma ata de registro de preço. Não é gasto nem compromisso, por isso nunca entra nas somas.</dd>
-    <dt>Empenhado</dt><dd>O dinheiro reservado no orçamento para o contrato. Não está neste site.</dd>
-    <dt>Pago</dt><dd>O que saiu do caixa. Também não está neste site: consulte o portal oficial.</dd>
+    <dt>Empenhado</dt><dd>O dinheiro reservado no orçamento de cada ano. Aparece ano a ano na ficha do contrato e <a href="#pago">nunca é somado entre anos</a>.</dd>
+    <dt>Pago</dt><dd>O que já foi enviado ao fornecedor, até a data mostrada. Aparece na ficha e na página de cada ano, e não muda as somas do site.</dd>
   </dl>
   <h3 id="assinatura">Quando o original publicado já inclui alterações</h3>
   <p>Em alguns contratos, a fonte soma no valor original os aditivos e reajustes feitos depois da assinatura. Quando a ficha oficial lista cada alteração e a conta fecha no centavo, usamos o valor na assinatura na soma e no cálculo dos aumentos. A ficha do contrato no site mostra o valor publicado, o valor na assinatura, a fonte e a data da conferência.</p>
@@ -62,15 +63,45 @@
   <p>Reunimos os registros de um contrato pelo órgão, pela empresa, pelo número e ano do documento legal e pelo edital. É uma aproximação, que depende do que a fonte preenche: sem documento ou edital comparável, um registro pode ficar separado do seu contrato e somar um saldo repetido.</p>
 </section>
 
+<section id="pago">
+  <h2>3. Empenhado e pago</h2>
+  <p>A despesa pública tem três etapas, definidas na Lei 4.320, de 1964:</p>
+  <ul>
+    <li><strong>Empenho:</strong> reserva o orçamento para a despesa.</li>
+    <li><strong>Liquidação:</strong> confere a entrega do bem ou do serviço. O site não mostra esta etapa.</li>
+    <li><strong>Pagamento:</strong> envia o dinheiro ao fornecedor.</li>
+  </ul>
+  <p>Os dados vêm dos documentos de empenho e de pagamento do Portal da Transparência, desde janeiro de 2016. Cada documento é ligado ao contrato pela unidade gestora e pelo número. O pago soma o valor líquido e as retenções, menos os estornos.</p>
+  <h3>Por que os anos do empenhado não são somados</h3>
+  <p>O orçamento vale por um ano, e o contrato é empenhado de novo a cada ano. A parte que não foi usada pode ser cancelada e reservada outra vez no ano seguinte. Somar os anos contaria essa parte duas vezes, por isso a tabela só tem total do pago.</p>
+  <p>Uma despesa empenhada em um ano e paga no seguinte conta no ano em que foi paga. É o que se chama de restos a pagar, e por isso o pago de um ano pode ser maior que o empenhado do mesmo ano.</p>
+  <h3>Pago por outra unidade gestora</h3>
+  <p>Parte dos contratos é paga por uma unidade diferente da que contratou, o que é mais comum em obras. O site soma essa parte e diz quanto é. Nos contratos de bens e serviços, a ficha oficial não a soma.</p>
+  <h3>Quando o pago é maior que o valor do contrato</h3>
+  <p>O valor publicado pode não acompanhar prorrogações e aditivos. Nesses casos, o pago pode passar do valor na assinatura ou do valor atual. O site mostra os números como a fonte publica.</p>
+  <h3>Contratado e pago por ano</h3>
+  <p>A página de cada ano mostra o contratado e o pago dos mesmos contratos: os assinados naquele ano que entram nas somas. O pago vai da assinatura até a data dos dados, em qualquer ano. Contratos recentes ainda têm pagamentos por vir, então a parte já paga de um ano não se compara com a de outro.</p>
+  <h3>Como conferimos</h3>
+  <p>Comparamos o pago com a ficha oficial de 424 contratos de bens e serviços. Em todos, o valor pago pela unidade do contrato é igual, no centavo. Nas obras, a conferência é pequena: lemos 10 fichas, e as 10 são iguais. As outras obras não foram comparadas.</p>
+  <p>O empenhado de um ano pode ser maior que o da ficha oficial, porque os arquivos usados não trazem o cancelamento feito em anos seguintes.</p>
+  <h3>Limites</h3>
+  <ul>
+    <li><strong>Empenho sem número de contrato.</strong> Alguns empenhos trazem só a licitação. Eles não aparecem na ficha, e não sabemos quantos são de contratos.</li>
+    <li><strong>Obras que não estão na base.</strong> Parte dos pagamentos de obras traz um número que não existe na base de contratos. Eles ficam de fora.</li>
+    <li><strong>Nenhum pagamento encontrado</strong> não quer dizer que nada foi pago: o pagamento pode ter vindo sem o número do contrato.</li>
+    <li><strong>Empenhado é valor reservado.</strong> Não quer dizer entregue nem pago.</li>
+  </ul>
+</section>
+
 <section id="periodo">
-  <h2>3. Como o ano incompleto é comparado</h2>
+  <h2>4. Como o ano incompleto é comparado</h2>
   <p>O arquivo do portal nem sempre traz os dois sistemas, e por isso eles podem ter datas diferentes. As somas param na carga mais antiga dos dois: o ano em curso vai de 1º de janeiro até essa data de corte. Sem isso, um ano teria bens e serviços de alguns dias sem as obras dos mesmos dias. A comparação usa os mesmos dias do ano anterior, nunca o ano inteiro. Nos gráficos, esse ano aparece tracejado.</p>
   <p>Cada registro conta no ano da data de assinatura que a fonte informa, inclusive a renovação e o aditivo com número próprio, porque o contrato passa a valer na assinatura. Quando a renovação repete a data de assinatura original, o valor aparece no ano dessa assinatura.</p>
   <p>Os números recentes ainda sobem: um contrato pode entrar no sistema meses depois de assinado. Contratos assinados depois da data de corte já aparecem na lista, com esse motivo escrito, mas ainda não entram na soma. Entram quando os dois sistemas tiverem carga até a data deles.</p>
 </section>
 
 <section id="fora-da-conta">
-  <h2>4. O que sai da conta</h2>
+  <h2>5. O que sai da conta</h2>
   <p>Nenhum registro é apagado: todos continuam na busca, com o motivo escrito, e a aba <a href="/contratos?aba=fora-da-soma">Fora da soma</a> reúne os que não são ata. Cada registro aparece em uma linha só desta tabela. A conta é refeita a cada carga: quando a fonte corrige o registro, ele volta para a soma. Um valor alto, sozinho, nunca tira um contrato da soma.</p>
   <div id="tabela-regras"></div>
   <ul>
@@ -90,27 +121,27 @@
 </section>
 
 <section id="destaques">
-  <h2>5. Como os destaques são conferidos</h2>
+  <h2>6. Como os destaques são conferidos</h2>
   <p>A página inicial mostra o maior contrato, o maior fornecedor e o maior aumento. O primeiro colocado é conferido na página do contrato no portal, no Diário Oficial ou em notícia da licitação. A fonte usada aparece na tabela. Se ele ainda não foi conferido, o destaque some da página. O segundo colocado nunca é promovido a maior.</p>
   <div id="tabela-destaques"></div>
 </section>
 
 <section id="ramo">
-  <h2>6. Ramo de atividade</h2>
+  <h2>7. Ramo de atividade</h2>
   <p>A fonte não informa o ramo. O site classifica cada contrato por palavras do texto do objeto, com regras escritas à mão. O que não casa com nenhuma regra fica em "Outros".</p>
   <p>Na primeira medida, com uma amostra de contratos lidos e rotulados por um agente de IA, sem ver a resposta da regra, o acerto foi de 84,2%. Depois as regras foram ajustadas com a mesma amostra, e o acerto nela subiu para 92,6%. Esse segundo número é otimista, porque a amostra que corrigiu as regras é a mesma que as avaliou.</p>
 </section>
 
 <section id="pessoas">
-  <h2>7. Pessoas físicas</h2>
+  <h2>8. Pessoas físicas</h2>
   <p>Contratos com pessoas físicas, como aluguel de imóvel, entram nas somas, mas aparecem só como "Pessoa física". O interesse público está no gasto do Estado, não em montar o histórico de alguém. Elas não têm página, não entram em listas de maiores e não podem ser buscadas pelo nome. Uma busca com 11 dígitos não consulta nada. Quando o texto do próprio contrato traz o nome da pessoa contratada, o nome é trocado por "[removido]".</p>
   <p>Alguns contratos pagam o atendimento de uma pessoa determinada: internação, acolhimento, tratamento por ordem judicial ou funeral. Na fonte, o texto pode trazer nome, iniciais, data de nascimento, diagnóstico ou número do processo judicial. Nesses contratos, o site troca o resumo e o objeto inteiros por um aviso, deixa o local em branco e leva à consulta geral do portal. Valor, órgão, empresa e data continuam visíveis, e o contrato entra nas somas como os outros. Hoje são <strong id="textos-omitidos">alguns</strong> contratos. A escolha é feita por regras automáticas e, na dúvida, o texto é omitido. Nos demais contratos, só o número de processo judicial é trocado por "[removido]".</p>
 </section>
 
 <section id="limites">
-  <h2>8. O que estes dados não permitem concluir</h2>
+  <h2>9. O que estes dados não permitem concluir</h2>
   <ul>
-    <li>Quanto foi pago.</li>
+    <li>Tudo o que o Estado pagou, ou tudo o que uma empresa recebeu. O site só tem os pagamentos ligados a um contrato.</li>
     <li>Se um preço é alto ou baixo.</li>
     <li>Se houve concorrência.</li>
     <li>Por que um valor mudou.</li>
@@ -120,7 +151,7 @@
 </section>
 
 <section id="correcoes">
-  <h2>9. Correções</h2>
+  <h2>10. Correções</h2>
   <p>Erros que já estiveram no ar, todos corrigidos em dezembro de 2026:</p>
   <ul>
     <li><strong>Gráfico anual da página inicial.</strong> Mostrava três vezes o valor de cada ano, porque somava o total geral com as visões por órgão e por modalidade, que reúnem os mesmos contratos.</li>

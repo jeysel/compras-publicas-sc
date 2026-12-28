@@ -451,7 +451,10 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 	if err != nil {
 		return f, err
 	}
-	f.Registros, err = s.doMesmoContrato(ctx, grupo, slugContrato)
+	if f.Registros, err = s.doMesmoContrato(ctx, grupo, slugContrato); err != nil {
+		return f, err
+	}
+	f.Execucao, err = s.execucao(ctx, slugOrgao, slugContrato)
 	return f, err
 }
 

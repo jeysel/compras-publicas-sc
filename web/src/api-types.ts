@@ -24,6 +24,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/anos/{ano}/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contratos assinados em um ano: contratado e pago até a data dos dados */
+        get: operations["get_ano_resumo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/busca": {
         parameters: {
             query?: never;
@@ -600,6 +617,35 @@ export interface components {
             /** Format: double */
             obras: number;
         };
+        AnoGrupo: {
+            /**
+             * Format: int64
+             * @description Contratos com pagamento encontrado
+             */
+            com_pagamento: number | null;
+            /** Format: double */
+            contratado: number;
+            /** Format: int64 */
+            contratos: number;
+            /** @enum {string} */
+            grupo: "bens_e_servicos" | "obras" | "total";
+            /**
+             * Format: double
+             * @description Pago até pago_ate, em qualquer ano. Não compare a parte paga de um ano com a de outro
+             */
+            pago: number | null;
+        };
+        AnoResumo: {
+            /** Format: int64 */
+            ano: number;
+            anos: number[];
+            corte: components["schemas"]["Corte"];
+            grupos: components["schemas"]["AnoGrupo"][];
+            /** @description Há pagamentos de obras que ainda não estão na base de contratos */
+            obras_fora_da_base: boolean;
+            /** @description Vazio enquanto não houver pagamentos carregados para o ano */
+            pago_ate?: string;
+        };
         AnosDisponiveis: {
             /**
              * Format: int32
@@ -865,6 +911,36 @@ export interface components {
             qt_contratos: number;
             vl_variacao_total: string;
         };
+        Execucao: {
+            anos: components["schemas"]["ExecucaoAno"][];
+            /** @description Até que dia vale o pago */
+            ate: string;
+            /** @description Falso quando o contrato é anterior aos dados: o pago é só o do período */
+            completa: boolean;
+            /** @description Primeiro dia coberto pelos pagamentos */
+            desde: string;
+            /**
+             * Format: double
+             * @description Nulo quando nenhum pagamento foi encontrado no período
+             */
+            pago: number | null;
+            /**
+             * Format: double
+             * @description Parte de pago que saiu por outra unidade gestora
+             */
+            pago_por_outra_unidade: number;
+        };
+        ExecucaoAno: {
+            /** Format: int64 */
+            ano: number;
+            /**
+             * Format: double
+             * @description Não some os anos: o que não foi usado em um pode ser empenhado de novo no seguinte. Nulo quando os empenhos do ano não estão todos carregados
+             */
+            empenhado_no_ano: number | null;
+            /** Format: double */
+            pago_no_ano: number;
+        };
         Faixa: {
             chave: string;
             /** Format: int64 */
@@ -883,6 +959,8 @@ export interface components {
              */
             diferenca: number | null;
             edital: string;
+            /** @description Ausente enquanto não houver pagamentos carregados */
+            execucao?: components["schemas"]["Execucao"];
             fim: string;
             fim_atual: string;
             fora_das_somas?: components["schemas"]["Motivo"];
@@ -1388,6 +1466,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AnosDisponiveis"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_ano_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ano: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnoResumo"];
                 };
             };
             /** @description Error */
