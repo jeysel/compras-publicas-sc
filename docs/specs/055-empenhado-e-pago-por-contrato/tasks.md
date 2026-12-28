@@ -1,8 +1,9 @@
 # Tasks — Spec 055 (empenhado e pago por contrato e por ano)
 
-Status: [ ] draft  [x] aprovado  [ ] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
 
-A fase 1 está feita. A spec foi aprovada. A T4 em diante só começa quando for pedida.
+T1 a T8 prontas: empenhado e pago estão em produção desde 28/12/2026. Falta a T9, o subcomando de
+download (fase 4).
 
 ### T1 — Prova: arquivos de empenho dos Dados Abertos
 Nível: baixo (só leitura, arquivos fora do repositório).
@@ -35,51 +36,55 @@ Aceite:
 Nível: baixo (só leitura na fonte, arquivos fora do repositório).
 Caminhos: nenhum.
 Aceite:
-- [ ] Todos os meses do período baixados e validados, com endereço, data, tamanho e hash no manifesto.
-- [ ] Regra R14 medida nos pagamentos, por ano, em linhas e em valor, com o que sobra sem ligação.
-- [ ] **Ponto de parada:** se a cobertura de obras for baixa em algum ano, mostrar antes de incluir obras no resumo desse ano.
-- [ ] Nenhum arquivo baixado aparece em `git status`.
+- [x] Todos os meses do período baixados e validados, com endereço, data, tamanho e hash no manifesto.
+- [x] Regra R14 medida nos pagamentos, por ano, em linhas e em valor, com o que sobra sem ligação.
+- [x] **Ponto de parada:** se a cobertura de obras for baixa em algum ano, mostrar antes de incluir obras no resumo desse ano. As obras de 2026 entram, com aviso na tela: o que falta é quase todo de obras que ainda não estão na base.
+- [x] Nenhum arquivo baixado aparece em `git status`.
 
 ### T5 — Carga (R8 a R12)
 Nível: alto (tabelas novas no banco).
 Caminhos: `ingest/`, scripts de criação das tabelas.
 Aceite:
-- [ ] A carga lê os arquivos originais do manifesto e recusa arquivo com hash diferente.
-- [ ] A unidade gestora do documento e a do empenho original ficam em colunas separadas.
-- [ ] Carregar o mesmo período duas vezes dá o mesmo resultado.
-- [ ] Arquivo com coluna ausente, linha malformada ou data fora do período é recusado, e o banco não muda.
-- [ ] As tabelas não têm coluna de nome, documento, histórico nem observação.
-- [ ] Memória máxima de 256 MiB medida no maior arquivo.
+- [x] A carga lê os arquivos originais do manifesto e recusa arquivo com hash diferente.
+- [x] A unidade gestora do documento e a do empenho original ficam em colunas separadas.
+- [x] Carregar o mesmo período duas vezes dá o mesmo resultado.
+- [x] Arquivo com coluna ausente, linha malformada ou data fora do período é recusado, e o banco não muda.
+- [x] Data fora do mês só entra com exceção registrada no manifesto, igual ao arquivo e no mesmo ano, por teste.
+- [x] As tabelas não têm coluna de nome, documento, histórico nem observação.
+- [x] Memória máxima de 256 MiB medida. Com os 264 arquivos, 52 MiB em 55 segundos.
 
 ### T6 — Modelo (R13 a R20)
 Nível: alto.
 Caminhos: `dbt/`.
 Aceite:
-- [ ] Total carregado = total ligado + total sem ligação, por etapa e por ano.
-- [ ] Mês faltante no meio do período faz o teste falhar.
-- [ ] Todas as linhas de empenhado têm ano, e nenhum modelo soma os anos.
-- [ ] As somas atuais do site ficam iguais antes e depois.
-- [ ] `dbt run` medido com os limites do Job, em até 300 segundos.
-- [ ] Pago comparado com as fichas oficiais já lidas, com as diferenças listadas.
-- [ ] **Ponto de parada:** a comparação foi revisada e aprovada. A T7 só começa depois.
+- [x] Total carregado = total ligado + total sem ligação, por etapa, ano e sistema.
+- [x] Mês faltante no meio do período faz o teste falhar.
+- [x] Todas as linhas de empenhado têm ano, e nenhum modelo soma os anos.
+- [x] As somas atuais do site ficam iguais antes e depois.
+- [x] `dbt run` medido com os limites do Job, em até 300 segundos: 89 segundos.
+- [x] Pago comparado com as fichas oficiais já lidas: 424 de 424 iguais no SIGEF e 10 de 10 nas obras.
+- [x] **Ponto de parada:** a comparação foi revisada e aprovada. A T7 só começa depois.
 
 ### T7 — API e telas (R21 a R28)
-Depende da aprovação no ponto de parada da T6.
 Nível: médio.
-Caminhos: `api/`, `web/`.
+Caminhos: `api/`, `web/`, `dbt/` (resumo do ano e período coberto).
 Aceite:
-- [ ] Sem pagamentos carregados, a ficha e o ano não mostram empenhado nem pago.
-- [ ] A coluna "Empenhado no ano" aparece só na ficha e não tem total na tela, na API nem no CSV.
-- [ ] Contrato com período incompleto mostra o período coberto, sem total.
-- [ ] A Metodologia traz as três etapas da despesa e os limites da spec.
-- [ ] Telas conferidas em 390 e 1.280 pixels, nos temas claro e escuro.
+- [x] Sem pagamentos carregados, a ficha e o ano não mostram empenhado nem pago.
+- [x] A coluna "Empenhado no ano" aparece só na ficha e não tem total na tela, na API nem no CSV.
+- [x] Contrato com período incompleto mostra o período coberto, sem total.
+- [x] A Metodologia traz as três etapas da despesa e os limites da spec.
+- [x] Telas conferidas em 390 e 1.280 pixels, nos temas claro e escuro.
+- [x] 10 fichas da tela e os 11 anos iguais a uma consulta à parte no banco.
+- [x] As somas do site continuam iguais, por teste.
+- [x] **Ponto de parada:** as telas foram revisadas e aprovadas.
 
 ### T8 — Publicação
 Nível: alto (produção).
 Caminhos: `deploy/`.
 Aceite:
-- [ ] Aprovação registrada no PR, backup, `dbt run` e `dbt test` sem falha.
-- [ ] Empenhado e pago vão ao ar juntos, conferidos no endereço público.
+- [x] Aprovação registrada, backup restaurado na estação, `dbt run` e `dbt test` sem falha.
+- [x] O `dbt run` com os modelos novos terminou antes de a API subir: ela lê tabelas que não existiam em produção.
+- [x] Empenhado e pago foram ao ar juntos, conferidos no endereço público.
 
 ### T9 — Subcomando de download (fase 4)
 Não bloqueia T5 a T7.

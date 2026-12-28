@@ -143,7 +143,7 @@ func TestIntegrationSaudeEOpenAPI(t *testing.T) {
 	}](t, h, "/openapi.json")
 	novos := []string{
 		"/home/resumo", "/orgaos/lista", "/orgaos/{slug}/resumo", "/fornecedores/lista", "/fornecedores/{raiz}/resumo",
-		"/contratos", "/contratos/filtros", "/contratos/{ug}/{slug}", "/busca", "/metodologia/resumo",
+		"/contratos", "/contratos/filtros", "/contratos/{ug}/{slug}", "/busca", "/metodologia/resumo", "/anos/{ano}/resumo",
 		"/contratos.csv", "/orgaos.csv", "/fornecedores.csv",
 	}
 	for _, n := range novos {
@@ -169,7 +169,7 @@ func TestIntegrationSaudeEOpenAPI(t *testing.T) {
 func TestIntegrationPaginas(t *testing.T) {
 	h, _ := servidor(t, valoresDaOrdem...)
 	titulos := map[string]string{}
-	paginas := []string{"/orgaos/secretaria-de-teste-a", "/fornecedores/11111111", "/contratos/orgao-x/x-a"}
+	paginas := []string{"/anos/2024", "/orgaos/secretaria-de-teste-a", "/fornecedores/11111111", "/contratos/orgao-x/x-a"}
 	for _, p := range webpages.Fixas {
 		paginas = append(paginas, p.Caminho)
 	}
@@ -203,7 +203,7 @@ func TestIntegrationPaginas(t *testing.T) {
 			}
 		}
 	}
-	for _, p := range []string{"/nao-existe", "/orgaos/nao-existe", "/fornecedores/00000000", "/fornecedores/abc", "/contratos/orgao-x/nao-existe"} {
+	for _, p := range []string{"/nao-existe", "/orgaos/nao-existe", "/fornecedores/00000000", "/fornecedores/abc", "/contratos/orgao-x/nao-existe", "/anos/1999", "/anos/abc"} {
 		if rec := pedir(t, h, p); rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "Página não encontrada") ||
 			!strings.Contains(rec.Body.String(), `content="noindex"`) {
 			t.Errorf("%s = %d, quero a página 404", p, rec.Code)
@@ -296,7 +296,7 @@ func TestIntegrationSemHostInterno(t *testing.T) {
 	} {
 		conferir(h, c, status)
 	}
-	itens := strings.NewReplacer("/orgaos/{slug}", "/orgaos/secretaria-de-teste-a", "{raiz}", "11111111", "{ug}", "orgao-x", "{slug}", "x-a")
+	itens := strings.NewReplacer("/orgaos/{slug}", "/orgaos/secretaria-de-teste-a", "{raiz}", "11111111", "{ug}", "orgao-x", "{slug}", "x-a", "{ano}", "2024")
 	for c := range ler[struct{ Paths map[string]any }](t, h, "/openapi.json").Paths {
 		if strings.Contains(c, "{") {
 			// Subteste: a transação com os registros de teste fecha antes da próxima.
@@ -783,5 +783,128 @@ func TestIntegrationValorNaAssinatura(t *testing.T) {
 	f = ler[item](t, h, "/api/v1/contratos/orgao-x/x-2")
 	if f.Original != 700 || f.Soma != 700 || f.Leitura == nil || f.Leitura.Tipo != "original_alterado" {
 		t.Errorf("ficha com aviso = %+v", f)
+	}
+}
+
+type fichaComExecucao struct {
+	Execucao *struct {
+		Desde, Ate string
+		Completa   bool
+		Pago       *float64
+		OutraUG    float64 `json:"pago_por_outra_unidade"`
+		Anos       []struct {
+			Ano       int
+			Empenhado *float64 `json:"empenhado_no_ano"`
+			Pago      float64  `json:"pago_no_ano"`
+		}
+	}
+}
+
+type anoComPago struct {
+	PagoAte string `json:"pago_ate"`
+	Fora    bool   `json:"obras_fora_da_base"`
+	Grupos  []struct {
+		Grupo      string
+		Contratos  int64
+		Contratado float64
+		Pago       *float64
+	}
+}
+
+var semDocumentos = []string{
+	`delete from marts.mart_documentos_corte`, `delete from marts.mart_documentos_mes`, `delete from marts.mart_documentos_cobertura`,
+	`delete from marts.mart_contrato_execucao_ano`, `delete from marts.mart_contrato_pagamento`, `delete from marts.mart_ano_pagamento`,
+	`delete from marts.mart_ano where ano = 2024`,
+	`insert into marts.mart_ano (ano, tipo_instrumento, qt_contratos, vl_original, fl_incompleto) values
+    (2024, 'contrato', 2, 300, false), (2024, 'autorizacao', 1, 30, false), (2024, 'obra', 1, 1000, false), (2024, 'ata', 9, null, false)`,
+	contratoTeste("X-1", "vl_original, vl_atual, vl_diferenca", "100, 100, 0"),
+	contratoTeste("X-2", "vl_original, vl_atual, vl_diferenca", "200, 200, 0"),
+	contratoTeste("X-3", "vl_original, vl_atual, vl_diferenca", "300, 300, 0"),
+	`update marts.mart_contrato set dt_assinatura = '2017-05-02', ano_assinatura = 2017 where nu_contrato = 'X-3' and cod_unidade_gestora = 'X1'`,
+}
+
+// ultimasColunas devolve valor_pago e pago_ate de cada contrato do CSV.
+func ultimasColunas(t *testing.T, h http.Handler) map[string]string {
+	t.Helper()
+	out := map[string]string{}
+	for i, l := range strings.Split(strings.TrimSpace(pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String()), "\r\n") {
+		c := strings.Split(l, ";")
+		if i == 0 && !strings.HasSuffix(l, ";valor_pago;pago_ate") {
+			t.Errorf("cabeçalho do CSV = %s", l)
+		}
+		out[c[0]] = strings.Join(c[len(c)-2:], ";")
+	}
+	return out
+}
+
+func TestIntegrationSemPagamentosCarregados(t *testing.T) {
+	h, _ := servidor(t, semDocumentos...)
+	if f := ler[fichaComExecucao](t, h, "/api/v1/contratos/orgao-x/x-1"); f.Execucao != nil {
+		t.Errorf("ficha sem carga traz execução: %+v", f.Execucao)
+	}
+	a := ler[anoComPago](t, h, "/api/v1/anos/2024/resumo")
+	if a.PagoAte != "" || len(a.Grupos) != 3 || a.Grupos[2].Pago != nil || a.Grupos[2].Contratado != 1330 || a.Grupos[2].Contratos != 4 {
+		t.Errorf("ano sem carga = %+v", a)
+	}
+	if c := ultimasColunas(t, h)["X-1"]; c != ";" {
+		t.Errorf("CSV sem carga = %q", c)
+	}
+}
+
+// O pago tem total; o empenhado só sai com o ano. Contrato anterior aos dados não
+// tem total, e nada disso muda as somas do site.
+func TestIntegrationEmpenhadoEPago(t *testing.T) {
+	h, _ := servidor(t, slices.Concat(semDocumentos, []string{
+		`insert into marts.mart_documentos_corte values ('2018-01-01', '2026-12-24')`,
+		`insert into marts.mart_documentos_mes (etapa, mes) select e, m from unnest(array['empenho', 'pagamento']) as e,
+    generate_series(date '2018-01-01', date '2026-12-01', interval '1 month') as m where not (e = 'empenho' and m = date '2026-07-01')`,
+		`insert into marts.mart_contrato_execucao_ano (cod_unidade_gestora, nu_contrato, ano, vl_empenhado_ano, vl_pago) values
+    ('X1', 'X-1', 2024, 90, 60), ('X1', 'X-1', 2026, 40, 50.5), ('X1', 'X-3', 2018, 10, 10), ('X2', 'X-2', 2024, 7, 7)`,
+		`insert into marts.mart_contrato_pagamento (cod_unidade_gestora, nu_contrato, vl_pago_unidade, vl_pago_outra_unidade, vl_pago) values
+    ('X1', 'X-1', 90.5, 20, 110.5), ('X1', 'X-3', 10, 0, 10), ('X2', 'X-2', 7, 0, 7)`,
+		`insert into marts.mart_ano_pagamento (ano, tipo_instrumento, qt_contratos, vl_contratado, qt_com_pagamento, vl_pago) values
+    (2024, 'contrato', 2, 300, 1, 110.5), (2024, 'autorizacao', 1, 30, 1, 9), (2024, 'obra', 1, 1000, 1, 400)`,
+		`insert into marts.mart_documentos_cobertura (etapa, ano, sistema_origem, regra) values ('pagamento', 2024, 'SICOP', 'fora_da_base')`,
+	})...)
+
+	e := ler[fichaComExecucao](t, h, "/api/v1/contratos/orgao-x/x-1").Execucao
+	if e == nil || !e.Completa || e.Pago == nil || *e.Pago != 110.5 || e.OutraUG != 20 || e.Ate != "2026-12-24" || len(e.Anos) != 3 {
+		t.Fatalf("ficha = %+v", e)
+	}
+	if a := e.Anos[0]; a.Ano != 2024 || a.Empenhado == nil || *a.Empenhado != 90 || a.Pago != 60 {
+		t.Errorf("2024 = %+v", a)
+	}
+	if a := e.Anos[1]; a.Ano != 2025 || a.Empenhado == nil || *a.Empenhado != 0 || a.Pago != 0 {
+		t.Errorf("ano sem documento = %+v, quero zero", a)
+	}
+	if a := e.Anos[2]; a.Empenhado != nil || a.Pago != 50.5 {
+		t.Errorf("ano com mês de empenho faltando = %+v, quero empenhado nulo", a)
+	}
+	// 90 + 40 não pode aparecer em lugar nenhum.
+	if corpo := pedir(t, h, "/api/v1/contratos/orgao-x/x-1").Body.String(); strings.Contains(corpo, "130") {
+		t.Errorf("a ficha soma o empenhado: %s", corpo)
+	}
+	// O mesmo número em outra unidade gestora não é o mesmo contrato.
+	if e := ler[fichaComExecucao](t, h, "/api/v1/contratos/orgao-x/x-2").Execucao; e == nil || e.Pago != nil || len(e.Anos) != 0 {
+		t.Errorf("sem pagamento = %+v", e)
+	}
+	if e := ler[fichaComExecucao](t, h, "/api/v1/contratos/orgao-x/x-3").Execucao; e == nil || e.Completa || e.Desde != "2018-01-01" {
+		t.Errorf("contrato anterior aos dados = %+v", e)
+	}
+
+	a := ler[anoComPago](t, h, "/api/v1/anos/2024/resumo")
+	if a.PagoAte != "2026-12-24" || !a.Fora || len(a.Grupos) != 3 || a.Grupos[0].Grupo != "bens_e_servicos" || a.Grupos[0].Contratado != 330 ||
+		*a.Grupos[0].Pago != 119.5 || a.Grupos[1].Grupo != "obras" || *a.Grupos[1].Pago != 400 || *a.Grupos[2].Pago != 519.5 {
+		t.Errorf("ano = %+v", a)
+	}
+
+	csv := ultimasColunas(t, h)
+	for numero, quero := range map[string]string{"X-1": "110,5;2026-12-24", "X-2": ";2026-12-24", "X-3": ";"} {
+		if csv[numero] != quero {
+			t.Errorf("CSV de %s = %q, quero %q", numero, csv[numero], quero)
+		}
+	}
+	if l := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x"); l.Total.Valor != 600 {
+		t.Errorf("o pago mudou a soma: %v", l.Total.Valor)
 	}
 }
