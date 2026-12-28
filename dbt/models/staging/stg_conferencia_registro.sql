@@ -510,14 +510,16 @@ from (
         'O valor original publicado não combina com os outros dados do contrato. Nas somas, entra o valor final'
     ),
     (
-        '540096', '54096', '2021CT003368', 'original_sem_final', 82168356.64, 537653972.71, 'Em Execução Especial', '2021-08-20',
-        null,
-        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+        '540096', '54096', '2021CT003368', 'assinatura_sem_final', 82168356.64, 537653972.71, 'Em Execução Especial', '2021-08-20',
+        23093613.84,
+        'O contrato assinado traz R$ 1.924.467,82 por mês, por 12 meses. O valor original publicado já inclui '
+        || 'alterações posteriores, e o atual não combina com os outros dados. Nas somas, entra o valor na assinatura'
     ),
     (
-        '330021', '1', '2025CT001727', 'original_sem_final', 11598625.72, 436582870696.72, 'Em Execução Especial', '2025-02-24',
-        null,
-        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+        '330021', '1', '2025CT001727', 'assinatura_sem_final', 11598625.72, 436582870696.72, 'Em Execução Especial', '2025-02-24',
+        10757124.24,
+        'O contrato assinado traz R$ 10.757.124,24, por 24 meses. O valor original publicado já inclui '
+        || 'alterações posteriores, e o atual não combina com os outros dados. Nas somas, entra o valor na assinatura'
     ),
     (
         '160020', '1', '2022CT000743', 'original_sem_final', 2557104.29, 1013987143.05, 'Encerrado', '2020-07-01',
@@ -585,9 +587,9 @@ from (
         'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
     ),
     (
-        '160091', '16091', '2022CT003499', 'original', 1295521.52, 6792.48, 'Encerrado', '2022-07-26',
-        null,
-        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+        '160091', '16091', '2022CT003499', 'assinatura_sem_final', 1295521.52, 6792.48, 'Encerrado', '2022-07-26',
+        12293.60,
+        'O contrato traz R$ 12.293,60, por 12 meses. O valor original publicado já inclui alterações posteriores'
     ),
     (
         '480091', '48091', '2025CT000544', 'original', 1064899.20, 7233.26, 'Encerrado', '2025-01-08',

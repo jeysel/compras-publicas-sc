@@ -66,7 +66,7 @@ func LerDocumentos(caminho string) (map[Chave]Documento, error) {
 		v, err := LerCentavos(x[3])
 		k := Chave{x[0], x[1], x[2]}
 		_, repetido := out[k]
-		conhecida := slices.Contains([]string{DocConfirma, DocValor, DocPrazo, DocSoPrazo, DocDiverge, DocDuvida}, x[7])
+		conhecida := slices.Contains([]string{DocConfirma, DocValor, DocPrazo, DocSoPrazo, DocDiverge, DocDuvida, DocDesfeito}, x[7])
 		if err != nil || repetido || !conhecida || (x[7] == DocValor && v <= 0) {
 			return nil, fmt.Errorf("documentos: linha %d fora do formato ou repetida", i+1)
 		}
@@ -231,6 +231,7 @@ func EscreverRelatorio(w io.Writer, conferidos []Conferido) error {
 		"original_publicado", "atualizado", "soma_das_alteracoes", "atualizado_menos_alteracoes", "valor_na_assinatura",
 		"original_em_marco", "dt_assinatura", "dt_inclusao", "dt_inicio", "fim_original_publicado", "fim_na_assinatura",
 		"prazo_confirmado", "alteracoes_que_podem_ser_parcela", "prorrogacao_descrita", "documento", "leitura_do_documento", "conferencia_ja_aceita", "dt_leitura",
+		"soma_ate_a_inclusao", "soma_das_positivas", "alteracoes",
 	})
 	for _, c := range conferidos {
 		valor, anterior := "", ""
@@ -245,6 +246,7 @@ func EscreverRelatorio(w io.Writer, conferidos []Conferido) error {
 			c.Ficha.Original.String(), c.Ficha.Atual.String(), c.Resultado.Alteracoes.String(), c.Resultado.Calculado.String(), valor,
 			anterior, c.Ficha.Assinatura, c.Inclusao, c.Inicio, c.Ficha.Fim, c.Resultado.FimNaAssinatura,
 			simNao(c.Resultado.PrazoConfirmado), strings.Join(c.Resultado.Suspeitas, " "), simNao(c.Resultado.Descrita), c.Referencia, c.Leitura, c.Tipo, c.Lida,
+			c.Resultado.AteInclusao.String(), c.Resultado.Positivas.String(), listaDeAlteracoes(c.Ficha),
 		})
 	}
 	out.Flush()

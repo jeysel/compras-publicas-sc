@@ -58,11 +58,12 @@ type Documento struct {
 // O que o documento resolve.
 const (
 	DocConfirma = "confirma" // traz o valor calculado
-	DocValor    = "valor"    // traz o total de todo o período, diferente do calculado
+	DocValor    = "valor"    // traz o total de todo o período (escrito, ou parcela vezes a vigência), diferente do calculado
 	DocPrazo    = "prazo"    // vigência de até 13 meses: não há parcela de outro ano prevista
 	DocSoPrazo  = "so_prazo" // vigência de vários anos, sem total legível: a ficha decide o valor
 	DocDiverge  = "diverge"  // traz outro valor para o mesmo período
 	DocDuvida   = "duvida"   // o calculado é só um ano de um contrato mais longo
+	DocDesfeito = "desfeito" // a alteração em dúvida foi lançada errado e desfeita: conferido por uma pessoa
 )
 
 // Resultado do cálculo de um contrato.
@@ -71,6 +72,7 @@ type Resultado struct {
 	Assinatura              Centavos // só vale em Certo e Corrigir
 	Calculado               Centavos // atualizado menos todas as alterações
 	Alteracoes              Centavos // soma de todas
+	AteInclusao, Positivas  Centavos // soma das feitas até a inclusão do cadastro, e só dos aumentos
 	Suspeitas               []string // datas das alterações que podem ser parcela
 	Descrita                bool     // toda suspeita vem com prorrogação na ficha
 	PrazoConfirmado         bool
@@ -98,7 +100,7 @@ func Calcular(f Ficha, b Base, doc *Documento) Resultado {
 		}
 		positivas += max(a.Valor, 0)
 	}
-	r.Calculado = f.Atual - r.Alteracoes
+	r.Calculado, r.AteInclusao, r.Positivas = f.Atual-r.Alteracoes, ateInclusao, positivas
 	r.PrazoConfirmado, r.FimNaAssinatura = prazoNaAssinatura(f, doc)
 
 	naoFechou := func(motivo string) Resultado {
@@ -160,28 +162,32 @@ func Calcular(f Ficha, b Base, doc *Documento) Resultado {
 	return r
 }
 
-// suspeitas devolve as datas em que o que foi acrescentado pode ser a parcela de um ano
-// já prevista na assinatura: valor próximo ao calculado (80% a 125%), ou que se repete
-// de um ano para outro com valor próximo e de ao menos um quarto do calculado. Quem não
-// passou de 13 meses de vigência não tem parcela anual.
+// suspeitas devolve as datas em que o que foi acrescentado pode ser parcela já prevista
+// na assinatura (R5): os lançamentos da data, somados com sinal, passam de metade do
+// calculado, sem limite máximo; ou o aumento se repete de um ano para outro com valor
+// próximo e de ao menos um quarto do calculado. A vigência vai do início ao fim, e quem
+// não passou de 13 meses não tem parcela de outro ano.
 func suspeitas(f Ficha, calculado Centavos) (datas []string, descrita bool) {
 	ini, err1 := time.Parse(time.DateOnly, f.Inicio)
 	fim, err2 := time.Parse(time.DateOnly, max(f.Fim, f.FimAtual))
 	if err1 == nil && err2 == nil && fim.Sub(ini).Hours()/24 <= 13*30.4375 {
 		return nil, false
 	}
-	porData := map[string]Centavos{}
+	saldo, aumento := map[string]Centavos{}, map[string]Centavos{}
 	for _, a := range f.Alteracoes {
-		if a.Situacao == "Aplicada" && a.Valor > 0 {
-			porData[a.Data] += a.Valor
+		if a.Situacao == "Aplicada" {
+			saldo[a.Data] += a.Valor
+			aumento[a.Data] += max(a.Valor, 0)
 		}
 	}
 	marcadas := map[string]bool{}
-	for d, v := range porData {
-		if proximo(v, calculado) {
+	for d, v := range saldo {
+		if v*2 > calculado {
 			marcadas[d] = true
 		}
-		for outra, w := range porData {
+	}
+	for d, v := range aumento {
+		for outra, w := range aumento {
 			if v*4 >= calculado && w*4 >= calculado && (proximo(v, w) || proximo(w, v)) && dias(d, outra) >= 300 {
 				marcadas[d], marcadas[outra] = true, true
 			}

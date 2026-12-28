@@ -27,6 +27,8 @@ func TestCalcular(t *testing.T) {
 	renovada := alt("2022-01-11", "Quantidade", 1000)
 	descrita := renovada
 	descrita.Prorroga = true
+	grande := alt("2022-01-11", "Quantidade", 4000)
+	grande.Prorroga = true
 	cancelada := alt("2022-05-01", "Quantidade", 500)
 	cancelada.Situacao = "Cancelada"
 
@@ -80,6 +82,24 @@ func TestCalcular(t *testing.T) {
 			nil, nil, &Documento{Leitura: DocPrazo, Fim: "2021-12-31"}, Corrigir, ContaTodasAteInclusao, "", 1000},
 		{"documento de vários anos sem total: a ficha decide", longa(exemplo(2000, 2000, renovada)),
 			nil, nil, &Documento{Leitura: DocSoPrazo, Fim: "2022-12-31"}, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
+		{"4 vezes o valor em contrato de 60 meses", longa(exemplo(5000, 5000, alt("2022-01-11", "Quantidade", 4000))),
+			nil, nil, nil, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
+		{"aumento de 79% em contrato de 60 meses", longa(exemplo(1790, 1790, alt("2022-01-11", "Quantidade", 790))),
+			nil, nil, nil, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
+		{"exatamente metade não é dúvida", longa(exemplo(1500, 1500, alt("2022-01-11", "Quantidade", 500))),
+			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"aumento de 25% continua corrigindo", longa(exemplo(1250, 1250, alt("2022-01-11", "Quantidade", 250))),
+			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"4 vezes o valor, descrita como prorrogação", longa(exemplo(5000, 5000, grande)),
+			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"4 vezes o valor em contrato de 12 meses", exemplo(5000, 5000, alt("2022-01-11", "Quantidade", 4000)),
+			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"lançado e desfeito na mesma data", longa(exemplo(1100, 1100, alt("2022-01-11", "Quantidade", 90000), alt("2022-01-11", "Quantidade", -89900))),
+			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"desfeito em outra data: a regra não decide", longa(exemplo(1100, 1100, alt("2022-01-11", "Quantidade", 90000), alt("2022-02-11", "Quantidade", -89900))),
+			nil, nil, nil, NaoFechou, ContaTodasAteInclusao, MotivoParcela, 0},
+		{"desfeito em outra data, conferido", longa(exemplo(1100, 1100, alt("2022-01-11", "Quantidade", 90000), alt("2022-02-11", "Quantidade", -89900))),
+			nil, nil, &Documento{Leitura: DocDesfeito}, Corrigir, ContaTodasAteInclusao, "", 1000},
 		{"documento com outro valor", longa(exemplo(2000, 2000, renovada)),
 			nil, nil, &Documento{Leitura: DocDiverge}, NaoFechou, ContaTodasAteInclusao, MotivoDiverge, 0},
 	}
