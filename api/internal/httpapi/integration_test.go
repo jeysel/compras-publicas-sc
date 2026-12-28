@@ -721,6 +721,21 @@ where nu_contrato = '%s' and cod_unidade_gestora = 'X1'`, origem, cod, nome, num
 	}
 }
 
+// Sem execução, em edição e em conferência ficam no fim da ordem por valor; na
+// aba "Fora da soma", continuam na ordem do valor publicado.
+func TestIntegrationOrdemPorValorForaDaSoma(t *testing.T) {
+	fora := func(numero, motivo, valor string) string {
+		return contratoTeste(numero, "vl_original, motivo_fora", valor+", '"+motivo+"'")
+	}
+	h, _ := servidor(t, contratoTeste("X-A", "vl_original", "10"), contratoTeste("X-B", "vl_original", "20"),
+		fora("X-C", "sem_execucao", "900"), fora("X-D", "em_edicao", "800"), fora("X-E", "inativo", "15"),
+		`update marts.mart_contrato set fl_conta_no_total = false where cod_unidade_gestora = 'X1' and motivo_fora is not null`)
+	const lista = "/api/v1/contratos?orgao=orgao-x"
+	iguais(t, "maior", ler[listaContratos](t, h, lista+"&ordenar=maior").numeros(), []string{"X-B", "X-E", "X-A", "X-C", "X-D"})
+	iguais(t, "menor", ler[listaContratos](t, h, lista+"&ordenar=menor").numeros(), []string{"X-A", "X-E", "X-B", "X-C", "X-D"})
+	iguais(t, "aba", ler[listaContratos](t, h, lista+"&aba=fora-da-soma").numeros(), []string{"X-C", "X-D", "X-E"})
+}
+
 func TestIntegrationPaginacaoECSV(t *testing.T) {
 	h, _ := servidor(t, `insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao, nm_contratado, fl_pessoa_fisica,
     ds_objeto, ds_titulo, ramo, slug_ramo, tipo_instrumento, sistema_origem, dt_assinatura, ano_assinatura, vl_original, fl_conta_no_total, fl_depois_do_corte,

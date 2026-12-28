@@ -22,11 +22,12 @@ const (
 	naSoma = "c.fl_conta_no_total and not c.fl_depois_do_corte"
 
 	// valorOrdem deixa por último o que está em conferência: um valor sem
-	// confirmação não pode abrir a lista dos maiores.
+	// confirmação não pode abrir a lista dos maiores. O mesmo vale para o que não
+	// foi executado e para o que ainda está em edição na fonte.
 	// Quem conta pelo final sem registro seguinte tem um original que não serve:
 	// a ordem usa o valor que conta. O mesmo vale para quem conta pelo valor na
 	// assinatura, que é o que a lista mostra.
-	valorOrdem = "case when c.fl_valor_suspeito then null" +
+	valorOrdem = "case when c.fl_valor_suspeito or c.motivo_fora in ('sem_execucao', 'em_edicao') then null" +
 		" when c.origem_valor = 'assinatura' or (c.origem_valor = 'final' and c.nu_contrato_seguinte is null) then c.vl_conta" +
 		" else coalesce(c.vl_original, c.vl_limite_ata) end"
 
