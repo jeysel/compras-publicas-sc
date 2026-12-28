@@ -6,9 +6,9 @@
 ## Status
 [ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
 
-A prova (fase 1) está feita. A carga e o modelo existem e foram conferidos em uma cópia local da base,
-com os empenhos de 2016 a 26/12/2026 e os pagamentos de 2016 a 24/12/2026. A API e as telas
-estão prontas, também na cópia local, e aguardam revisão.
+Em produção desde 28/12/2026, com os empenhos até 26/12/2026 e os pagamentos até 24/12/2026. As
+somas do site não mudaram, e o pago de 424 contratos é igual ao das fichas oficiais. Falta o
+subcomando de download (fase 4).
 
 ## Resumo
 Mostrar, ao lado do valor contratado, quanto foi pago em cada contrato e quanto foi
