@@ -25,6 +25,8 @@ visual em 390, 768 e 1280 px, nos dois temas.
   `{ug}` é o slug da unidade gestora. (int: `Paginas`)
 - R2: WHEN um endereço antigo é pedido, THE SYSTEM SHALL responder `308` com
   `Cache-Control: max-age=3600`, direto ao destino final. (int: `Redirecionamentos`)
+- R27: WHEN o navegador guardou um redirecionamento da versão anterior, THE SYSTEM
+  SHALL levar o visitante a uma página, sem ciclo. (int: `RedirecionamentosGuardadosNoNavegador`)
 - R3: THE SYSTEM SHALL não ter link interno para endereço que redireciona. (int: `Paginas`)
 - R4: IF a página, o órgão, a empresa ou o contrato não existe, THE SYSTEM SHALL
   responder `404` com página própria e `noindex`. (int: `Paginas`)
@@ -49,6 +51,9 @@ visual em 390, 768 e 1280 px, nos dois temas.
   (int: `EndpointsAntigosContinuam`)
 - R12: WHILE vários pedidos iguais esperam a página inicial ou uma lista sem filtro,
   THE SYSTEM SHALL fazer uma consulta só. (medição em staging)
+
+- R28: THE SYSTEM SHALL não mostrar o nome interno do servidor em nenhuma resposta da
+  API nem no OpenAPI. (int: `SemHostInterno`)
 
 ### Contagem e destaques
 - R13: THE SYSTEM SHALL somar só registros com `fl_conta_no_total` e até a data de
@@ -94,6 +99,8 @@ visual em 390, 768 e 1280 px, nos dois temas.
 | Lista de contratos abre nos mais recentes | Maior valor primeiro | Contrato novo é o que muda entre uma visita e outra |
 | Valor em conferência por último na ordem por valor | Misturado | O maior da lista seria um erro da fonte |
 | Marca "empresa pública estadual" por lista de CNPJ em `nomes.go` | Deduzir pelo nome | O nome não prova o controle do Estado |
+| `/qualidade` leva a `/metodologia?origem=qualidade` | `/metodologia` | A versão anterior respondia `308` de `/metodologia` para `/qualidade` sem `Cache-Control`, e os navegadores guardaram. Com o destino direto, quem já visitou o site entrava em ciclo. O endereço canônico continua `/metodologia` |
+| Respostas sem `$schema` nem `Link` | Padrão do Huma | Os dois trazem o host do pedido, que é o nome interno do servidor |
 | `contratos/filtros` e `metodologia/resumo` | Repetir as opções em cada resposta | São dados que não mudam com o filtro |
 | Quem para de ler o CSV perde a conexão em 90 s | Sem prazo | Cada exportação segura uma conexão com o banco |
 

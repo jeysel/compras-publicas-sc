@@ -71,6 +71,9 @@ func NewRouter(pool sqlc.DBTX, renderer *webpages.Renderer, cacheTTL time.Durati
 	// Huma v2 (OpenAPI 3.1 automático em /openapi.json e docs em /docs).
 	humaCfg := huma.DefaultConfig("Compras Públicas SC — API (Go)", "0.3.0")
 	humaCfg.Info.Description = "Serving layer em Go (chi + Huma v2 + pgx/v5 + sqlc) para as marts do pipeline dbt (specs 047 e 052)."
+	// O padrão do Huma põe em cada resposta $schema e Link com o host do pedido,
+	// que aqui é o nome interno do servidor.
+	humaCfg.CreateHooks = nil
 	humaAPI := humachi.New(r, humaCfg)
 
 	dados.Registrar(humaAPI)

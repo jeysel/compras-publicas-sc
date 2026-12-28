@@ -67,8 +67,11 @@ var Redirecionamentos = []Redirecionamento{
 	{"/relatorios/perfil-fornecedores", "/fornecedores"},
 	{"/graficos/diversidade-vencedores", "/orgaos"},
 	{"/relatorios/perfil-orgaos", "/orgaos"},
-	{"/qualidade", "/metodologia"},
-	{"/relatorios/qualidade-dado-orgao", "/metodologia"},
+	// Até a versão anterior, /metodologia respondia 308 para /qualidade, e os
+	// navegadores guardaram. Voltar para /metodologia fecharia o ciclo; com a
+	// consulta, o endereço é outro e não está guardado em nenhum navegador.
+	{"/qualidade", "/metodologia?origem=qualidade"},
+	{"/relatorios/qualidade-dado-orgao", "/metodologia?origem=qualidade"},
 }
 
 // Fonte é o que as páginas precisam do banco.

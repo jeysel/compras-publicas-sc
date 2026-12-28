@@ -602,12 +602,6 @@ export interface components {
         };
         AnosDisponiveis: {
             /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/AnosDisponiveis.json
-             */
-            readonly $schema?: string;
-            /**
              * Format: int32
              * @description Maior ano_assinatura com contrato real
              */
@@ -630,12 +624,6 @@ export interface components {
             valor: number;
         };
         Busca: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/Busca.json
-             */
-            readonly $schema?: string;
             contratos: components["schemas"]["ItemBusca"][];
             fornecedores: components["schemas"]["ItemBusca"][];
             orgaos: components["schemas"]["ItemBusca"][];
@@ -784,12 +772,6 @@ export interface components {
         };
         ErrorModel: {
             /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ErrorModel.json
-             */
-            readonly $schema?: string;
-            /**
              * @description A human-readable explanation specific to this occurrence of the problem.
              * @example Property foo is required but is missing.
              */
@@ -848,12 +830,6 @@ export interface components {
             vl_variacao: string | null;
         };
         EscaladaCustoResumo: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/EscaladaCustoResumo.json
-             */
-            readonly $schema?: string;
             /** Format: int64 */
             excluidos_aditivo: number;
             /** Format: int64 */
@@ -882,12 +858,6 @@ export interface components {
             valor: number;
         };
         Ficha: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/Ficha.json
-             */
-            readonly $schema?: string;
             assinatura: string;
             corte: components["schemas"]["Corte"];
             /** @description Falso quando o link leva à consulta geral do portal */
@@ -934,12 +904,6 @@ export interface components {
             valor_original: number | null;
         };
         Filtros: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/Filtros.json
-             */
-            readonly $schema?: string;
             anos: number[];
             orgaos: components["schemas"]["Opcao"][];
             ramos: components["schemas"]["Opcao"][];
@@ -975,12 +939,6 @@ export interface components {
             vl_total: string;
         };
         FornecedorResumo: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/FornecedorResumo.json
-             */
-            readonly $schema?: string;
             anos: components["schemas"]["Ano"][];
             /** Format: int64 */
             contratos: number;
@@ -1011,12 +969,6 @@ export interface components {
             valor: number;
         };
         Home: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/Home.json
-             */
-            readonly $schema?: string;
             anos: components["schemas"]["Ano"][];
             corte: components["schemas"]["Corte"];
             destaques: components["schemas"]["Destaque"][];
@@ -1034,12 +986,6 @@ export interface components {
             titulo: string;
         };
         KpisResumo: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/KpisResumo.json
-             */
-            readonly $schema?: string;
             /**
              * Format: int64
              * @description Quantidade de contratos com vl_variacao <> 0
@@ -1066,12 +1012,6 @@ export interface components {
             valor_total_atual: string;
         };
         ListaContratos: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListaContratos.json
-             */
-            readonly $schema?: string;
             corte: components["schemas"]["Corte"];
             itens: components["schemas"]["Contrato"][];
             /** Format: int64 */
@@ -1082,12 +1022,6 @@ export interface components {
             total: components["schemas"]["TotalLista"];
         };
         ListaFornecedores: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListaFornecedores.json
-             */
-            readonly $schema?: string;
             /**
              * Format: int64
              * @description 0 quando soma todos os anos
@@ -1117,12 +1051,6 @@ export interface components {
         };
         ListaOrgaos: {
             /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/ListaOrgaos.json
-             */
-            readonly $schema?: string;
-            /**
              * Format: int64
              * @description 0 quando soma todos os anos
              */
@@ -1144,12 +1072,6 @@ export interface components {
             total: number;
         };
         Metodologia: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/Metodologia.json
-             */
-            readonly $schema?: string;
             corte: components["schemas"]["Corte"];
             /** Format: int64 */
             depois_do_corte: number;
@@ -1266,12 +1188,6 @@ export interface components {
             valor: number;
         };
         OrgaoResumo: {
-            /**
-             * Format: uri
-             * @description A URL to the JSON Schema for this object.
-             * @example https://example.com/schemas/OrgaoResumo.json
-             */
-            readonly $schema?: string;
             anos: components["schemas"]["Ano"][];
             ativo: boolean;
             /** Format: int64 */

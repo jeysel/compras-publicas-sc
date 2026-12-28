@@ -227,6 +227,86 @@ func TestIntegrationRedirecionamentos(t *testing.T) {
 	}
 }
 
+// Os navegadores guardam um 308 sem Cache-Control por tempo indeterminado. Quem
+// visitou a versão anterior segue estes destinos sem perguntar ao servidor.
+func TestIntegrationRedirecionamentosGuardadosNoNavegador(t *testing.T) {
+	h, _ := servidor(t)
+	guardados := map[string]string{
+		"/graficos/serie-temporal":              "/serie-temporal",
+		"/graficos/escalada-custo":              "/aditivos",
+		"/relatorios/variacao-custo-modalidade": "/aditivos#modalidade",
+		"/relatorios/variacao-prazo-modalidade": "/aditivos",
+		"/graficos/concentracao-fornecedor":     "/fornecedores",
+		"/relatorios/perfil-fornecedores":       "/fornecedores#perfil",
+		"/graficos/fornecedor-por-segmento":     "/segmentos",
+		"/relatorios/fornecedor-por-segmento":   "/segmentos#contratos",
+		"/graficos/diversidade-vencedores":      "/orgaos",
+		"/relatorios/perfil-orgaos":             "/orgaos#perfil",
+		"/relatorios/qualidade-dado-orgao":      "/qualidade",
+		"/metodologia":                          "/qualidade#metodologia",
+	}
+	partidas := []string{"/qualidade", "/serie-temporal", "/aditivos", "/segmentos"}
+	for p := range guardados {
+		partidas = append(partidas, p)
+	}
+	for _, partida := range partidas {
+		atual, status := partida, 0
+		for range 5 {
+			atual, _, _ = strings.Cut(atual, "#")
+			if destino, ok := guardados[atual]; ok {
+				atual = destino
+				continue
+			}
+			rec := pedir(t, h, atual)
+			if status = rec.Code; status != http.StatusPermanentRedirect {
+				break
+			}
+			atual = rec.Header().Get("Location")
+		}
+		if status != http.StatusOK {
+			t.Errorf("%s não chega a uma página: parou em %s com %d", partida, atual, status)
+		}
+	}
+	corpo := pedir(t, h, "/metodologia?origem=qualidade").Body.String()
+	if !strings.Contains(corpo, `<link rel="canonical" href="`+base+`/metodologia"`) {
+		t.Error("/metodologia?origem=qualidade sem o endereço canônico /metodologia")
+	}
+}
+
+func TestIntegrationSemHostInterno(t *testing.T) {
+	h, _ := servidor(t)
+	conferir := func(h http.Handler, c string, quero int) {
+		req := httptest.NewRequest(http.MethodGet, c, nil)
+		req.Host = "servidor.internal"
+		rec := httptest.NewRecorder()
+		h.ServeHTTP(rec, req)
+		if rec.Code != quero {
+			t.Errorf("%s = %d, quero %d", c, rec.Code, quero)
+		}
+		if tudo := fmt.Sprint(rec.Header()) + rec.Body.String(); strings.Contains(tudo, ".internal") || strings.Contains(tudo, "$schema") {
+			t.Errorf("%s mostra o host interno ou $schema", c)
+		}
+	}
+	for c, status := range map[string]int{
+		"/openapi.json": 200, "/openapi.yaml": 200, "/openapi-3.0.json": 200, "/docs": 200, "/schemas/Busca.json": 200,
+		"/api/v1/nao-existe": 404, "/api/v1/contratos?pagina=x": 422,
+	} {
+		conferir(h, c, status)
+	}
+	itens := strings.NewReplacer("/orgaos/{slug}", "/orgaos/secretaria-de-teste-a", "{raiz}", "11111111", "{ug}", "orgao-x", "{slug}", "x-a")
+	for c := range ler[struct{ Paths map[string]any }](t, h, "/openapi.json").Paths {
+		if strings.Contains(c, "{") {
+			// Subteste: a transação com os registros de teste fecha antes da próxima.
+			t.Run(c, func(t *testing.T) {
+				comItens, _ := servidor(t, valoresDaOrdem...)
+				conferir(comItens, itens.Replace(c), http.StatusOK)
+			})
+			continue
+		}
+		conferir(h, c, http.StatusOK)
+	}
+}
+
 func TestIntegrationSitemapERobots(t *testing.T) {
 	h, _ := servidor(t,
 		`insert into marts.mart_orgao (cod_unidade_gestora, nm_orgao, slug_orgao, fl_ativo) values ('X1', 'Ativo X', 'ativo-x', true), ('X2', 'Parado X', 'parado-x', false)`,
