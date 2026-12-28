@@ -1,6 +1,6 @@
 # Tasks — Spec 056 (ramo pela classificação oficial)
 
-Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [ ] em execução  [x] concluído
 
 ### T1 — Leitor e testes com servidor local
 Nível: baixo (não acessa a fonte nem o banco).
@@ -68,3 +68,13 @@ Aceite:
 - [x] **Ponto de parada:** o CSV foi revisado.
 - [x] Resultado por grupo registrado na spec, e texto simples na Metodologia.
 - [x] Correções da R12a com casos de teste, e contratos que mudaram conferidos.
+
+### T7 — Publicação
+Nível: alto (produção).
+Aceite:
+- [x] Backup do banco restaurado e comparado.
+- [x] Carga dos códigos com piloto de um mês, sem mudança em `raw.contratos`.
+- [x] `dbt run` e `dbt test` sem falha antes de a API subir.
+- [x] Soma dos ramos igual ao total, totais por ano iguais aos da cópia local e 424 contratos iguais às
+  fichas oficiais.
+- [x] Páginas, fichas e CSV conferidos no endereço público.
