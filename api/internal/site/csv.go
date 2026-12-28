@@ -170,7 +170,7 @@ func (s *Store) registrarCSV(api huma.API) {
 				"numero", "orgao", "codigo_unidade_gestora", "fornecedor", "raiz_cnpj", "objeto", "ramo", "tipo", "situacao",
 				"data_assinatura", "valor_original", "valor_atual", "diferenca", "limite_ata", "entra_na_soma", "motivo_fora_da_soma",
 				"sistema", "link_oficial", "valor_na_soma", "origem_do_valor", "valor_pago", "pago_ate",
-				"codigo_classificacao_oficial", "classificacao_oficial",
+				"codigo_classificacao_oficial", "classificacao_oficial", "valor_na_assinatura", "equivalente_12_meses",
 			}
 			sql := `select ` + strings.NewReplacer(
 				"c.vl_original::float8", "c.vl_original::text",
@@ -178,8 +178,10 @@ func (s *Store) registrarCSV(api huma.API) {
 				"c.vl_conta::float8", "c.vl_conta::text",
 				"c.vl_diferenca::float8", "c.vl_diferenca::text",
 				"c.vl_limite_ata::float8", "c.vl_limite_ata::text",
+				"coalesce(c.vl_assinatura, c.vl_original)::float8", "coalesce(c.vl_assinatura, c.vl_original)::text",
 			).Replace(colunasContrato) + `, coalesce(c.ds_situacao, ''), c.sistema_origem, ` + pagoNoCSV + `,
-    coalesce(c.cod_classificacao, ''), coalesce(c.nm_classificacao, '')
+    coalesce(c.cod_classificacao, ''), coalesce(c.nm_classificacao, ''),
+    case when c.fl_prazo_confirmado and not c.fl_valor_suspeito then c.vl_equivalente end::text
 from (select * from marts.mart_contrato as c where ` + onde + ` order by ` + in.ordem() + ` limit ` + fmt.Sprint(linhasDoCSV) + `) as c` +
 				juntasContrato + juntasPago + ` order by ` + in.ordem()
 			nome := "contratos-sc_portal-transparencia-sc_corte-" + corte.Data + ".csv"
@@ -275,11 +277,13 @@ func linhaContrato(rows pgx.Rows, e *escritorCSV) error {
 		original, atual, diferenca, limite, conta                   *string
 		origem, pagoAte, codigo, classificacao                      string
 		pago                                                        *string
-		pessoa, omitido                                             bool
+		assinado, equivalente                                       *string
+		pessoa, omitido, prorrogado                                 bool
 	)
 	if err := rows.Scan(&slugO, &slugC, &numero, &ug, &gestao, &orgao, &fornecedor, &raiz, &pessoa, &objeto, &ramo, &slugRamo,
 		&tipo, &assinatura, &original, &atual, &diferenca, &limite, &conta, &origem,
-		&m.codigo, &m.outroNumero, &m.outroOrgao, &m.outroSlug, &m.conferencia, &m.regra, &omitido, &situacao, &sistema, &pago, &pagoAte, &codigo, &classificacao); err != nil {
+		&m.codigo, &m.outroNumero, &m.outroOrgao, &m.outroSlug, &m.conferencia, &m.regra, &omitido, &assinado, &prorrogado,
+		&situacao, &sistema, &pago, &pagoAte, &codigo, &classificacao, &equivalente); err != nil {
 		return err
 	}
 	if pessoa {
@@ -293,6 +297,7 @@ func linhaContrato(rows pgx.Rows, e *escritorCSV) error {
 	link, _ := linkOficial(omitido, tipo, numero, ug, gestao)
 	e.linha(numero, orgao, ug, fornecedor, raiz, objeto, ramo, tipo, situacao, assinatura,
 		dinheiroCSV(original), dinheiroCSV(atual), dinheiroCSV(diferenca), dinheiroCSV(limite), entra, texto, sistema, link,
-		dinheiroCSV(conta), origem, dinheiroCSV(pago), pagoAte, codigo, classificacao)
+		dinheiroCSV(conta), origem, dinheiroCSV(pago), pagoAte, codigo, classificacao,
+		dinheiroCSV(assinado), dinheiroCSV(equivalente))
 	return nil
 }

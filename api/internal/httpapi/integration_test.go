@@ -711,7 +711,7 @@ where nu_contrato = '%s' and cod_unidade_gestora = 'X1'`, origem, cod, nome, num
 		t.Errorf("ficha sem código = %+v", f)
 	}
 	csv := pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String()
-	for _, fim := range []string{";187;Gêneros Alimentícios\r\n", ";99999;\r\n"} {
+	for _, fim := range []string{";187;Gêneros Alimentícios;10;\r\n", ";99999;;10;\r\n"} {
 		if !strings.Contains(csv, fim) {
 			t.Errorf("CSV sem %q: %s", fim, csv)
 		}
@@ -909,10 +909,10 @@ func colunasDoPago(t *testing.T, h http.Handler) map[string]string {
 	out := map[string]string{}
 	for i, l := range strings.Split(strings.TrimSpace(pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String()), "\r\n") {
 		c := strings.Split(l, ";")
-		if i == 0 && !strings.HasSuffix(l, ";valor_pago;pago_ate;codigo_classificacao_oficial;classificacao_oficial") {
+		if i == 0 && !strings.HasSuffix(l, ";valor_pago;pago_ate;codigo_classificacao_oficial;classificacao_oficial;valor_na_assinatura;equivalente_12_meses") {
 			t.Errorf("cabeçalho do CSV = %s", l)
 		}
-		out[c[0]] = strings.Join(c[len(c)-4:len(c)-2], ";")
+		out[c[0]] = strings.Join(c[len(c)-6:len(c)-4], ";")
 	}
 	return out
 }
@@ -986,5 +986,96 @@ func TestIntegrationEmpenhadoEPago(t *testing.T) {
 	}
 	if l := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x"); l.Total.Valor != 600 {
 		t.Errorf("o pago mudou a soma: %v", l.Total.Valor)
+	}
+}
+
+// A conta da assinatura só sai quando fecha; prazo não confirmado e obra não têm
+// equivalente; e quem passou o saldo adiante mostra o valor na assinatura conferido.
+func TestIntegrationContaDaAssinaturaEEquivalente(t *testing.T) {
+	const campos = "vl_original, vl_atual, vl_conta, origem_valor, vl_assinatura, fl_bens_servicos, vl_equivalente, qt_meses_assinatura, fl_prazo_confirmado, dt_fim_assinatura, nm_modalidade"
+	leitura := func(n string) string {
+		return `insert into marts.mart_conferencia (tipo, chave, texto, fonte, dt_conferencia) values ('assinatura', 'X1|` + n + `', 'T', 'Fonte X', '2026-12-28')`
+	}
+	conta := func(n, fecha string) string {
+		return `insert into marts.mart_contrato_assinatura (cod_unidade_gestora, nu_contrato, vl_original_publicado, vl_atual_conferido, vl_alteracoes, vl_assinatura, fl_conta_fecha, fonte, dt_leitura, alteracoes)
+values ('X1', '` + n + `', 900, 1000, 400, 600, ` + fecha + `, 'Fonte X', '2026-12-28', '2025-01-01;Aditivo;Prazo;400.00')`
+	}
+	h, _ := servidor(t,
+		contratoTeste("X-1", campos, "900, 1000, 600, 'assinatura', 600, true, 300, 24, true, '2026-01-31', 'Pregão Eletrônico Lei 14.133'"), leitura("X-1"), conta("X-1", "true"),
+		contratoTeste("X-2", campos, "900, 1000, 600, 'assinatura', 600, true, 600, null, false, null, 'Pregão Eletrônico Lei 14.133'"), leitura("X-2"), conta("X-2", "false"),
+		contratoTeste("X-3", campos, "900, 500, 500, 'final', 600, true, 500, 24, true, '2026-01-31', 'Pregão - Lei 8.666'"),
+		contratoTeste("X-4", campos, "900, 900, 900, 'original', 900, false, null, 24, true, '2026-01-31', 'Concorrência - Lei 14.133'"),
+	)
+	type item struct {
+		Assinado    float64  `json:"valor_na_assinatura"`
+		Equivalente *float64 `json:"equivalente_12_meses"`
+		Fim         string   `json:"fim_na_assinatura"`
+		NovaLei     bool     `json:"nova_lei"`
+		Conta       *struct {
+			Atualizado float64 `json:"valor_atualizado"`
+			Mudancas   float64 `json:"soma_das_alteracoes"`
+			Assinatura float64 `json:"valor_na_assinatura"`
+			Alteracoes []struct{ Data, Tipo string }
+		} `json:"conta_da_assinatura"`
+	}
+	for _, k := range []struct {
+		numero      string
+		assinado    float64
+		equivalente float64
+		novaLei     bool
+		conta       bool
+	}{{"x-1", 600, 300, true, true}, {"x-2", 600, 0, false, false}, {"x-3", 600, 0, false, false}, {"x-4", 900, 0, false, false}} {
+		f := ler[item](t, h, "/api/v1/contratos/orgao-x/"+k.numero)
+		eq := 0.0
+		if f.Equivalente != nil {
+			eq = *f.Equivalente
+		}
+		if f.Assinado != k.assinado || eq != k.equivalente || f.NovaLei != k.novaLei || (f.Conta != nil) != k.conta {
+			t.Errorf("%s = %+v", k.numero, f)
+		}
+		if k.conta && (f.Conta.Atualizado-f.Conta.Mudancas != f.Conta.Assinatura || len(f.Conta.Alteracoes) != 1) {
+			t.Errorf("conta de %s = %+v", k.numero, f.Conta)
+		}
+	}
+}
+
+// Cadastro de teste sai dos recentes, mas segue na busca; o pago por ano soma o total e
+// o equivalente do ano vem pronto da tabela.
+func TestIntegrationPagoPorAnoERecentesSemTeste(t *testing.T) {
+	h, _ := servidor(t,
+		contratoTeste("X-1", "vl_original, vl_atual", "100, 100"),
+		contratoTeste("X-2", "vl_original, vl_atual, motivo_fora", "100, 100, 'teste'"),
+		`update marts.mart_contrato set fl_conta_no_total = false where nu_contrato = 'X-2' and cod_unidade_gestora = 'X1'`,
+		`insert into marts.mart_orgao (cod_unidade_gestora, nm_orgao, nm_orgao_lista, slug_orgao, fl_ativo, qt_contratos, vl_original, qt_registros)
+values ('X1', 'Órgão X', 'Órgão X', 'orgao-x', true, 1, 100, 2)`,
+		`insert into marts.mart_fornecedor (cod_fornecedor, raiz_cnpj, nm_fornecedor, qt_registros, qt_estabelecimentos, qt_contratos, vl_original, qt_orgaos)
+values ('99999999', '99999999', 'EMPRESA X LTDA', 2, 1, 1, 100, 1)`,
+		`delete from marts.mart_documentos_corte`,
+		`insert into marts.mart_documentos_corte (mes_pago_inicio, dt_pago_ate) values ('2016-01-01', '2026-12-24')`,
+		`insert into marts.mart_orgao_pagamento_ano (cod_unidade_gestora, ano, vl_pago) values ('X1', 2026, 5.5), ('X1', 2024, 10)`,
+		`insert into marts.mart_fornecedor_pagamento_ano (cod_fornecedor, ano, vl_pago) values ('99999999', 2025, 7)`,
+	)
+	type resumo struct {
+		Recentes []struct{ Numero string }
+		Pago     *struct {
+			Ate   string
+			Total float64
+			Anos  []struct {
+				Ano  int
+				Pago float64
+			}
+		}
+	}
+	o := ler[resumo](t, h, "/api/v1/orgaos/orgao-x/resumo")
+	if len(o.Recentes) != 1 || o.Recentes[0].Numero != "X-1" || o.Pago == nil || o.Pago.Total != 15.5 || o.Pago.Ate != "2026-12-24" || len(o.Pago.Anos) != 2 || o.Pago.Anos[0].Ano != 2024 {
+		t.Errorf("órgão = %+v", o)
+	}
+	f := ler[resumo](t, h, "/api/v1/fornecedores/99999999/resumo")
+	if len(f.Recentes) != 1 || f.Pago == nil || f.Pago.Total != 7 {
+		t.Errorf("empresa = %+v", f)
+	}
+	l := ler[listaContratos](t, h, "/api/v1/contratos?q=x-2&orgao=orgao-x")
+	if len(l.Itens) != 1 {
+		t.Errorf("o cadastro de teste sumiu da busca: %v", l.numeros())
 	}
 }

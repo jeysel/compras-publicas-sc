@@ -141,13 +141,14 @@ func (s *Store) lerHome(ctx context.Context) (h Home, err error) {
 	err = s.pool.QueryRow(ctx, `select t.qt_contratos, coalesce(t.vl_original, 0)::float8, t.qt_ano_anterior,
     coalesce(t.vl_ano_anterior, 0)::float8, coalesce(t.vl_mediana, 0)::float8,
     coalesce(a.qt_contratos, 0), coalesce(a.vl_original, 0)::float8,
-    coalesce(b.qt_mesmo_periodo, 0), coalesce(b.vl_original_mesmo_periodo, 0)::float8
+    coalesce(b.qt_mesmo_periodo, 0), coalesce(b.vl_original_mesmo_periodo, 0)::float8,
+    coalesce((select vl_prazo_longo from marts.mart_ano_equivalente where ano = $1), 0)::float8
 from marts.mart_home as t
 left join marts.mart_ano as a on a.ano = $1 and a.tipo_instrumento = 'obra'
 left join marts.mart_ano as b on b.ano = $1 - 1 and b.tipo_instrumento = 'obra'
 where t.bloco = 'total'`, h.Corte.Ano).Scan(
 		&h.Total.Contratos, &h.Total.Valor, &h.Total.ContratosAnterior, &h.Total.ValorAnterior, &h.Mediana,
-		&h.Obras.Contratos, &h.Obras.Valor, &h.Obras.ContratosAnterior, &h.Obras.ValorAnterior)
+		&h.Obras.Contratos, &h.Obras.Valor, &h.Obras.ContratosAnterior, &h.Obras.ValorAnterior, &h.PrazoLongo)
 	if err != nil {
 		return h, err
 	}

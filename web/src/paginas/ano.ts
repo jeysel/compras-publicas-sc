@@ -1,13 +1,35 @@
 // Contratos assinados em um ano: contratado e pago, sempre dos mesmos contratos.
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
-import { contar, data, numero, reais } from "../formato.ts";
-import { avisoDasObras, periodoPorExtenso } from "../frases.ts";
+import { contar, data, diaMes, numero, reais } from "../formato.ts";
+import { avisoDasObras, comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { quadro } from "../partes/tabela.ts";
-import type { AnoResumo } from "../tipos.ts";
+import type { AnoResumo, Periodo } from "../tipos.ts";
 
 const GRUPOS = { bens_e_servicos: "Bens e serviços", obras: "Obras", total: "Total" } as const;
+
+/** Total, bens e serviços e equivalente a 12 meses, ao lado do ano anterior (spec 058). */
+function secaoComparacao(d: AnoResumo): Filho {
+  const c = d.comparacao;
+  if (c === undefined) return null;
+  const b = c.bens_e_servicos;
+  const parcial = d.ano === d.corte.ano;
+  const comAnterior = c.total_anterior > 0;
+  const linha = (nome: string, agora: number, antes: number): Filho[] => {
+    const p: Periodo = { contratos: 0, contratos_anterior: 0, valor: agora, valor_anterior: antes };
+    return [h("span", {}, nome, rumo(p) !== "sem-base" && h("span", { class: "sub" }, comparacao(p, d.ano))), reais(agora), ...(comAnterior ? [reais(antes)] : [])];
+  };
+  return h("section", { class: "bloco-pagina" },
+    h("h2", {}, comAnterior ? `Assinado em ${d.ano} e em ${d.ano - 1}` : `Assinado em ${d.ano}`),
+    h("p", { class: "nota" }, `Um contrato assinado por 5 anos tem valor para 5 anos. O equivalente a 12 meses permite comparar contratos de prazos diferentes. ${CONTA_DO_SITE} `,
+      link("/metodologia#equivalente", "Como calculamos")),
+    quadro(parcial && comAnterior ? `De 1º de janeiro a ${diaMes(d.corte.data)} de cada ano` : "Valor na assinatura", ["Valor", String(d.ano), ...(comAnterior ? [String(d.ano - 1)] : [])], [
+      linha("Total assinado", c.total, c.total_anterior),
+      linha("Bens e serviços, sem o ramo de obras", b.valor_na_assinatura, c.bens_e_servicos_anterior),
+      linha("Os mesmos, no equivalente a 12 meses", b.equivalente_12_meses, c.equivalente_12_meses_anterior)]),
+    semPrazo(b) !== "" && h("p", { class: "nota" }, `Em ${d.ano}, ${semPrazo(b)}`));
+}
 
 function desenhar(d: AnoResumo, corpo: HTMLElement): void {
   const total = d.grupos.find((g) => g.grupo === "total");
@@ -21,7 +43,8 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
   trocar(corpo,
     h("dl", { class: "numeros" },
       grande("Contratado", reais(total.contratado), `${contar(total.contratos, "contrato", "contratos")}, pelo valor na assinatura`),
-      temPago && grande(`Pago até ${data(ate)}`, reais(total.pago ?? 0), `Nos mesmos contratos. ${numero(total.com_pagamento ?? 0)} têm pagamento encontrado`)),
+      temPago && grande(`Pago até ${data(ate)}`, reais(total.pago ?? 0), `Nos mesmos contratos. ${numero(total.com_pagamento ?? 0)} têm pagamento encontrado`),
+      d.comparacao && grande("Equivalente a 12 meses", reais(d.comparacao.bens_e_servicos.equivalente_12_meses), "Só bens e serviços. É uma conta do site, explicada abaixo")),
     h("p", { class: "observacao", style: "margin-top:20px" },
       "O contratado é o valor na assinatura. Aditivos e prorrogações feitos depois também são pagos, e por isso o pago pode passar do contratado."),
     temPago && h("p", { class: "observacao" },
@@ -34,6 +57,7 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
           forte(g.grupo, reais(g.contratado)), ...(temPago ? [forte(g.grupo, reais(g.pago ?? 0))] : [])])),
       h("p", {}, link(`/contratos?ano=${d.ano}`, `Ver os contratos assinados em ${d.ano}`)),
       temPago && h("p", { class: "nota" }, link("/metodologia#pago", "De onde vem o pago"))),
+    secaoComparacao(d),
     h("nav", { class: "bloco-pagina outros-anos", "aria-label": "Outros anos" }, h("h2", {}, "Outros anos"),
       h("p", {}, ...d.anos.map((a) => (a === d.ano ? h("strong", { "aria-current": "page" }, String(a)) : link(`/anos/${a}`, String(a)))))));
 }

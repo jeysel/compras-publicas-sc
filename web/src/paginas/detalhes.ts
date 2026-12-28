@@ -2,13 +2,14 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
-import { comparacao, origemDoRamo, rumo, somaVariosAnos } from "../frases.ts";
+import { comparacao, CONTA_DO_SITE, origemDoRamo, publicadoComAlteracoes, rumo, semPrazo, somaVariosAnos, vigencia } from "../frases.ts";
 import { completarAnos, graficoAnual } from "../partes/anual.ts";
-import { dinheiro, foraDaSoma, motivo, naAssinatura, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
+import { comoChegamos } from "../partes/assinatura.ts";
+import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
-import { notaDaDiferenca, pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
+import { notaDaDiferenca, pagoDaFicha, secaoExecucao, secaoPago } from "../partes/execucao.ts";
 import { lista } from "../partes/tabela.ts";
-import type { Ano, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
+import type { Ano, BensServicos, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
 
 function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
   const estado = achar("estado");
@@ -42,6 +43,14 @@ function noAno(p: Periodo, corte: Corte): HTMLElement {
   return numeroGrande(`Contratado em ${ano}`, reais(p.valor), base, antes);
 }
 
+/** Bens e serviços do ano em curso, com o contrato longo reduzido a 12 meses. */
+const equivalenteNoAno = (b: BensServicos, corte: Corte): Filho =>
+  b.contratos > 0 && numeroGrande(`Equivalente a 12 meses em ${corte.ano}`, reais(b.equivalente_12_meses),
+    `Só bens e serviços, que somam ${reais(b.valor_na_assinatura)} na assinatura. ${CONTA_DO_SITE} ${semPrazo(b)} `, link("/metodologia#equivalente", "Como calculamos"));
+
+/** Para ninguém concluir que antes não havia contrato. */
+const AVISO_2016 = "O site mostra contratos assinados a partir de 2016. Contratos anteriores não aparecem.";
+
 const listaDeNomes = new Intl.ListFormat("pt-BR");
 
 const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
@@ -70,9 +79,12 @@ export function orgao(): void {
         noAno(d.no_ano, d.corte),
         d.mediana_no_ano !== null && numeroGrande("Contrato típico do ano", reais(d.mediana_no_ano), "Mediana: metade dos contratos vale menos, metade vale mais."),
         d.maior_contrato && numeroGrande("Maior contrato desde 2016", reais(d.maior_contrato.valor_na_soma ?? 0),
-          link(d.maior_contrato.href, d.maior_contrato.numero), `, com ${d.maior_contrato.fornecedor}, em ${data(d.maior_contrato.assinatura)}.`)),
+          link(d.maior_contrato.href, d.maior_contrato.numero), `, com ${d.maior_contrato.fornecedor}, em ${data(d.maior_contrato.assinatura)}.`),
+        equivalenteNoAno(d.bens_e_servicos_no_ano, d.corte)),
+      h("p", { class: "nota", style: "margin-top:14px" }, d.primeiro_contrato !== "" && `O contrato mais antigo na base é de ${data(d.primeiro_contrato)}. `, AVISO_2016),
       notaFora(d.fora_da_soma, { orgao: d.slug }),
       d.anos.length > 0 && secao("", graficoAnual(tituloDoPico(d.anos, d.corte), d.anos, d.corte)),
+      d.pago && secaoPago(d.pago, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou."),
       d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
       d.recentes.length > 0 && secao("Contratos recentes",
         tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false }),
@@ -91,10 +103,13 @@ export function fornecedor(): void {
       nomes !== "" && h("p", { class: "observacao" }, `A fonte também publica contratos com esta raiz de CNPJ em nome de ${nomes}. Pode ser troca de razão social ou engano no cadastro. O site soma pelo CNPJ e mostra o nome como veio.`),
       h("dl", { class: "numeros" },
         numeroGrande("Total desde 2016", reais(d.valor), contar(d.contratos, "contrato", "contratos"),
-          d.primeiro_contrato !== "" && `, o primeiro em ${data(d.primeiro_contrato)}`, "."),
+          d.primeiro_contrato !== "" && `, o mais antigo na base é de ${data(d.primeiro_contrato)}`, "."),
         noAno(d.no_ano, d.corte),
+        equivalenteNoAno(d.bens_e_servicos_no_ano, d.corte),
         numeroGrande("Órgãos compradores", numero(d.qt_orgaos))),
+      h("p", { class: "nota", style: "margin-top:14px" }, AVISO_2016),
       notaFora(d.fora_da_soma, { fornecedor: d.raiz_cnpj }),
+      d.pago && secaoPago(d.pago, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que a empresa recebeu."),
       d.orgaos.length > 0 && secao("Para quais órgãos vende", lista("Os maiores compradores, por valor na assinatura", [
         { titulo: "Órgão", papel: "principal", celula: (o) => [link(`/orgaos/${o.slug}`, o.nome), h("span", { class: "sub so-estreito" }, contar(o.contratos, "contrato", "contratos"))] },
         { titulo: "Contratos", papel: "valor-apoio", celula: (o) => numero(o.contratos) },
@@ -116,10 +131,10 @@ function outrosRegistros(d: Ficha): Filho {
       h("span", { class: "sub" }, `Vigência: ${data(r.inicio)} a ${data(r.fim)}`),
       h("span", { class: "sub so-estreito" }, `Assinatura: ${data(r.assinatura)}`)] },
     { titulo: "Assinatura", celula: (r) => data(r.assinatura) },
-    { titulo: "Valor atual", papel: "valor-apoio", celula: (r) => dinheiro(r.valor_atual) },
-    { titulo: "Valor original", papel: "valor", celula: (r) => [dinheiro(r.valor_original),
+    { titulo: "Valor atualizado", papel: "valor-apoio", celula: (r) => dinheiro(r.valor_atual) },
+    { titulo: "Valor na assinatura", papel: "valor", celula: (r) => [dinheiro(r.valor_na_assinatura),
       r.valor_na_soma === null ? h("span", { class: "sub" }, "fora da soma")
-        : r.valor_na_soma !== r.valor_original && h("span", { class: "sub" }, `na soma, ${reais(r.valor_na_soma)}`)] },
+        : r.valor_na_soma !== r.valor_na_assinatura && h("span", { class: "sub" }, `na soma, ${reais(r.valor_na_soma)}`)] },
   ], d.outros_registros);
   return secao(n === 1 ? "Outro registro do mesmo contrato" : `Outros ${numero(n)} registros do mesmo contrato`,
     h("p", { class: "nota" }, "Podem ser renovações, aditivos com número próprio, lotes ou unidades. Reunimos por órgão, empresa, documento legal e edital, e é uma aproximação. ",
@@ -130,8 +145,9 @@ function outrosRegistros(d: Ficha): Filho {
 const NOTA_DA_SOMA: Partial<Record<Ficha["origem_valor"], string>> = {
   final: "É o valor final deste registro.",
   empenhado: "É o empenhado, lido na ficha oficial.",
-  assinatura: "É o valor na assinatura, conferido na ficha oficial.",
 };
+
+const NOVA_LEI = "Assinado pela nova Lei de Licitações (14.133/2021), que permite prazo inicial de até 5 anos e prorrogação até 10 em serviços e fornecimentos contínuos.";
 
 const EM_CONFERENCIA = "Valor publicado, em conferência";
 
@@ -150,6 +166,8 @@ const comExecucao = (d: Ficha): d is Ficha & { execucao: Execucao } => d.execuca
 export function contrato(): void {
   abrirDados<Ficha>((d, corpo) => {
     const ata = d.tipo === "ata";
+    const prazo = vigencia(d);
+    const semConfirmar = prazo === "" && d.fim !== "";
     const linhas: [string, Filho | Filho[]][] = [
       ["Objeto", d.objeto_completo || d.objeto],
       ["Órgão", link(`/orgaos/${d.orgao_slug}`, d.orgao)],
@@ -158,9 +176,10 @@ export function contrato(): void {
       ["Ramo", [link(`/contratos?ramo=${d.ramo_slug}`, d.ramo), h("small", {}, origemDoRamo(d))]],
       ["Situação na fonte", d.situacao],
       ["Assinatura", [data(d.assinatura), h("small", {}, link(`/anos/${d.assinatura.slice(0, 4)}`, `Contratos assinados em ${d.assinatura.slice(0, 4)}`))]],
-      ["Início", data(d.inicio)],
-      ["Fim previsto", data(d.fim)],
-      ["Fim atual", d.fim_atual !== d.fim ? data(d.fim_atual) : ""],
+      ["Vigência na assinatura", prazo !== "" ? prazo : semConfirmar ? ["Prazo não confirmado", h("small", {},
+        `A fonte publica de ${data(d.inicio)} a ${data(d.fim)}, mas esse fim pode já incluir prorrogações.`)] : ""],
+      ["Início", prazo === "" && !semConfirmar ? data(d.inicio) : ""],
+      ["Fim atual", d.fim_atual !== (d.fim_na_assinatura || d.fim) ? data(d.fim_atual) : ""],
       ["Modalidade", d.modalidade],
       ["Regime de execução", d.regime_execucao],
       ["Local", d.local_execucao],
@@ -180,24 +199,28 @@ export function contrato(): void {
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
       d.origem_valor === "final" && !semOriginal && naSoma(d) !== null && h("p", { class: "observacao" },
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
-      d.leitura && h("p", { class: "observacao" }, `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `, h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`)),
-      somaVariosAnos({ ...d, valor_original: naAssinatura(d) }) && h("p", { class: "observacao" },
-        `O valor na assinatura é o da vigência de ${data(d.inicio)} a ${data(d.fim)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atual soma todo o período.`),
+      d.leitura && !d.conta_da_assinatura && h("p", { class: "observacao" }, d.leitura.tipo === "assinatura" ? `${publicadoComAlteracoes(d)} ` : `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `,
+        d.leitura.tipo === "assinatura_sem_final" && `O valor original publicado é ${exato(d.valor_original)}. `, h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`)),
+      somaVariosAnos({ ...d, valor_original: d.valor_na_assinatura, fim: d.fim_na_assinatura }) && h("p", { class: "observacao" },
+        `O valor na assinatura é o da vigência de ${data(d.inicio)} a ${data(d.fim_na_assinatura)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atualizado soma todo o período.`),
       h("dl", { class: "numeros" },
         ...(ata
           ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas."),
             comExecucao(d) && numeroPago(d)]
           : [
-            numeroGrande(incluiAlteracoes || semOriginal ? "Valor original publicado" : "Valor na assinatura", exato(naAssinatura(d)), nota ?? (semOriginal && EM_CONFERENCIA)),
-            numeroGrande("Valor atual", exato(d.valor_atual), nota ?? (semAtual && EM_CONFERENCIA)),
+            numeroGrande(incluiAlteracoes || semOriginal ? "Valor original publicado" : "Valor na assinatura", exato(d.valor_na_assinatura), nota ?? (semOriginal ? EM_CONFERENCIA : prazo !== "" && `Vigência: ${prazo}.`)),
+            numeroGrande("Valor atualizado", exato(d.valor_atual), nota ?? (semAtual && EM_CONFERENCIA)),
             d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
-              d.origem_valor === "assinatura" && "Do valor na assinatura até o atual. ",
+              d.origem_valor === "assinatura" && "Do valor na assinatura até o atualizado. ",
               notaDaDiferenca(d)),
             comExecucao(d) && numeroPago(d),
-            d.origem_valor === "assinatura" && numeroGrande("Valor original publicado", exato(d.valor_original), "Já inclui alterações feitas depois da assinatura."),
+            d.equivalente_12_meses !== undefined && numeroGrande("Equivalente a 12 meses", reaisExatos(d.equivalente_12_meses),
+              `Valor na assinatura dividido pelos meses do prazo, vezes 12. ${CONTA_DO_SITE} `, link("/metodologia#equivalente", "Como calculamos")),
             naSoma(d) !== null && numeroGrande("Valor que entrou na soma", reaisExatos(naSoma(d) ?? 0),
               NOTA_DA_SOMA[d.origem_valor]),
           ])),
+      comoChegamos(d),
+      d.nova_lei && h("p", { class: "observacao", style: "margin-top:20px" }, NOVA_LEI),
       comExecucao(d) && secaoExecucao(d),
       h("section", { class: "bloco-pagina" },
         h("dl", { class: "ficha" }, ...linhas.filter(([, v]) => v !== "" && v !== null).flatMap(([t, v]) => [h("dt", {}, t), h("dd", {}, ...[v].flat())]))),

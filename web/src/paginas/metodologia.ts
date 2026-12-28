@@ -8,10 +8,10 @@ import type { Metodologia } from "../tipos.ts";
 
 const VALORES: Record<string, string> = {
   conferido: "Lidos um a um, na tabela abaixo",
-  cem_vezes: "Valor original e valor atual diferem mais de 100 vezes",
+  cem_vezes: "Valor original e valor atualizado diferem mais de 100 vezes",
   negativo: "Valor negativo",
-  zerado: "Valor original acima de R$ 100 milhões com valor atual zerado",
-  muito_alto: "Valor atual acima de R$ 500 milhões que não combina com o original",
+  zerado: "Valor original acima de R$ 100 milhões com valor atualizado zerado",
+  muito_alto: "Valor atualizado acima de R$ 500 milhões que não combina com o original",
   outra: "Outras diferenças entre os valores publicados",
 };
 

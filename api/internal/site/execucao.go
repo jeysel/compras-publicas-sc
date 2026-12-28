@@ -101,6 +101,9 @@ order by grouping(a.tipo_instrumento = 'obra'), a.tipo_instrumento = 'obra'`, an
 	if err != nil {
 		return r, err
 	}
-	r.Grupos, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AnoGrupo])
+	if r.Grupos, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AnoGrupo]); err != nil {
+		return r, err
+	}
+	r.Comparacao, err = s.comparacao(ctx, ano)
 	return r, err
 }

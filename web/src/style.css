@@ -254,6 +254,13 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
 .numeros dd { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 700; font-stretch: 88%; font-variant-numeric: tabular-nums; }
 .numeros dd small { display: block; font-size: 14px; line-height: 1.45; font-weight: 400; font-stretch: 100%; color: var(--apoio); margin-top: 6px; }
 .numeros dd.texto { font-size: 18px; line-height: 1.35; font-stretch: 100%; font-weight: 600; }
+.conta table { max-width: 640px; }
+.conta th, .conta td { font-size: 17px; padding: 10px 0; border-bottom: 1px solid var(--linha); }
+.conta th { color: var(--texto); font-weight: 400; padding-right: 16px; }
+.conta tr:last-child :is(th, td) { font-weight: 700; border-top: 2px solid var(--texto); }
+.conta p { max-width: 74ch; margin-top: 12px; }
+.conta details table { max-width: none; }
+.conta details :is(th, td) { font-size: 14px; padding: 8px 16px 8px 0; font-weight: 400; border-top: 0; }
 .bloco-pagina { padding-top: 44px; display: flex; flex-direction: column; gap: 10px; }
 .ficha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
 .ficha dt, .ficha dd { margin: 0; padding: 12px 16px 12px 0; border-top: 1px solid var(--linha); overflow-wrap: anywhere; }

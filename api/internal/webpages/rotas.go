@@ -145,7 +145,7 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 			Modelo: "contrato", Menu: "/contratos", Caminho: "/contratos/" + ug + "/" + slug,
 			Dados: "/api/v1/contratos/" + ug + "/" + slug, Titulo: "Contrato " + numero + ", " + orgao + marca,
 			Cabecalho: "Contrato " + numero,
-			Descricao: "Contrato " + numero + " de " + orgao + ": objeto, fornecedor, datas, valor na assinatura, valor atual e pago.",
+			Descricao: "Contrato " + numero + " de " + orgao + ": objeto, fornecedor, datas, valor na assinatura, valor atualizado e pago.",
 		}, err
 	}))
 

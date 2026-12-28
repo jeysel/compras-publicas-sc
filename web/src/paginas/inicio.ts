@@ -1,7 +1,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar } from "../dom.ts";
 import { diaMes, milhoes, reais, reaisPorExtenso } from "../formato.ts";
-import { apoio, conferidos, manchete, perguntaDoCorte, periodoPorExtenso, tituloAnual, tituloOrgaos } from "../frases.ts";
+import { apoio, conferidos, manchete, perguntaDoCorte, periodoPorExtenso, prazoLongo, tituloAnual, tituloOrgaos } from "../frases.ts";
 import { graficoAnual } from "../partes/anual.ts";
 import { falha, limpar } from "../partes/estados.ts";
 import { mapaDoDinheiro } from "../partes/mapa.ts";
@@ -63,6 +63,9 @@ export function iniciar(): void {
         pergunta !== "" && ". ", pergunta !== "" && link("/metodologia#periodo", pergunta));
       achar("manchete").textContent = manchete(home);
       achar("apoio").textContent = apoio(home);
+      const longo = prazoLongo(home);
+      achar("prazo-longo").hidden = longo === "";
+      achar("prazo-longo").textContent = longo;
       mapaDoDinheiro(achar("mapa"), home);
       destaques(home);
       achar("graficos").hidden = false;

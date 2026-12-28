@@ -12,8 +12,8 @@ const PADRAO: Estado = { aba: "todos" };
 const ABAS = ["todos", "aumentos", "reducoes", "fora-da-soma"] as const;
 
 const TEXTOS: Record<string, string> = {
-  aumentos: "A diferença reúne prorrogações, reajustes e acréscimos. A fonte não separa um do outro no arquivo aberto. Em alguns contratos, o valor na assinatura cobre só o primeiro período, e o valor atual soma todos.",
-  reducoes: "Na maioria dos casos é saldo não usado no encerramento, não corte do contrato.",
+  aumentos: "O aumento reúne prorrogações, reajustes e acréscimos, e não indica irregularidade. Muitos contratos foram renovados por vários anos: o valor na assinatura cobre só o primeiro período, e o valor atualizado soma todos.",
+  reducoes: "Na maioria dos casos é saldo não usado no encerramento, não corte do contrato. A redução não indica irregularidade.",
   "fora-da-soma": "Registros que a fonte publica, mas que não somamos. Estar aqui não indica irregularidade: em geral é cadastro incompleto, repetido ou com valor a confirmar.",
 };
 

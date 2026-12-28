@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { conferidos, perguntaDoCorte, aberturaFornecedores, aberturaOrgaos, apoio, manchete, origemDoRamo, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos } from "../src/frases.ts";
+import { conferidos, perguntaDoCorte, aberturaFornecedores, aberturaOrgaos, apoio, manchete, origemDoRamo, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos, duracao, vigencia, prazoLongo, publicadoComAlteracoes, semPrazo } from "../src/frases.ts";
 import type { Ano, Home, OrgaoHome, Periodo } from "../src/tipos.ts";
 
 const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
@@ -9,7 +9,7 @@ const periodo = (valor: number, valor_anterior: number): Periodo => ({ contratos
 const home = (total: Periodo, obras: Periodo = periodo(0, 0)): Home => ({
   corte: { ano: 2026, data: "2026-12-06", sigef: "2026-12-27", sicop: "2026-12-06", data_ano_anterior: "2025-12-06" },
   total, obras, mediana: 0, faixas: [{ chave: "a-partir-de-10-milhoes", contratos: 77, valor: total.valor * 0.57 }],
-  grandes: [], destaques: [], anos: [], orgaos: [],
+  grandes: [], destaques: [], anos: [], orgaos: [], valor_prazo_longo: 0,
 });
 
 test("a manchete vale para alta, queda, estabilidade e ano sem base", () => {
@@ -58,7 +58,7 @@ test("aberturas das listas", () => {
   assert.equal(aberturaFornecedores(25, 100, 0), "As 10 maiores empresas somam 25% do valor contratado desde 2016");
 });
 
-test("o valor atual soma vários anos só quando as datas e o valor mostram", () => {
+test("o valor atualizado soma vários anos só quando as datas e o valor mostram", () => {
   const c = { tipo: "contrato" as const, inicio: "2020-11-23", fim: "2022-11-22", fim_atual: "2026-11-22", valor_original: 100, valor_atual: 370, diferenca: 270 };
   assert.equal(somaVariosAnos(c), true);
   assert.equal(somaVariosAnos({ ...c, tipo: "obra" }), false);
@@ -68,6 +68,34 @@ test("o valor atual soma vários anos só quando as datas e o valor mostram", ()
   assert.equal(somaVariosAnos({ ...c, diferenca: null }), false);
   assert.equal(somaVariosAnos({ ...c, leitura: { tipo: "alteracao_unica", texto: "", fonte: "", data: "" } }), false);
   assert.equal(somaVariosAnos({ ...c, leitura: { tipo: "original_alterado", texto: "", fonte: "", data: "" } }), false);
+});
+
+test("a vigência sai em palavras, contando o primeiro e o último dia", () => {
+  for (const [de, ate, quer] of [
+    ["2026-02-01", "2031-01-31", "5 anos"], ["2021-01-01", "2021-12-31", "1 ano"], ["2026-05-06", "2027-05-06", "1 ano"],
+    ["2025-01-01", "2026-01-31", "1 ano e 1 mês"], ["2025-01-31", "2025-02-28", "1 mês"], ["2026-03-10", "2026-03-10", "1 dia"],
+    ["2026-01-01", "2028-06-15", "2 anos, 5 meses e 15 dias"], ["2024-02-29", "2025-02-28", "1 ano"], ["2026-01-02", "2025-01-01", ""],
+  ] as const) assert.equal(duracao(de, ate), quer, `${de} a ${ate}`);
+  assert.equal(vigencia({ inicio: "2026-02-01", fim_na_assinatura: "2031-01-31" }), "5 anos, de 01/02/2026 a 31/01/2031");
+  assert.equal(vigencia({ inicio: "2026-02-01", fim_na_assinatura: "" }), "");
+});
+
+test("a parte dos contratos longos e o prazo não confirmado", () => {
+  assert.equal(semNbsp(prazoLongo({ valor_prazo_longo: 1.4e9 })),
+    "Desse valor, R$ 1,4 bilhão vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
+  assert.equal(prazoLongo({ valor_prazo_longo: 0 }), "");
+  assert.equal(semPrazo({ prazo_nao_confirmado: 1 }), "1 contrato está com prazo não confirmado e entra com o valor inteiro.");
+  assert.equal(semPrazo({ prazo_nao_confirmado: 2 }), "2 contratos estão com prazo não confirmado e entram com o valor inteiro.");
+  assert.equal(semPrazo({ prazo_nao_confirmado: 0 }), "");
+});
+
+test("o original publicado só é citado quando já inclui alterações", () => {
+  const leitura = (tipo: "assinatura" | "assinatura_sem_final" | "original_alterado") => ({ tipo, texto: "", fonte: "", data: "" });
+  const quer = "O Portal da Transparência publica R$ 45.580.756,01 como valor original, mas esse número já inclui alterações feitas depois da assinatura.";
+  assert.equal(semNbsp(publicadoComAlteracoes({ valor_original: 45580756.01, leitura: leitura("assinatura") })), quer);
+  assert.equal(publicadoComAlteracoes({ valor_original: 1, leitura: leitura("assinatura_sem_final") }), "");
+  assert.equal(publicadoComAlteracoes({ valor_original: 1, leitura: leitura("original_alterado") }), "");
+  assert.equal(publicadoComAlteracoes({ valor_original: 1 }), "");
 });
 
 test("a pergunta do corte só aparece com datas diferentes", () => {

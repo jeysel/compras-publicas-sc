@@ -26,10 +26,10 @@ const (
 	// foi executado e para o que ainda está em edição na fonte.
 	// Quem conta pelo final sem registro seguinte tem um original que não serve:
 	// a ordem usa o valor que conta. O mesmo vale para quem conta pelo valor na
-	// assinatura, que é o que a lista mostra.
+	// assinatura, que é o que a lista mostra, também depois de passar o saldo adiante.
 	valorOrdem = "case when c.fl_valor_suspeito or c.motivo_fora in ('sem_execucao', 'em_edicao') then null" +
 		" when c.origem_valor = 'assinatura' or (c.origem_valor = 'final' and c.nu_contrato_seguinte is null) then c.vl_conta" +
-		" else coalesce(c.vl_original, c.vl_limite_ata) end"
+		" else coalesce(c.vl_assinatura, c.vl_original, c.vl_limite_ata) end"
 
 	// foraDaSoma é a lista da aba de mesmo nome (spec 053). Ata e contrato
 	// assinado depois do corte não têm motivo_fora e não entram nela.
@@ -147,7 +147,8 @@ const colunasContrato = `
     c.vl_limite_ata::float8, c.vl_conta::float8, c.origem_valor,
     ` + codigoFora + `,
     coalesce(outro.nu_contrato, ''), coalesce(outro.slug_orgao, ''), coalesce(outro.slug_contrato, ''),
-    coalesce(conf.texto, ''), ` + regraDeValor + `, c.fl_texto_omitido`
+    coalesce(conf.texto, ''), ` + regraDeValor + `, c.fl_texto_omitido,
+    coalesce(c.vl_assinatura, c.vl_original)::float8, coalesce(c.fl_prorrogado, false)`
 
 // codigoFora completa motivo_fora com o que a aba não lista: a ata, que pode
 // estar inativa ou em conferência, e o contrato assinado depois do corte.
@@ -189,9 +190,9 @@ left join marts.mart_conferencia as conf
 
 var motivosDeValor = map[string]string{
 	"negativo":   "A fonte publica um valor negativo.",
-	"zerado":     "O valor original passa de R$ 100 milhões e o valor atual está zerado.",
-	"cem_vezes":  "O valor original e o valor atual diferem mais de 100 vezes.",
-	"muito_alto": "O valor atual passa de R$ 500 milhões e não combina com o valor original.",
+	"zerado":     "O valor original passa de R$ 100 milhões e o valor atualizado está zerado.",
+	"cem_vezes":  "O valor original e o valor atualizado diferem mais de 100 vezes.",
+	"muito_alto": "O valor atualizado passa de R$ 500 milhões e não combina com o valor original.",
 	"outra":      "O valor publicado não passou na conferência automática.",
 }
 
@@ -283,6 +284,7 @@ func lerContratoCom(row pgx.CollectableRow, extras ...any) (Contrato, bool, erro
 		&c.Objeto, &c.Ramo, &c.RamoSlug, &c.Tipo, &c.Assinatura,
 		&c.ValorOriginal, &c.ValorAtual, &c.Diferenca, &c.LimiteAta, &c.ValorNaSoma, &c.OrigemValor,
 		&m.codigo, &m.outroNumero, &m.outroOrgao, &m.outroSlug, &m.conferencia, &m.regra, &c.TextoOmitido,
+		&c.Assinado, &c.Prorrogado,
 	}
 	if err := row.Scan(append(dest, extras...)...); err != nil {
 		return c, false, err
@@ -426,7 +428,9 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(to_char(c.dt_fim_atual, 'YYYY-MM-DD'), ''),
     coalesce(c.cod_grupo, ''), c.origem_ramo, coalesce(c.cod_classificacao, ''), coalesce(c.nm_classificacao, ''),
     coalesce(lido.tipo, ''), coalesce(lido.texto, ''), coalesce(lido.fonte, ''),
-    coalesce(to_char(lido.dt_conferencia, 'YYYY-MM-DD'), '')
+    coalesce(to_char(lido.dt_conferencia, 'YYYY-MM-DD'), ''),
+    coalesce(to_char(c.dt_fim_assinatura, 'YYYY-MM-DD'), ''),
+    case when c.vl_equivalente < c.vl_conta and not c.fl_valor_suspeito then c.vl_equivalente end::float8, `+novaLei+`
 from marts.mart_contrato as c`+juntasContrato+`
 left join marts.mart_conferencia as lido
     on lido.tipo in ('empenhado', 'em_dobro', 'original', 'original_sem_final', 'final', 'alteracao_unica', 'assinatura', 'assinatura_sem_final', 'original_alterado')
@@ -442,7 +446,8 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		var oficial Classificacao
 		c, detalhe, err := lerContratoCom(row,
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
-			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data)
+			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data,
+			&f.FimAssinatura, &f.Equivalente, &f.NovaLei)
 		if err != nil {
 			return f, err
 		}
@@ -464,6 +469,11 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 	if f.Registros, err = s.doMesmoContrato(ctx, grupo, slugContrato); err != nil {
 		return f, err
 	}
+	if f.Leitura != nil && f.Leitura.Tipo == "assinatura" {
+		if f.Conta, err = s.contaDaAssinatura(ctx, slugOrgao, slugContrato); err != nil {
+			return f, err
+		}
+	}
 	f.Execucao, err = s.execucao(ctx, slugOrgao, slugContrato)
 	return f, err
 }
@@ -475,7 +485,8 @@ func (s *Store) doMesmoContrato(ctx context.Context, grupo, slugContrato string)
 	}
 	rows, err := s.pool.Query(ctx, `select c.nu_contrato, c.slug_orgao, c.slug_contrato, to_char(c.dt_assinatura, 'YYYY-MM-DD'),
     coalesce(to_char(c.dt_inicio, 'YYYY-MM-DD'), ''), coalesce(to_char(coalesce(c.dt_fim_atual, c.dt_fim), 'YYYY-MM-DD'), ''),
-    c.vl_original::float8, c.vl_atual::float8, case when c.fl_conta_no_total then c.vl_conta end::float8
+    c.vl_original::float8, c.vl_atual::float8, case when c.fl_conta_no_total then c.vl_conta end::float8,
+    coalesce(c.vl_assinatura, c.vl_original)::float8
 from marts.mart_contrato as c
 where c.cod_grupo = $1 and c.slug_contrato <> $2
 order by left(c.nu_contrato, 4), c.dt_inicio, c.nu_contrato`, grupo, slugContrato)
@@ -485,7 +496,7 @@ order by left(c.nu_contrato, 4), c.dt_inicio, c.nu_contrato`, grupo, slugContrat
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (RegistroDoContrato, error) {
 		var r RegistroDoContrato
 		var so, sc string
-		err := row.Scan(&r.Numero, &so, &sc, &r.Assinatura, &r.Inicio, &r.Fim, &r.ValorOriginal, &r.ValorAtual, &r.ValorNaSoma)
+		err := row.Scan(&r.Numero, &so, &sc, &r.Assinatura, &r.Inicio, &r.Fim, &r.ValorOriginal, &r.ValorAtual, &r.ValorNaSoma, &r.Assinado)
 		r.Href = hrefContrato(so, sc)
 		return r, err
 	})

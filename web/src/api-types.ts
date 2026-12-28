@@ -606,6 +606,13 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        Alteracao: {
+            data: string;
+            /** @description Como na fonte, com o item alterado */
+            tipo: string;
+            /** Format: double */
+            valor: number;
+        };
         Ano: {
             /** Format: int64 */
             ano: number;
@@ -639,6 +646,7 @@ export interface components {
             /** Format: int64 */
             ano: number;
             anos: number[];
+            comparacao?: components["schemas"]["ComparacaoAno"];
             corte: components["schemas"]["Corte"];
             grupos: components["schemas"]["AnoGrupo"][];
             /** @description Há pagamentos de obras que ainda não estão na base de contratos */
@@ -657,6 +665,22 @@ export interface components {
              * @description Menor ano_assinatura com contrato real
              */
             ano_min: number;
+        };
+        BensServicos: {
+            /** Format: int64 */
+            contratos: number;
+            /**
+             * Format: double
+             * @description Conta do site: contrato com prazo acima de 13 meses entra pelo valor na assinatura ÷ meses × 12
+             */
+            equivalente_12_meses: number;
+            /**
+             * Format: int64
+             * @description Contratos que entram com o valor sem dividir
+             */
+            prazo_nao_confirmado: number;
+            /** Format: double */
+            valor_na_assinatura: number;
         };
         Bloco: {
             curto: string;
@@ -679,6 +703,22 @@ export interface components {
             /** @description Como na fonte. Vazio quando o código ainda não está na tabela do site */
             nome: string;
         };
+        ComparacaoAno: {
+            bens_e_servicos: components["schemas"]["BensServicos"];
+            /** Format: double */
+            bens_e_servicos_anterior: number;
+            /** Format: double */
+            equivalente_12_meses_anterior: number;
+            /** Format: double */
+            total: number;
+            /** Format: double */
+            total_anterior: number;
+            /**
+             * Format: double
+             * @description Parte assinada por mais de 13 meses, com prazo confirmado
+             */
+            valor_prazo_longo: number;
+        };
         ConcentracaoFornecedor: {
             /** Format: int32 */
             ano_assinatura: number | null;
@@ -697,11 +737,23 @@ export interface components {
             vl_total_fornecedor_orgao: string | null;
             vl_total_orgao: string | null;
         };
+        ContaAssinatura: {
+            alteracoes: components["schemas"]["Alteracao"][];
+            /**
+             * Format: double
+             * @description Com sinal
+             */
+            soma_das_alteracoes: number;
+            /** Format: double */
+            valor_atualizado: number;
+            /** Format: double */
+            valor_na_assinatura: number;
+        };
         Contrato: {
             assinatura: string;
             /**
              * Format: double
-             * @description Valor atual menos o valor na assinatura
+             * @description Valor atualizado menos o valor na assinatura
              */
             diferenca: number | null;
             fora_das_somas?: components["schemas"]["Motivo"];
@@ -719,6 +771,7 @@ export interface components {
              * @enum {string}
              */
             origem_valor: "original" | "final" | "empenhado" | "assinatura";
+            prorrogado: boolean;
             raiz_cnpj?: string;
             ramo: string;
             ramo_slug: string;
@@ -726,8 +779,16 @@ export interface components {
             texto_omitido: boolean;
             /** @enum {string} */
             tipo: "contrato" | "autorizacao" | "obra" | "ata";
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Valor atualizado: depois de prorrogações, reajustes, acréscimos e reduções
+             */
             valor_atual: number | null;
+            /**
+             * Format: double
+             * @description O conferido na ficha oficial ou, sem conferência, o original publicado
+             */
+            valor_na_assinatura: number | null;
             /**
              * Format: double
              * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número, quando o original publicado já inclui alterações ou quando ele não serve
@@ -957,19 +1018,28 @@ export interface components {
             assinatura: string;
             /** @description Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida */
             classificacao?: components["schemas"]["Classificacao"];
+            /** @description Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha */
+            conta_da_assinatura?: components["schemas"]["ContaAssinatura"];
             corte: components["schemas"]["Corte"];
             /** @description Falso quando o link leva à consulta geral do portal */
             detalhe_oficial: boolean;
             /**
              * Format: double
-             * @description Valor atual menos o valor na assinatura
+             * @description Valor atualizado menos o valor na assinatura
              */
             diferenca: number | null;
             edital: string;
+            /**
+             * Format: double
+             * @description Conta do site, só em bens e serviços com prazo confirmado acima de 13 meses: valor na assinatura ÷ meses × 12
+             */
+            equivalente_12_meses?: number;
             /** @description Ausente enquanto não houver pagamentos carregados */
             execucao?: components["schemas"]["Execucao"];
             fim: string;
             fim_atual: string;
+            /** @description Fim da vigência na assinatura. Vazio quando não foi confirmado: o fim publicado pode já incluir prorrogações */
+            fim_na_assinatura: string;
             fora_das_somas?: components["schemas"]["Motivo"];
             fornecedor: string;
             href: string;
@@ -980,6 +1050,8 @@ export interface components {
             link_oficial: string;
             local_execucao: string;
             modalidade: string;
+            /** @description Bens e serviços pela Lei 14.133, com mais de 13 meses na assinatura */
+            nova_lei: boolean;
             numero: string;
             objeto: string;
             objeto_completo: string;
@@ -994,6 +1066,7 @@ export interface components {
             outros_registros: components["schemas"]["RegistroDoContrato"][];
             pessoa_fisica: boolean;
             processo: string;
+            prorrogado: boolean;
             raiz_cnpj?: string;
             ramo: string;
             /**
@@ -1010,8 +1083,16 @@ export interface components {
             texto_omitido: boolean;
             /** @enum {string} */
             tipo: "contrato" | "autorizacao" | "obra" | "ata";
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Valor atualizado: depois de prorrogações, reajustes, acréscimos e reduções
+             */
             valor_atual: number | null;
+            /**
+             * Format: double
+             * @description O conferido na ficha oficial ou, sem conferência, o original publicado
+             */
+            valor_na_assinatura: number | null;
             /**
              * Format: double
              * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número, quando o original publicado já inclui alterações ou quando ele não serve
@@ -1060,6 +1141,7 @@ export interface components {
         };
         FornecedorResumo: {
             anos: components["schemas"]["Ano"][];
+            bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
             /** Format: int64 */
             contratos: number;
             corte: components["schemas"]["Corte"];
@@ -1076,6 +1158,8 @@ export interface components {
             orgaos: components["schemas"]["OrgaoValor"][];
             /** @description Nomes que a fonte publica com esta raiz e que não parecem variação do nome da empresa */
             outros_nomes: string[];
+            /** @description Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados */
+            pago?: components["schemas"]["Pago"];
             primeiro_contrato: string;
             /** Format: int64 */
             qt_orgaos: number;
@@ -1106,6 +1190,11 @@ export interface components {
             obras: components["schemas"]["Periodo"];
             orgaos: components["schemas"]["OrgaoHome"][];
             total: components["schemas"]["Periodo"];
+            /**
+             * Format: double
+             * @description Parte do total que vem de bens e serviços assinados por mais de 13 meses, com prazo confirmado
+             */
+            valor_prazo_longo: number;
         };
         ItemBusca: {
             apoio: string;
@@ -1326,6 +1415,7 @@ export interface components {
         OrgaoResumo: {
             anos: components["schemas"]["Ano"][];
             ativo: boolean;
+            bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
             /** Format: int64 */
             contratos: number;
             corte: components["schemas"]["Corte"];
@@ -1340,6 +1430,8 @@ export interface components {
             mediana_no_ano: number | null;
             no_ano: components["schemas"]["Periodo"];
             nome: string;
+            /** @description Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados */
+            pago?: components["schemas"]["Pago"];
             primeiro_contrato: string;
             recentes: components["schemas"]["Contrato"][];
             sigla: string;
@@ -1355,6 +1447,20 @@ export interface components {
             slug: string;
             /** Format: double */
             valor: number;
+        };
+        Pago: {
+            /** @description Pelo ano do pagamento */
+            anos: components["schemas"]["PagoAno"][];
+            /** @description Até que dia vale o pago */
+            ate: string;
+            /** Format: double */
+            total: number;
+        };
+        PagoAno: {
+            /** Format: int64 */
+            ano: number;
+            /** Format: double */
+            pago: number;
         };
         PerfilFornecedores: {
             porte_fornecedor: string;
@@ -1405,6 +1511,8 @@ export interface components {
             numero: string;
             /** Format: double */
             valor_atual: number | null;
+            /** Format: double */
+            valor_na_assinatura: number | null;
             /**
              * Format: double
              * @description Nulo quando o registro não conta

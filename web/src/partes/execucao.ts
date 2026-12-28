@@ -1,6 +1,6 @@
 import { h, link, type Filho } from "../dom.ts";
-import { data, reaisExatos } from "../formato.ts";
-import type { Execucao, ExecucaoAno, Ficha } from "../tipos.ts";
+import { data, reais, reaisExatos } from "../formato.ts";
+import type { Execucao, ExecucaoAno, Ficha, Pago } from "../tipos.ts";
 import { quadro } from "./tabela.ts";
 
 /** Mês e ano de uma data AAAA-MM-DD: 01/2018. */
@@ -24,8 +24,8 @@ export function pagoDaFicha(d: Pick<Ficha, "tipo"> & { execucao: Execucao }): { 
 }
 
 /**
- * Nota da diferença entre o valor na assinatura e o atual. "Saldo não usado" não cabe
- * quando o pago passa do valor atual: aí a ficha mostra só os números.
+ * Nota da diferença entre o valor na assinatura e o atualizado. "Saldo não usado" não cabe
+ * quando o pago passa do valor atualizado: aí a ficha mostra só os números.
  */
 export function notaDaDiferenca(d: Pick<Ficha, "diferenca" | "valor_atual" | "execucao">): string {
   const diferenca = d.diferenca ?? 0;
@@ -56,6 +56,17 @@ function barras(anos: readonly ExecucaoAno[], comEmpenhado: boolean, obra: boole
 
 /** Sem o R$: a legenda da tabela já diz "em reais", e cabe no celular. */
 const valor = (v: number): string => reaisExatos(v).replace("R$\u00a0", "");
+
+/** Pago por ano nos contratos da soma de uma empresa ou de um órgão (spec 058). */
+export function secaoPago(p: Pago, limite: string): HTMLElement {
+  const titulo = `Pago nesses contratos até ${data(p.ate)}`;
+  return h("section", { class: "bloco-pagina" },
+    h("h2", {}, `${titulo}: ${reais(p.total)}`),
+    h("p", { class: "nota" }, `${limite} `, link("/metodologia#pago", "De onde vem o pago")),
+    p.anos.length > 0 && quadro("Pago por ano, em reais, nos contratos que entram na soma desta página", ["Ano do pagamento", "Pago"], [
+      ...p.anos.map((a) => [rotuloDoAno(a.ano, p.ate).replace("(até", "(incompleto, até"), valor(a.pago)]),
+      [h("strong", {}, "Total pago"), h("strong", {}, valor(p.total))]]));
+}
 
 /** Tabela e gráfico por ano. Só o pago tem total, e só quando o período cobre o contrato. */
 export function secaoExecucao(d: Pick<Ficha, "tipo"> & { execucao: Execucao }): Filho {
