@@ -61,9 +61,9 @@
   <div id="tabela-regras"></div>
   <ul>
     <li><strong>Atas de registro de preço</strong> são limite de compra.</li>
-    <li><strong>Registros inativos</strong> foram desativados pelo próprio sistema de origem.</li>
+    <li><strong>Registros inativos</strong> foram desativados pelo próprio sistema de origem, no número ou na situação.</li>
     <li><strong>Repetidos entre sistemas</strong>: a mesma obra aparece no SIGEF e no SICOP. Contamos a do SICOP quando órgão, empresa e valor são iguais, com assinaturas a até 30 dias uma da outra. Entre 31 e 365 dias, exigimos mais um sinal: o número do documento legal é o da obra no SICOP, ou a fonte zerou o valor atual no SIGEF. Quando os órgãos são diferentes, só vale o número do documento.</li>
-    <li><strong>Recadastros</strong>: alguns contratos ganham um número novo a cada ano de execução. Contamos só o primeiro que virou contrato. É uma aproximação: quando a fonte não traz um número de documento legal que se possa comparar, o mesmo contrato ainda pode ser contado duas vezes.</li>
+    <li><strong>Recadastros</strong>: alguns contratos ganham um número novo a cada ano de execução. Contamos só o primeiro que virou contrato. Reconhecemos o mesmo contrato pelo órgão, pela empresa, pelo número do documento legal e por assinaturas a até 15 dias uma da outra. Se o número está mal escrito, ou se há dois registros no mesmo ano, exigimos também o mesmo objeto (ou o mesmo valor e o mesmo processo) e que um cadastro tenha substituído o outro. Contrato dividido por lote ou unidade continua na soma. É uma aproximação: na dúvida, os dois contam.</li>
     <li><strong>Valores em conferência</strong>: o valor publicado não combina com o próprio contrato. Uma parte cai em regras automáticas; outra foi lida uma a uma. Se a fonte muda o valor ou a situação de um contrato já lido, ele volta para as regras automáticas e para a fila de conferência.</li>
     <li><strong>Ainda em edição na fonte</strong>: o órgão abriu o registro e não terminou o cadastro. Quando termina, o contrato entra na soma.</li>
     <li><strong>Encerrados sem execução</strong>: contratos encerrados ou rescindidos em que a fonte deixou o valor atual em até R$ 1.</li>
@@ -116,6 +116,7 @@
     <li><strong>Obras fora dos aumentos.</strong> Obras com diferença entre o aditivo informado e o valor calculado ficavam de fora da lista. Agora entram.</li>
     <li><strong>Registros que não viraram contrato.</strong> A soma incluía 2.188 registros ainda em edição (R$ 1,30 bilhão) e 3.450 encerrados com o valor zerado (R$ 1,07 bilhão). Eles saíram da soma e estão na aba <a href="/contratos?aba=fora-da-soma">Fora da soma</a>.</li>
     <li><strong>Obras contadas duas vezes.</strong> Outros 64 registros do SIGEF repetiam obras do SICOP (R$ 268,5 milhões) com assinaturas a mais de 30 dias uma da outra ou em outro órgão. Com as duas mudanças, o total desde 2016 passou de R$ 44,1 bilhões para R$ 41,5 bilhões na carga de 27 de dezembro.</li>
+    <li><strong>Contratos recadastrados que contavam mais de uma vez.</strong> Outros 184 registros repetiam contratos já contados (R$ 616,0 milhões, a maior parte de 2023), porque o número do documento estava mal escrito ou havia dois registros no mesmo ano. Também saíram 19 obras que a fonte marca como inativadas (R$ 28,5 milhões). O total desde 2016 passou de R$ 41,5 bilhões para R$ 40,8 bilhões na mesma carga.</li>
   </ul>
 </section>
 </div>

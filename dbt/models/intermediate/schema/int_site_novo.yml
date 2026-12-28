@@ -45,9 +45,11 @@ models:
 
   - name: int_contratos_recadastro
     description: >
-      Contratos que ganharam número novo em outro exercício (spec 051). Conta só o
-      do exercício mais antigo que virou contrato. É uma aproximação: sem número de documento legal
-      comparável, o recadastro não é reconhecido.
+      Contratos que ganharam número novo (spec 051). Conta só o do exercício mais
+      antigo que virou contrato. Com documento mal escrito ou exercício repetido, só
+      liga cadastros do mesmo objeto feitos um depois do outro; lote e divisão por
+      unidade continuam na soma (spec 055). É uma aproximação: sem número de
+      documento legal, o recadastro não é reconhecido.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -190,6 +192,53 @@ unit_tests:
         - {nu_contrato: "2021CT000003", nu_contrato_principal: "2020CT000003", fl_recadastrado: true, vl_atual_recente: null}
         - {nu_contrato: "2020CT000004", nu_contrato_principal: "2020CT000004", fl_recadastrado: false, vl_atual_recente: "80.00"}
         - {nu_contrato: "2021CT000004", nu_contrato_principal: "2020CT000004", fl_recadastrado: true, vl_atual_recente: "80.00"}
+
+  - name: int_contratos_recadastro_em_sequencia
+    description: >
+      Documento mal escrito e exercício repetido: liga cadastros feitos um depois
+      do outro e deixa na soma lote, divisão por unidade e caso em dúvida.
+    model: int_contratos_recadastro
+    given:
+      - input: ref('int_contratos_repetidos')
+        rows: []
+      - input: ref('stg_contratos')
+        rows:
+          # 1: ano colado ao número; o segundo começa quando o primeiro termina, o primeiro está aberto
+          - {cod_unidade_gestora: "1", nu_contrato: "2023CT000001", id_contratado: "A", nu_documento_legal: "00003712023", nu_processo: "SED 1/2023", ds_objeto: "Merenda, lote 1", dt_assinatura: "2023-11-14", dt_inicio: "2023-11-14", dt_fim: "2025-11-14", dt_inclusao: "2024-12-06", vl_original: 97, vl_atual: 53, ds_situacao: "Em Execução Especial", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "2025CT000001", id_contratado: "A", nu_documento_legal: "CT0371/2023", nu_processo: "SED 1/2023", ds_objeto: "MERENDA LOTE 1", dt_assinatura: "2023-11-21", dt_inicio: "2025-11-21", dt_fim: "2026-11-21", dt_inclusao: "2026-03-26", vl_original: 101, vl_atual: 116, ds_situacao: "Em Execução Especial", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          # 2: dois no mesmo exercício, um depois do outro, e documento sem ano
+          - {cod_unidade_gestora: "2", nu_contrato: "2024CT000001", id_contratado: "A", nu_documento_legal: "147/2023", nu_processo: "SED 1/2023", ds_objeto: "Vigilância", dt_assinatura: "2023-09-06", dt_inicio: "2023-10-01", dt_fim: "2025-06-30", dt_inclusao: "2024-02-26", vl_original: 21, vl_atual: 2, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "2", nu_contrato: "2024CT000002", id_contratado: "A", nu_documento_legal: "00000000147", nu_processo: "SED 1/2023", ds_objeto: "Vigilância", dt_assinatura: "2023-09-06", dt_inicio: "2023-10-01", dt_fim: "2025-09-05", dt_inclusao: "2024-12-05", vl_original: 24, vl_atual: 16, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "2", nu_contrato: "2025CT000002", id_contratado: "A", nu_documento_legal: "147/202,", nu_processo: "SED 1/2023", ds_objeto: "Vigilância", dt_assinatura: "2023-09-06", dt_inicio: "2023-09-06", dt_fim: "2025-09-06", dt_inclusao: "2025-04-03", vl_original: 24, vl_atual: 26, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "2", nu_contrato: "2026CT000002", id_contratado: "A", nu_documento_legal: "CT 147/2023", nu_processo: "SED 1/2023", ds_objeto: "Vigilância", dt_assinatura: "2023-09-06", dt_inicio: "2023-10-10", dt_fim: "2026-12-31", dt_inclusao: "2026-01-09", vl_original: 13, vl_atual: 32, ds_situacao: "Em Execução Especial", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          # 3: lotes cadastrados juntos
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000003", id_contratado: "A", nu_documento_legal: "5/2024", nu_processo: "SED 1/2023", ds_objeto: "Limpeza", dt_assinatura: "2024-01-10", dt_inicio: "2024-01-10", dt_fim: "2024-12-31", dt_inclusao: "2024-02-01", vl_original: 20, vl_atual: 5, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000004", id_contratado: "A", nu_documento_legal: "5/2024", nu_processo: "SED 1/2023", ds_objeto: "Limpeza", dt_assinatura: "2024-01-10", dt_inicio: "2024-01-10", dt_fim: "2024-12-31", dt_inclusao: "2024-02-03", vl_original: 20, vl_atual: 5, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          # 4: os dois correm ao mesmo tempo
+          - {cod_unidade_gestora: "4", nu_contrato: "2022CT000005", id_contratado: "A", nu_documento_legal: "010/DETRAN/", nu_processo: "SED 1/2023", ds_objeto: "CNH", dt_assinatura: "2021-04-27", dt_inicio: "2022-01-01", dt_fim: "2026-05-03", dt_inclusao: "2025-04-30", vl_original: 208, vl_atual: 275, ds_situacao: "A Empenhar", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "4", nu_contrato: "2026CT000005", id_contratado: "A", nu_documento_legal: "CO 10/2021", nu_processo: "SED 1/2023", ds_objeto: "CNH", dt_assinatura: "2021-05-03", dt_inicio: "2021-05-03", dt_fim: "2026-05-03", dt_inclusao: "2026-02-05", vl_original: 45, vl_atual: 71, ds_situacao: "Em Execução Especial", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          # 5: mesmo exercício, e o primeiro foi executado inteiro
+          - {cod_unidade_gestora: "5", nu_contrato: "2024CT000006", id_contratado: "A", nu_documento_legal: "6/2024", nu_processo: "SED 1/2023", ds_objeto: "Veículos", dt_assinatura: "2024-01-10", dt_inicio: "2024-01-10", dt_fim: "2024-12-31", dt_inclusao: "2024-02-01", vl_original: 20, vl_atual: 20, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "5", nu_contrato: "2024CT000007", id_contratado: "A", nu_documento_legal: "6/2024", nu_processo: "SED 1/2023", ds_objeto: "Veículos", dt_assinatura: "2024-01-10", dt_inicio: "2024-01-10", dt_fim: "2024-12-31", dt_inclusao: "2024-06-01", vl_original: 20, vl_atual: 20, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          # 6: objeto reescrito, mesmo valor e processo; o terceiro é de outra unidade
+          - {cod_unidade_gestora: "6", nu_contrato: "2025CT000008", id_contratado: "A", nu_documento_legal: "209/2024", nu_processo: "SED 00137579/2024", ds_objeto: "Sustentação", dt_assinatura: "2024-12-09", dt_inicio: "2025-01-01", dt_fim: "2025-12-31", dt_inclusao: "2025-01-31", vl_original: 12, vl_atual: 25, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "6", nu_contrato: "2026CT000008", id_contratado: "A", nu_documento_legal: "209/2024", nu_processo: "SED137579/2024", ds_objeto: "Sustentação de sistemas", dt_assinatura: "2024-12-09", dt_inicio: "2026-01-01", dt_fim: "2026-12-31", dt_inclusao: "2026-01-22", vl_original: 12, vl_atual: 12, ds_situacao: "Em Execução Especial", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "6", nu_contrato: "2025CT000009", id_contratado: "A", nu_documento_legal: "209/2024", nu_processo: "SED 00137579/2024", ds_objeto: "Sustentação do conselho", dt_assinatura: "2024-12-09", dt_inicio: "2025-01-01", dt_fim: "2025-12-31", dt_inclusao: "2025-01-31", vl_original: 3, vl_atual: 3, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          # 7: texto omitido não prova nada; 8: objeto diferente
+          - {cod_unidade_gestora: "7", nu_contrato: "2024CT000010", id_contratado: "A", nu_documento_legal: "99", nu_processo: "SED 1/2023", ds_objeto: "Omitido", dt_assinatura: "2024-01-10", dt_inicio: "2024-01-10", dt_fim: "2024-12-31", dt_inclusao: "2024-02-01", vl_original: 20, vl_atual: 5, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: true}
+          - {cod_unidade_gestora: "7", nu_contrato: "2025CT000010", id_contratado: "A", nu_documento_legal: "99", nu_processo: "SED 1/2023", ds_objeto: "Omitido", dt_assinatura: "2024-01-10", dt_inicio: "2025-01-10", dt_fim: "2025-12-31", dt_inclusao: "2025-02-01", vl_original: 22, vl_atual: 5, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: true}
+          - {cod_unidade_gestora: "8", nu_contrato: "2024CT000011", id_contratado: "A", nu_documento_legal: "98", nu_processo: "SED 1/2023", ds_objeto: "Tapete", dt_assinatura: "2024-01-10", dt_inicio: "2024-01-10", dt_fim: "2024-12-31", dt_inclusao: "2024-02-01", vl_original: 20, vl_atual: 5, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+          - {cod_unidade_gestora: "8", nu_contrato: "2025CT000011", id_contratado: "A", nu_documento_legal: "98", nu_processo: "SED 1/2023", ds_objeto: "Cortina", dt_assinatura: "2024-01-10", dt_inicio: "2025-01-10", dt_fim: "2025-12-31", dt_inclusao: "2025-02-01", vl_original: 21, vl_atual: 5, ds_situacao: "Encerrado", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_texto_omitido: false}
+    expect:
+      rows:
+        - {nu_contrato: "2023CT000001", nu_contrato_principal: "2023CT000001", fl_recadastrado: false, vl_atual_recente: null}
+        - {nu_contrato: "2025CT000001", nu_contrato_principal: "2023CT000001", fl_recadastrado: true, vl_atual_recente: null}
+        - {nu_contrato: "2024CT000001", nu_contrato_principal: "2024CT000001", fl_recadastrado: false, vl_atual_recente: "32.00"}
+        - {nu_contrato: "2024CT000002", nu_contrato_principal: "2024CT000001", fl_recadastrado: true, vl_atual_recente: "32.00"}
+        - {nu_contrato: "2025CT000002", nu_contrato_principal: "2024CT000001", fl_recadastrado: true, vl_atual_recente: "32.00"}
+        - {nu_contrato: "2026CT000002", nu_contrato_principal: "2024CT000001", fl_recadastrado: true, vl_atual_recente: "32.00"}
+        - {nu_contrato: "2025CT000008", nu_contrato_principal: "2025CT000008", fl_recadastrado: false, vl_atual_recente: null}
+        - {nu_contrato: "2026CT000008", nu_contrato_principal: "2025CT000008", fl_recadastrado: true, vl_atual_recente: null}
 
   - name: int_orgaos_nome_e_sigla
     description: "Vale o nome mais recente; sigla em coluna própria; nome repetido leva o código."

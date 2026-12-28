@@ -118,9 +118,9 @@ Fica fora:
 | O que sai | Por quê | Onde aparece |
 |---|---|---|
 | Ata de registro de preços | É limite de compra; o valor está em `vl_limite_ata` | Lista (filtro de tipo) e ficha |
-| Registro inativo | A fonte marca no próprio número | Aba, lista e ficha |
+| Registro inativo | A fonte marca no próprio número ou na situação "Inativado" | Aba, lista e ficha |
 | Repetido entre sistemas | A mesma obra está no SICOP, que fica | "Já contado em …" (`nu_contrato_outro_sistema`) |
-| Recadastro | O contrato ganhou número novo em outro exercício; fica o mais antigo que virou contrato | "Recadastro do contrato …" (`nu_contrato_principal`) |
+| Recadastro | O contrato ganhou número novo; fica o mais antigo que virou contrato | "Recadastro do contrato …" (`nu_contrato_principal`) |
 | Valor em conferência | Limiares da spec 021 e a lista conferida em `stg_excecao_valor`, que vale enquanto a fonte publica o que foi conferido | Aba, lista e ficha |
 | Teste | Resumo e objeto só com a palavra "teste" | Aba, lista e ficha |
 | Em edição | Situação "Em edição" na fonte | Aba, lista e ficha |
@@ -130,8 +130,10 @@ Fica fora:
 - O ano corrente para em `mart_corte.dt_corte`, a menor data de carga entre SIGEF
   e SICOP, e é comparado com o mesmo período do ano anterior. O contrato assinado
   depois dela está na lista (`fl_depois_do_corte`) e não nas somas.
-- A regra do recadastro é uma aproximação: caso sem número de documento
-  comparável continua contando. A página de metodologia diz isso.
+- A regra do recadastro é uma aproximação. Com documento mal escrito ou dois
+  registros no mesmo exercício, só liga cadastros feitos um depois do outro
+  ([[055-recadastro-em-dobro]]); lote, divisão por unidade e caso em dúvida
+  continuam contando. A página de metodologia diz isso.
 
 ## Schemas Postgres em produção
 

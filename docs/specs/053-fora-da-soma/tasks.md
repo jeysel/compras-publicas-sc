@@ -1,6 +1,6 @@
 # Tasks — Spec 053 (fora da soma)
 
-Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [ ] em execução  [x] concluído
 
 ### T1 — Regras no dbt
 Nível: alto (muda todas as somas do site).
@@ -27,5 +27,5 @@ Aceite:
 Nível: alto. Depende de aprovação. As marts são atualizadas antes da API, que lê as colunas novas.
 Caminhos: `deploy/k8s/overlays/`.
 Aceite:
-- [ ] Números do site iguais aos da comparação da T1.
-- [ ] Contagem da aba igual à da Metodologia.
+- [x] Números do site iguais aos da comparação da T1.
+- [x] Contagem da aba igual à da Metodologia.

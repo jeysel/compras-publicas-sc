@@ -4,7 +4,7 @@
 [x] Nova feature  [x] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 A soma deixa de contar o que não virou contrato e as obras repetidas que a regra de 30
@@ -99,8 +99,8 @@ teste em `web/tests` e `captura:` é conferência visual em 390, 768 e 1280 px, 
   nenhuma regra automática o alcança, e ele volta para a soma até a nova conferência. O
   relatório de cada carga lista esses casos.
 - Três registros da mesma obra, dois deles no SIGEF → só um forma par; o outro continua na soma.
-- Obra do SICOP com situação "Inativado" e número comum → continua na soma: a marca de inativo
-  olha o número.
+- Obra do SICOP com situação "Inativado" e número comum → nesta spec continuava na soma;
+  sai na [[055-recadastro-em-dobro]].
 
 ## Fora do escopo
 - Trocar o valor original pelo de assinatura lido na página do contrato.

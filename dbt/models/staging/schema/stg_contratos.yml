@@ -168,7 +168,7 @@ models:
                 values: ['ata', 'autorizacao', 'obra', 'contrato']
 
       - name: fl_inativo
-        description: "O número traz a marca de inativo da fonte"
+        description: "A fonte marcou como inativo, no número ou na situação"
         tests:
           - not_null
 
@@ -395,6 +395,7 @@ unit_tests:
           - {cdunidadegestora: "1", nucontrato: "2024CT000003", dtassinatura: "2024-01-01", idcontratado: "EX123", detipodocumentolegal: "Contrato", vloriginal: 10, vlatual: 10}
           - {cdunidadegestora: "2", nucontrato: "2024CT000003", dtassinatura: "2024-01-01", idcontratado: "EX123", detipodocumentolegal: "Contrato", vloriginal: 10, vlatual: 10}
           - {cdunidadegestora: "1", nucontrato: "CT-00001/2024/XYZ-Inativo", dtassinatura: "2024-01-01", idcontratado: "EX123", vloriginal: 10, vlatual: 10}
+          - {cdunidadegestora: "1", nucontrato: "CT-00002/2024/XYZ", dtassinatura: "2024-01-01", idcontratado: "EX123", situacao: "Inativado", vloriginal: 10, vlatual: 10}
       - input: ref('stg_excecao_valor')
         rows:
           - {cod_unidade_gestora: "2", nu_contrato: "2024CT000003", vl_original_conferido: 10, vl_atual_conferido: 10, ds_situacao_conferida: null}
@@ -407,6 +408,7 @@ unit_tests:
         - {cod_unidade_gestora: "1", nu_contrato: "2024CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, raiz_cnpj: null, fl_valor_suspeito: false}
         - {cod_unidade_gestora: "2", nu_contrato: "2024CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, raiz_cnpj: null, fl_valor_suspeito: true}
         - {cod_unidade_gestora: "1", nu_contrato: "CT-00001/2024/XYZ-Inativo", sistema_origem: "SICOP", tipo_instrumento: "obra", fl_inativo: true, raiz_cnpj: null, fl_valor_suspeito: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "CT-00002/2024/XYZ", sistema_origem: "SICOP", tipo_instrumento: "obra", fl_inativo: true, raiz_cnpj: null, fl_valor_suspeito: false}
 
   - name: stg_contratos_excecao_acompanha_a_fonte
     description: >

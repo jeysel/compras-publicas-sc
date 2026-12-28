@@ -366,11 +366,20 @@ Status atualizado em 2026-08-21 — 5 resolvidos por decisão de Design nesta sp
 
 ## Fora do escopo
 
-- Corrigir o valor de `vl_original`/`vl_atual` das linhas sinalizadas (caso de borda 3).
+- Corrigir o valor de `vl_original`/`vl_atual` das linhas sinalizadas (caso de borda 3). Há uma exceção, abaixo.
 - Determinar a causa raiz exata de cada padrão (A/B/C) no sistema de origem (caso de borda 6).
 - Varredura sistemática abaixo dos limiares usados (caso de borda 5).
 - ~~Tratamento de `mart_concentracao_fornecedor` — pendência registrada, não resolvida (caso de borda 7).~~ Implementado em 2026-08-21 (REQ-11/REQ-12) — deixa de ser "fora do escopo", ver Design e Caso de borda 7.
 - Qualquer alteração em `fl_aditivo_inconsistente` ou no tratamento que ele já recebe (permanece como estava).
+
+## Exceção à decisão "Sinalizar, não corrigir o valor" (2026-12-28)
+
+A decisão continua valendo para valor implausível: não há como saber qual seria o certo. Ela tem uma exceção, só para o contrato em que o Portal da Transparência mostra alterações posteriores já somadas no valor original publicado:
+
+- **Quando vale:** na ficha oficial, `original + soma das alterações − atual` é diferente de zero e igual à soma das alterações aplicadas até uma data. O valor de assinatura é o original menos essa diferença.
+- **O que muda:** o contrato continua na soma, com o valor de assinatura conferido no lugar do publicado. A ficha do site mostra os dois, a fonte e a data da conferência. `raw.contratos` não muda.
+- **O que não entra:** contrato em que parte relevante dessas alterações é do tipo "Ajuste", que pode ser parcela já prevista na assinatura. Esses dependem de leitura humana.
+- **Estado:** aprovada, **ainda não aplicada**. Nenhum valor muda antes da revisão da lista de contratos.
 
 ## Referências de código
 
