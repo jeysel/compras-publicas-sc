@@ -107,8 +107,10 @@ visual em 390, 768 e 1280 px, nos dois temas.
 ## Casos de borda
 - Contrato assinado depois do corte → aparece na lista com "Entra na soma quando os
   dois sistemas chegarem a essa data".
-- Contrato recadastrado → a diferença vai do primeiro registro ao valor atual do mais
-  recente, e a ficha mostra esse valor.
+- Contrato com mais de um número → a ficha lista os outros registros e, quando o valor que
+  entrou na soma não é o original, mostra os dois.
+- Valor atual que soma várias vigências → a ficha diz de que período é cada valor, só quando as
+  datas mostram a prorrogação.
 - Obra → o link oficial leva à consulta geral, porque o código que abre o detalhe não
   está nas marts.
 

@@ -85,8 +85,9 @@ Tabelas que o site lê ([[051-modelo-dados-site-novo]], [[052-site-por-pergunta]
 para os endpoints antigos:
 
 ```
-stg_excecao_valor ──► stg_contratos ──► int_contratos_repetidos ──► int_contratos_recadastro
+stg_excecao_valor ──► stg_contratos ──► int_contratos_repetidos ──► int_contratos_grupo
                             │                    │                          │
+stg_conferencia_registro ──►├─► int_conferencia_registro ──────────► int_contratos_valor
                             ├─► int_orgaos       │                          │
                             ├─► int_contratos_ramo                          │
 control.pipeline_metadata ──┴─► mart_corte       │                          │
@@ -120,18 +121,21 @@ Fica fora:
 | Ata de registro de preços | É limite de compra; o valor está em `vl_limite_ata` | Lista (filtro de tipo) e ficha |
 | Registro inativo | A fonte marca no próprio número | Aba, lista e ficha |
 | Repetido entre sistemas | A mesma obra está no SICOP, que fica | "Já contado em …" (`nu_contrato_outro_sistema`) |
-| Recadastro | O contrato ganhou número novo em outro exercício; fica o mais antigo que virou contrato | "Recadastro do contrato …" (`nu_contrato_principal`) |
+| Em dobro | O mesmo contrato registrado duas vezes, lido na ficha oficial (`stg_conferencia_registro`); fica o que tem pagamento | "Mesmo contrato registrado duas vezes …" (`nu_contrato_principal`) |
 | Valor em conferência | Limiares da spec 021 e a lista conferida em `stg_excecao_valor`, que vale enquanto a fonte publica o que foi conferido | Aba, lista e ficha |
 | Teste | Resumo e objeto só com a palavra "teste" | Aba, lista e ficha |
 | Em edição | Situação "Em edição" na fonte | Aba, lista e ficha |
 | Encerrado sem execução | "Encerrado" ou "Rescindido" com valor atual de até `valor_sem_execucao_max` | Aba, lista e ficha |
 
-- A medida oficial entre anos é `vl_original`. `vl_diferenca` diz quanto mudou.
+- As somas usam `vl_conta`: o `vl_original`, salvo no encerrado que passou o saldo
+  para outro registro do grupo (valor final) e no aberto conferido (empenhado).
+  `origem_valor` diz qual. O ano é sempre o da assinatura. `vl_diferenca` diz quanto
+  o valor do próprio registro mudou.
 - O ano corrente para em `mart_corte.dt_corte`, a menor data de carga entre SIGEF
   e SICOP, e é comparado com o mesmo período do ano anterior. O contrato assinado
   depois dela está na lista (`fl_depois_do_corte`) e não nas somas.
-- A regra do recadastro é uma aproximação: caso sem número de documento
-  comparável continua contando. A página de metodologia diz isso.
+- O grupo de renovações é uma aproximação: sem documento ou edital comparável, o
+  saldo pode ser contado duas vezes. A página de metodologia diz isso.
 
 ## Schemas Postgres em produção
 
@@ -139,7 +143,7 @@ Fica fora:
 |--------|--------|----------|
 | `raw` | upsert manual (`ingest upsert`); no CI e no ambiente local, seed fictício | `contratos` — histórico completo recebido até hoje, incluindo a cauda pré-2016 não exposta |
 | `staging` | dbt (view) | `stg_contratos` (corta `ano_assinatura < 2016` e limpa identificador pessoal), `stg_dim_datas`; `stg_codigo_pessoa_fisica` é tabela |
-| `intermediate` | dbt (view) | agregações por órgão/fornecedor/modalidade/ramo, concentração de fornecedor, evolução anual; `int_contratos_ramo`, `int_contratos_repetidos`, `int_contratos_recadastro` e `int_orgaos` são tabelas — base para as marts, não consumido direto pela API |
+| `intermediate` | dbt (view) | agregações por órgão/fornecedor/modalidade/ramo, concentração de fornecedor, evolução anual; `int_contratos_ramo`, `int_contratos_repetidos`, `int_contratos_grupo`, `int_contratos_valor`, `int_conferencia_registro` e `int_orgaos` são tabelas — base para as marts, não consumido direto pela API |
 | `marts` | dbt (table) | dimensões (`dim_*`), fatos (`fct_*`), as 4 marts analíticas, `mart_pipeline_metadata` e as tabelas do site; é o único schema que a API consulta |
 | `control` | CLI `ingest` | `pipeline_metadata` — registro da última carga, fora do dbt; `carga_sigef` e `carga_sicop` guardam a data de cada sistema e só mudam quando o arquivo traz registros dele. O `dbt run` cria as duas se faltarem |
 

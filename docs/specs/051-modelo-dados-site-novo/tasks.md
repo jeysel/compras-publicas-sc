@@ -17,7 +17,7 @@ Aceite:
 Nível: alto (define o que sai dos totais).
 Caminhos: `dbt/models/intermediate/`, `dbt/macros/`, `dbt/tests/`.
 Aceite:
-- [x] Cópia da base real → 252 repetidos e 399 recadastros.
+- [x] Cópia da base real → 252 repetidos e 399 recadastros (regra trocada na T6).
 - [x] `dbt test -s assert_ramo_amostra_rotulada` → `PASS`.
 
 ### T3 — Marts do site novo
@@ -41,3 +41,12 @@ Aceite:
 - [x] Backup feito e restauração testada.
 - [x] `dbt run` e `dbt test` sem falha; `mart_corte` com o corte esperado.
 - [x] Site atual conferido página por página.
+
+### T6 — Renovações e saldos (R3, R4, R7, R8 e R23 a R26)
+Nível: alto (muda todas as somas do site). A aplicação em produção depende da aprovação do PR.
+Caminhos: `dbt/`, `api/`, `web/`, `docs/`.
+Aceite:
+- [x] `dbt run` e `dbt test` em cópia da base completa → sem falha; `dbt run` com os limites do Job em menos de 300 s.
+- [x] Contados + fora da soma + atas + depois do corte = total de registros.
+- [x] `go test -tags=integration ./...`, `npm test` e `npm run build` → sem falha.
+- [ ] Pipeline aplicado antes da API, que lê as colunas novas.

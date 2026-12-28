@@ -46,18 +46,18 @@ teste em `web/tests` e `captura:` é conferência visual em 390, 768 e 1280 px, 
   (`unit:stg_contratos_registro_sem_contrato`)
 - R8: THE SYSTEM SHALL não aplicar R5 e R6 a atas: nelas, valor zero é saldo não usado.
   (`unit:stg_contratos_registro_sem_contrato`)
-- R9: IF um grupo de recadastro tem registro válido, THE SYSTEM SHALL não usar como principal
-  um em edição, sem execução ou de teste. (`unit:int_contratos_recadastro_principal_valido`)
+- R9: IF o registro que ficaria no lugar do dobrado não conta na soma, THE SYSTEM SHALL manter
+  o outro. (`unit:int_conferencia_registro_acompanha_a_fonte`)
 
 ### Um motivo por registro
 - R10: THE SYSTEM SHALL dar a cada registro fora da soma um motivo só, na ordem inativo,
-  repetido, recadastro, em conferência, teste, em edição, sem execução.
+  repetido, em dobro, em conferência, teste, em edição, sem execução.
   (`unit:mart_contrato_motivo_e_titulo`)
 - R11: THE SYSTEM SHALL ter o total de registros igual à soma de fora da soma, atas,
   assinados depois do corte e contados. (`assert_fora_da_soma_fecha`, int:
   `CadaRegistroEmUmLugar`)
 - R12: THE SYSTEM SHALL recalcular as marcas a cada execução do dbt, sem lista manual além de
-  `stg_excecao_valor` e das repetições conferidas.
+  `stg_excecao_valor` e `stg_conferencia_registro`.
 - R13: WHILE a fonte publica o valor e a situação do dia da conferência, THE SYSTEM SHALL
   manter o contrato de `stg_excecao_valor` fora da soma. WHEN um deles muda, THE SYSTEM
   SHALL aplicar só as regras automáticas e marcar `fl_reconferir`.
@@ -99,8 +99,10 @@ teste em `web/tests` e `captura:` é conferência visual em 390, 768 e 1280 px, 
   nenhuma regra automática o alcança, e ele volta para a soma até a nova conferência. O
   relatório de cada carga lista esses casos.
 - Três registros da mesma obra, dois deles no SIGEF → só um forma par; o outro continua na soma.
-- Obra do SICOP com situação "Inativado" e número comum → continua na soma: a marca de inativo
-  olha o número.
+- Obra do SICOP com situação "Inativado" e número comum → sai como registro inativo.
+- Obra do SICOP em edição, sem execução ou de teste → não forma par: conta a do SIGEF.
+- Endereço guardado com `motivo=recadastro`, motivo que deixou de existir → abre a aba inteira.
+  (int: `MotivoExtinto`)
 
 ## Fora do escopo
 - Trocar o valor original pelo de assinatura lido na página do contrato.
@@ -108,7 +110,7 @@ teste em `web/tests` e `captura:` é conferência visual em 390, 768 e 1280 px, 
 
 ## Referências de código
 - `dbt/models/staging/stg_contratos.sql`, `stg_excecao_valor.sql` — marcas de cada registro.
-- `dbt/models/intermediate/int_contratos_repetidos.sql`, `int_contratos_recadastro.sql`.
+- `dbt/models/intermediate/int_contratos_repetidos.sql`, `int_conferencia_registro.sql`.
 - `dbt/models/marts/mart_contrato.sql` — `motivo_fora` e `fl_conta_no_total`.
 - `api/internal/site/contratos.go` — aba, filtro e contagem por motivo.
 - `web/src/paginas/contratos.ts`, `web/src/partes/contratos.ts`.

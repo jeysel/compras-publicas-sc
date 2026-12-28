@@ -26,7 +26,8 @@ usasse.
    site, linha fina e espaço em vez de cartões, e duas cores de dado com significado
    fixo (azul é bens e serviços, ocre é obras).
 3. **Valor na assinatura é a medida oficial** de somas, médias e rankings. O valor
-   atual aparece só na ficha do contrato e nas abas de aumentos e reduções.
+   atual aparece só na ficha do contrato e nas abas de aumentos e reduções. Exceção
+   na spec 051: o registro encerrado que passou o saldo para outro número.
 4. **Barras e mapa em HTML e CSS**, sem biblioteca de gráficos.
 5. **Só fatos na tela.** Valor que sai da conta aparece como "valor em conferência",
    com o motivo e o link da fonte. Os destaques só aparecem depois de conferidos na
