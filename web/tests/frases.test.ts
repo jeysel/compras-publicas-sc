@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { aberturaFornecedores, aberturaOrgaos, apoio, manchete, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos } from "../src/frases.ts";
+import { conferidos, perguntaDoCorte, aberturaFornecedores, aberturaOrgaos, apoio, manchete, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos } from "../src/frases.ts";
 import type { Ano, Home, OrgaoHome, Periodo } from "../src/tipos.ts";
 
 const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
@@ -67,4 +67,15 @@ test("o valor atual soma vários anos só quando as datas e o valor mostram", ()
   assert.equal(somaVariosAnos({ ...c, valor_atual: 105, diferenca: 5 }), false);
   assert.equal(somaVariosAnos({ ...c, diferenca: null }), false);
   assert.equal(somaVariosAnos({ ...c, leitura: { tipo: "alteracao_unica", texto: "", fonte: "", data: "" } }), false);
+});
+
+test("a pergunta do corte só aparece com datas diferentes", () => {
+  assert.equal(perguntaDoCorte({ data: "2026-12-06", sigef: "2026-12-27", sicop: "2026-12-06" }), "Por que até 6 de dezembro?");
+  assert.equal(perguntaDoCorte({ data: "2026-12-27", sigef: "2026-12-27", sicop: "2026-12-27" }), "");
+  assert.equal(perguntaDoCorte({ data: "2026-12-27", sigef: "2026-12-27", sicop: "" }), "");
+});
+
+test("a data da conferência é a mais recente", () => {
+  assert.equal(conferidos(["2026-12-27", "2026-12-28", "2026-12-27"]), "Conferidos na fonte indicada, o último em 28/12/2026.");
+  assert.equal(conferidos(["2026-12-27", "2026-12-27"]), "Conferidos na fonte indicada em 27/12/2026.");
 });

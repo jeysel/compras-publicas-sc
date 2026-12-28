@@ -86,8 +86,9 @@ visual em 390, 768 e 1280 px, nos dois temas.
   dar os dados de cada gráfico em tabela. (captura)
 - R29: WHERE o site mostrar a data dos dados, THE SYSTEM SHALL escrever a de bens e serviços
   e a de obras, dizer qual é a última carga e até quando as somas vão. IF as duas forem do
-  mesmo dia, THE SYSTEM SHALL mostrar uma só. As datas vêm do banco. (`TestTextoDasDatas`,
-  int: `DatasDosDados`)
+  mesmo dia, THE SYSTEM SHALL mostrar uma só. As datas vêm do banco.
+  WHILE forem diferentes, a página inicial SHALL ligar o período à explicação do corte.
+  (`TestTextoDasDatas`, int: `DatasDosDados`, web: `frases`)
 - R22: THE SYSTEM SHALL guardar filtros, aba, ordem e página na URL. (web: `url`)
 - R23: THE SYSTEM SHALL ter estados de carregamento, vazio e erro com nova tentativa,
   foco visível, alvos de toque de 44 px e nenhum estouro horizontal. (captura)
