@@ -131,6 +131,14 @@ func (s *Store) Registrar(api huma.API) {
 			return responder(s, "contrato", v, err)
 		})
 
+	huma.Register(api, operacao("get_ano_resumo", "/anos/{ano}/resumo", "Contratos assinados em um ano: contratado e pago até a data dos dados"),
+		func(ctx context.Context, in *struct {
+			Ano int `path:"ano" minimum:"2000" maximum:"2100"`
+		}) (*saida[AnoResumo], error) {
+			v, err := s.AnoResumo(ctx, in.Ano)
+			return responder(s, "ano", v, err)
+		})
+
 	huma.Register(api, operacao("buscar", "/busca", "Até 5 órgãos, 5 empresas e 5 contratos"),
 		func(ctx context.Context, in *struct {
 			Q string `query:"q" maxLength:"100"`

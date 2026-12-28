@@ -65,21 +65,24 @@ Aceite:
 - [x] **Ponto de parada:** a comparação foi revisada e aprovada. A T7 só começa depois.
 
 ### T7 — API e telas (R21 a R28)
-Depende da aprovação no ponto de parada da T6.
 Nível: médio.
-Caminhos: `api/`, `web/`.
+Caminhos: `api/`, `web/`, `dbt/` (resumo do ano e período coberto).
 Aceite:
-- [ ] Sem pagamentos carregados, a ficha e o ano não mostram empenhado nem pago.
-- [ ] A coluna "Empenhado no ano" aparece só na ficha e não tem total na tela, na API nem no CSV.
-- [ ] Contrato com período incompleto mostra o período coberto, sem total.
-- [ ] A Metodologia traz as três etapas da despesa e os limites da spec.
-- [ ] Telas conferidas em 390 e 1.280 pixels, nos temas claro e escuro.
+- [x] Sem pagamentos carregados, a ficha e o ano não mostram empenhado nem pago.
+- [x] A coluna "Empenhado no ano" aparece só na ficha e não tem total na tela, na API nem no CSV.
+- [x] Contrato com período incompleto mostra o período coberto, sem total.
+- [x] A Metodologia traz as três etapas da despesa e os limites da spec.
+- [x] Telas conferidas em 390 e 1.280 pixels, nos temas claro e escuro.
+- [x] 10 fichas da tela e os 11 anos iguais a uma consulta à parte no banco.
+- [x] As somas do site continuam iguais, por teste.
+- [ ] **Ponto de parada:** as telas foram revisadas e aprovadas.
 
 ### T8 — Publicação
 Nível: alto (produção).
 Caminhos: `deploy/`.
 Aceite:
 - [ ] Aprovação registrada no PR, backup, `dbt run` e `dbt test` sem falha.
+- [ ] O `dbt run` com os modelos novos termina antes de a API subir: ela lê tabelas que ainda não existem em produção.
 - [ ] Empenhado e pago vão ao ar juntos, conferidos no endereço público.
 
 ### T9 — Subcomando de download (fase 4)

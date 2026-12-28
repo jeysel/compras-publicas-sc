@@ -2,7 +2,7 @@
 // neutro quando a afirmação não vale. Funções puras, cobertas em tests/.
 
 import { data, diaMes, numero, porcento, reaisPorExtenso } from "./formato.ts";
-import type { Ano, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
+import type { Ano, AnoResumo, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
 
 const ESTAVEL = 0.02;
 
@@ -117,6 +117,15 @@ export function aberturaFornecedores(dez: number, total: number, ano: number): s
   if (total <= 0 || dez <= 0) return "Empresas que contratam com o Estado";
   const quando = ano === 0 ? "desde 2016" : `em ${ano}`;
   return `As 10 maiores empresas somam ${porcento(dez, total)} do valor contratado ${quando}`;
+}
+
+/**
+ * As obras chegam em cargas menos frequentes que os pagamentos. No ano em curso,
+ * parte do que já foi pago é de obras que ainda não estão na base.
+ */
+export function avisoDasObras(d: Pick<AnoResumo, "ano" | "pago_ate" | "obras_fora_da_base"> & { corte: Pick<Corte, "ano" | "sicop"> }): string {
+  if (!d.obras_fora_da_base || !d.pago_ate || d.ano !== d.corte.ano || d.corte.sicop === "") return "";
+  return `Obras com dados até ${data(d.corte.sicop)}. Há pagamentos de obras que ainda não estão na base.`;
 }
 
 const dias = (de: string, ate: string): number => (Date.parse(ate) - Date.parse(de)) / 86_400_000;

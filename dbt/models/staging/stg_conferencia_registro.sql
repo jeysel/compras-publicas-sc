@@ -251,12 +251,12 @@ from (
     (
         '450001', '1', '2024CT001030', 'original', 13961885.40, 1984880.00, 'Encerrado',
         null, null,
-        'Foram pagos R$ 23.116.324,94: o valor original está mais perto do pago do que o final'
+        'Nas somas, este contrato entra pelo valor original'
     ),
     (
         '530025', '1', '2018CT011200', 'original', 3200000.00, 2976565.60, 'Encerrado',
         null, null,
-        'Foram pagos R$ 3.113.716,08: o valor original está mais perto do pago do que o final'
+        'Nas somas, este contrato entra pelo valor original'
     ),
     (
         '540096', '54096', '2025CT004461', 'alteracao_unica', 14630537.30, 231865278.23, 'Em Execução Especial',

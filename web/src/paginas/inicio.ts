@@ -66,7 +66,7 @@ export function iniciar(): void {
       mapaDoDinheiro(achar("mapa"), home);
       destaques(home);
       achar("graficos").hidden = false;
-      achar("grafico-anual").replaceChildren(graficoAnual(tituloAnual(home.anos), home.anos, home.corte));
+      achar("grafico-anual").replaceChildren(graficoAnual(tituloAnual(home.anos), home.anos, home.corte, true));
       achar("orgaos-home").replaceChildren(orgaos(home));
     } catch (e) {
       achar("mapa").replaceChildren();

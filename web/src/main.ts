@@ -11,6 +11,7 @@ const paginas: Record<string, () => Promise<unknown>> = {
   fornecedor: () => import("./paginas/detalhes.ts").then((m) => m.fornecedor()),
   contrato: () => import("./paginas/detalhes.ts").then((m) => m.contrato()),
   contratos: () => import("./paginas/contratos.ts").then((m) => m.iniciar()),
+  ano: () => import("./paginas/ano.ts").then((m) => m.iniciar()),
   metodologia: () => import("./paginas/metodologia.ts").then((m) => m.iniciar()),
 };
 

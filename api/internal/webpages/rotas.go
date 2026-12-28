@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/xml"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -79,6 +80,7 @@ type Fonte interface {
 	Corte(ctx context.Context) (site.Corte, error)
 	NomeOrgao(ctx context.Context, slug string) (string, error)
 	NomeFornecedor(ctx context.Context, raiz string) (string, error)
+	AnoExiste(ctx context.Context, ano int) error
 	NomeContrato(ctx context.Context, slugOrgao, slugContrato string) (numero, orgao string, err error)
 	Sitemap(ctx context.Context) ([]string, error)
 }
@@ -143,8 +145,18 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 			Modelo: "contrato", Menu: "/contratos", Caminho: "/contratos/" + ug + "/" + slug,
 			Dados: "/api/v1/contratos/" + ug + "/" + slug, Titulo: "Contrato " + numero + ", " + orgao + marca,
 			Cabecalho: "Contrato " + numero,
-			Descricao: "Contrato " + numero + " de " + orgao + ": objeto, fornecedor, datas, valor na assinatura e valor atual.",
+			Descricao: "Contrato " + numero + " de " + orgao + ": objeto, fornecedor, datas, valor na assinatura, valor atual e pago.",
 		}, err
+	}))
+
+	m.Get("/anos/{ano:[0-9]{4}}", registro(func(req *http.Request) (Pagina, error) {
+		ano := chi.URLParam(req, "ano")
+		n, _ := strconv.Atoi(ano)
+		return Pagina{
+			Modelo: "ano", Menu: "/contratos", Caminho: "/anos/" + ano, Dados: "/api/v1/anos/" + ano + "/resumo",
+			Titulo: "Contratos assinados em " + ano + marca, Cabecalho: "Contratos assinados em " + ano,
+			Descricao: "Contratos do Governo de Santa Catarina assinados em " + ano + ": quanto foi contratado e quanto já foi pago nos mesmos contratos.",
+		}, f.AnoExiste(req.Context(), n)
 	}))
 
 	for _, red := range Redirecionamentos {

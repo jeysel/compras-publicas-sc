@@ -159,6 +159,19 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .anos span { flex: 1 1 0; min-width: 0; text-align: center; }
 .anos .realce { color: var(--texto); }
 .sec { display: inline; }
+
+/* Empenhado (contorno) e pago (cheio) por ano, na ficha */
+.execucao { --cor: var(--bens); display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-width: 780px; }
+.execucao.de-obra { --cor: var(--obras); }
+.execucao .empenhado { border: 2px solid var(--cor); }
+.execucao .pago { background: var(--cor); }
+.execucao .teto { font-size: 13px; color: var(--apoio); border-bottom: 1px dashed var(--linha-forte); margin-top: 8px; font-variant-numeric: tabular-nums; }
+.execucao .barras { height: 181px; margin-top: 0; }
+.par { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
+.par i { flex: 0 1 26px; min-width: 0; }
+.par .empenhado { border-bottom: 0; }
+.outros-anos p { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+.outros-anos a, .outros-anos strong { padding: 8px 0; }
 details.dados { font-size: 14px; }
 details.dados summary { cursor: pointer; padding: 11px 0; color: var(--apoio); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
 

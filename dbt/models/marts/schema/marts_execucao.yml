@@ -46,3 +46,25 @@ models:
       - name: fl_completo
         description: "Falso quando o mês ainda não tinha terminado no dia do download"
         tests: [not_null]
+      - name: dt_ultimo_documento
+        description: "Data do documento mais recente do arquivo"
+
+  - name: mart_documentos_corte
+    description: "Período coberto pelos pagamentos. Uma linha, ou nenhuma sem carga."
+    columns:
+      - name: dt_pago_ate
+        description: "Até que dia vale o pago mostrado no site"
+        tests: [not_null]
+
+  - name: mart_ano_pagamento
+    description: >
+      Contratado e pago dos mesmos contratos, pelo ano da assinatura. A parte paga
+      não se compara entre anos.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ano, tipo_instrumento]
+    columns:
+      - name: vl_pago
+        description: "Pago até mart_documentos_corte.dt_pago_ate, em qualquer ano"
+        tests: [not_null]

@@ -399,7 +399,9 @@ func (s *Store) Sitemap(ctx context.Context) ([]string, error) {
 		rows, err := s.pool.Query(ctx, `select caminho from (
     select 1 as parte, '/orgaos/' || slug_orgao as caminho from marts.mart_orgao where fl_ativo
     union all
-    select 2, '/fornecedores/' || raiz_cnpj from marts.mart_fornecedor where qt_contratos >= $1 and raiz_cnpj is not null
+    select 2, '/anos/' || ano from marts.mart_ano where tipo_instrumento <> 'ata' group by ano
+    union all
+    select 3, '/fornecedores/' || raiz_cnpj from marts.mart_fornecedor where qt_contratos >= $1 and raiz_cnpj is not null
 ) as t order by parte, caminho`, contratosNoSitemap)
 		if err != nil {
 			return nil, err

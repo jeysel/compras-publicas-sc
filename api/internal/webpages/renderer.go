@@ -31,7 +31,7 @@ var Menu = []ItemMenu{
 
 // modelos são os arquivos de templates/, sem a extensão.
 var modelos = []string{
-	"inicio", "orgaos", "orgao", "fornecedores", "fornecedor", "contratos", "contrato",
+	"inicio", "orgaos", "orgao", "fornecedores", "fornecedor", "contratos", "contrato", "ano",
 	"metodologia", "como-foi-feito", "erro",
 }
 

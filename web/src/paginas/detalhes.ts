@@ -6,8 +6,9 @@ import { comparacao, rumo, somaVariosAnos } from "../frases.ts";
 import { completarAnos, graficoAnual } from "../partes/anual.ts";
 import { dinheiro, foraDaSoma, motivo, naAssinatura, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
+import { notaDaDiferenca, pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
 import { lista } from "../partes/tabela.ts";
-import type { Ano, Corte, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
+import type { Ano, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
 
 function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
   const estado = achar("estado");
@@ -26,6 +27,9 @@ function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
 
 const numeroGrande = (rotulo: string, valor: string, ...apoio: Filho[]): HTMLElement =>
   h("div", {}, h("dt", {}, rotulo), h("dd", {}, valor, apoio.length > 0 && h("small", {}, ...apoio)));
+
+const numeroTexto = (rotulo: string, valor: Filho): HTMLElement =>
+  h("div", {}, h("dt", {}, rotulo), h("dd", { class: "texto" }, valor));
 
 function noAno(p: Periodo, corte: Corte): HTMLElement {
   const ano = corte.ano;
@@ -129,6 +133,18 @@ const NOTA_DA_SOMA: Partial<Record<Ficha["origem_valor"], string>> = {
   assinatura: "É o valor na assinatura, conferido na ficha oficial.",
 };
 
+/** Obra lançada nos dois sistemas tem os pagamentos no registro que conta. */
+function numeroPago(d: Ficha & { execucao: Execucao }): Filho {
+  const outra = d.fora_das_somas;
+  const p = pagoDaFicha(d);
+  if (d.execucao.pago === null && outra?.codigo === "repetido" && outra.href && outra.numero) {
+    return numeroTexto(p.rotulo, link(outra.href, `Na obra ${outra.numero}`));
+  }
+  return d.execucao.pago === null ? numeroTexto(p.rotulo, p.valor) : numeroGrande(p.rotulo, p.valor, p.nota);
+}
+
+const comExecucao = (d: Ficha): d is Ficha & { execucao: Execucao } => d.execucao !== undefined;
+
 export function contrato(): void {
   abrirDados<Ficha>((d, corpo) => {
     const ata = d.tipo === "ata";
@@ -139,7 +155,7 @@ export function contrato(): void {
       ["Tipo", TIPOS[d.tipo]],
       ["Ramo", [link(`/contratos?ramo=${d.ramo_slug}`, d.ramo), h("small", {}, "Classificação automática pelo texto do contrato")]],
       ["Situação na fonte", d.situacao],
-      ["Assinatura", data(d.assinatura)],
+      ["Assinatura", [data(d.assinatura), h("small", {}, link(`/anos/${d.assinatura.slice(0, 4)}`, `Contratos assinados em ${d.assinatura.slice(0, 4)}`))]],
       ["Início", data(d.inicio)],
       ["Fim previsto", data(d.fim)],
       ["Fim atual", d.fim_atual !== d.fim ? data(d.fim_atual) : ""],
@@ -151,6 +167,9 @@ export function contrato(): void {
       ["Sistema de origem", d.sistema],
     ];
     const conferencia = d.fora_das_somas?.codigo === "em_conferencia";
+    const exato = (v: number | null): string => (v === null ? "Não informado" : reaisExatos(v));
+    // Aqui não dá para dizer quanto era na assinatura.
+    const incluiAlteracoes = d.leitura?.tipo === "original_alterado";
     const nota = conferencia ? "Valor publicado, em conferência" : undefined;
     trocar(corpo,
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
@@ -158,25 +177,28 @@ export function contrato(): void {
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
       d.leitura && h("p", { class: "observacao" }, `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `, h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`)),
       somaVariosAnos({ ...d, valor_original: naAssinatura(d) }) && h("p", { class: "observacao" },
-        `O valor ${d.origem_valor === "assinatura" ? "na assinatura" : "original"} é o da vigência de ${data(d.inicio)} a ${data(d.fim)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atual soma todo o período.`),
+        `O valor na assinatura é o da vigência de ${data(d.inicio)} a ${data(d.fim)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atual soma todo o período.`),
       h("dl", { class: "numeros" },
         ...(ata
-          ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas.")]
+          ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas."),
+            comExecucao(d) && numeroPago(d)]
           : [
-            numeroGrande("Valor original publicado", d.valor_original === null ? "Não informado" : reaisExatos(d.valor_original), nota ?? false),
-            numeroGrande("Valor atual", d.valor_atual === null ? "Não informado" : reaisExatos(d.valor_atual), nota ?? false),
-            naSoma(d) !== null && numeroGrande("Valor que entrou na soma", reaisExatos(naSoma(d) ?? 0),
-              NOTA_DA_SOMA[d.origem_valor]),
+            numeroGrande(incluiAlteracoes ? "Valor original publicado" : "Valor na assinatura", exato(naAssinatura(d)), nota ?? false),
+            numeroGrande("Valor atual", exato(d.valor_atual), nota ?? false),
             d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
               d.origem_valor === "assinatura" && "Do valor na assinatura até o atual. ",
-              d.diferenca > 0 && "Reúne prorrogações, reajustes e acréscimos.",
-              d.diferenca < 0 && "Na maioria dos casos é saldo não usado no encerramento."),
+              notaDaDiferenca(d)),
+            comExecucao(d) && numeroPago(d),
+            d.origem_valor === "assinatura" && numeroGrande("Valor original publicado", exato(d.valor_original), "Já inclui alterações feitas depois da assinatura."),
+            naSoma(d) !== null && numeroGrande("Valor que entrou na soma", reaisExatos(naSoma(d) ?? 0),
+              NOTA_DA_SOMA[d.origem_valor]),
           ])),
+      comExecucao(d) && secaoExecucao(d),
       h("section", { class: "bloco-pagina" },
         h("dl", { class: "ficha" }, ...linhas.filter(([, v]) => v !== "" && v !== null).flatMap(([t, v]) => [h("dt", {}, t), h("dd", {}, ...[v].flat())]))),
       outrosRegistros(d),
       h("p", { class: "observacao", style: "margin-top:28px" },
-        "Empenhos e pagamentos não estão neste site. ",
+        !comExecucao(d) && "Empenhos e pagamentos não estão neste site. ",
         h("a", { href: d.link_oficial }, d.detalhe_oficial ? "Ver este contrato no Portal da Transparência" : "Abrir a consulta de contratos do Portal da Transparência"),
         d.detalhe_oficial ? "." : d.texto_omitido ? ". O link não leva a este contrato, para proteger a identidade da pessoa atendida."
           : `. O link direto para obras não está disponível: procure pelo número ${d.numero}.`));
