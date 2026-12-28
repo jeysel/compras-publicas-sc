@@ -34,9 +34,9 @@ Depende da T3. Vai em outro PR.
 Nível: médio.
 Caminhos: `api/`, `web/`.
 Aceite:
-- [ ] Testes da API e do site sem falha, computador e 390 px, tema claro e escuro.
-- [ ] A API publicada funciona com as tabelas novas.
-- [ ] Telas iguais a um cálculo feito direto nos arquivos de origem.
+- [x] Testes da API e do site sem falha, computador e 390 px, tema claro e escuro.
+- [x] A API publicada funciona com as tabelas novas.
+- [x] Telas iguais a um cálculo feito direto nos arquivos de origem.
 
 ### T5 — Parada para revisão
 Nível: baixo.
