@@ -16,13 +16,13 @@ var raizValida = regexp.MustCompile(`^\d{8}$`)
 
 func (s *Store) orgaosDoAno(ctx context.Context, ano int) ([]OrgaoLinha, error) {
 	return guardado(ctx, s, fmt.Sprintf("orgaos-%d", ano), func(ctx context.Context) ([]OrgaoLinha, error) {
-		sql := `select o.nm_orgao, coalesce(o.sigla_orgao, ''), o.slug_orgao, coalesce(o.fl_ativo, false),
+		sql := `select o.nm_orgao_lista, o.nm_orgao, coalesce(o.sigla_orgao, ''), o.slug_orgao, coalesce(o.fl_ativo, false),
     coalesce(to_char(o.dt_ultimo_contrato, 'YYYY-MM-DD'), ''),
     coalesce(a.qt_contratos, 0), coalesce(a.vl_original, 0)::float8, a.vl_mediana::float8, a.vl_maior_contrato::float8,
     coalesce(a.nu_maior_contrato, ''), coalesce(a.slug_maior_contrato, '')
 from marts.mart_orgao as o
 left join marts.mart_orgao_ano as a on a.cod_unidade_gestora = o.cod_unidade_gestora and a.ano = $1
-order by a.vl_original desc nulls last, o.nm_orgao, o.cod_unidade_gestora`
+order by a.vl_original desc nulls last, o.nm_orgao_lista`
 		args := []any{ano}
 		if ano == 0 {
 			args = nil
@@ -35,14 +35,14 @@ order by a.vl_original desc nulls last, o.nm_orgao, o.cod_unidade_gestora`
     from marts.mart_contrato as c where ` + naSoma + `
     order by c.cod_unidade_gestora, c.vl_original desc nulls last, c.nu_contrato
 )
-select o.nm_orgao, coalesce(o.sigla_orgao, ''), o.slug_orgao, coalesce(o.fl_ativo, false),
+select o.nm_orgao_lista, o.nm_orgao, coalesce(o.sigla_orgao, ''), o.slug_orgao, coalesce(o.fl_ativo, false),
     coalesce(to_char(o.dt_ultimo_contrato, 'YYYY-MM-DD'), ''),
     coalesce(t.qt, 0), coalesce(t.vl, 0)::float8, t.mediana::float8, m.vl_original::float8,
     coalesce(m.nu_contrato, ''), coalesce(m.slug_contrato, '')
 from marts.mart_orgao as o
 left join t on t.cod_unidade_gestora = o.cod_unidade_gestora
 left join maiores as m on m.cod_unidade_gestora = o.cod_unidade_gestora
-order by t.vl desc nulls last, o.nm_orgao, o.cod_unidade_gestora`
+order by t.vl desc nulls last, o.nm_orgao_lista`
 		}
 		rows, err := s.pool.Query(ctx, sql, args...)
 		if err != nil {
@@ -50,12 +50,12 @@ order by t.vl desc nulls last, o.nm_orgao, o.cod_unidade_gestora`
 		}
 		return pgx.CollectRows(rows, func(row pgx.CollectableRow) (OrgaoLinha, error) {
 			var o OrgaoLinha
-			var slug string
-			err := row.Scan(&o.Nome, &o.Sigla, &o.Slug, &o.Ativo, &o.Ultimo, &o.Contratos, &o.Valor, &o.Mediana, &o.Maior, &o.MaiorNum, &slug)
+			var nome, slug string
+			err := row.Scan(&o.Nome, &nome, &o.Sigla, &o.Slug, &o.Ativo, &o.Ultimo, &o.Contratos, &o.Valor, &o.Mediana, &o.Maior, &o.MaiorNum, &slug)
 			if slug != "" {
 				o.MaiorHref = hrefContrato(o.Slug, slug)
 			}
-			_, o.Frase = NomeOrgao(o.Nome)
+			_, o.Frase = NomeOrgao(nome)
 			return o, err
 		})
 	})
@@ -142,11 +142,12 @@ func (s *Store) OrgaoResumo(ctx context.Context, slug string) (OrgaoResumo, erro
 	}
 	out := OrgaoResumo{Corte: corte, Slug: slug}
 	var cod string
-	err = s.pool.QueryRow(ctx, `select cod_unidade_gestora, nm_orgao, coalesce(sigla_orgao, ''), coalesce(fl_ativo, false),
+	err = s.pool.QueryRow(ctx, `select cod_unidade_gestora, nm_orgao_lista, coalesce(sigla_orgao, ''), coalesce(fl_ativo, false),
     coalesce(to_char(dt_primeiro_contrato, 'YYYY-MM-DD'), ''), coalesce(to_char(dt_ultimo_contrato, 'YYYY-MM-DD'), ''),
-    qt_contratos, coalesce(vl_original, 0)::float8
-from marts.mart_orgao where slug_orgao = $1`, slug).
-		Scan(&cod, &out.Nome, &out.Sigla, &out.Ativo, &out.Primeiro, &out.Ultimo, &out.Contratos, &out.Valor)
+    qt_contratos, coalesce(vl_original, 0)::float8,
+    (select count(*) from marts.mart_contrato as c where c.cod_unidade_gestora = o.cod_unidade_gestora and `+foraDaSoma+`)
+from marts.mart_orgao as o where slug_orgao = $1`, slug).
+		Scan(&cod, &out.Nome, &out.Sigla, &out.Ativo, &out.Primeiro, &out.Ultimo, &out.Contratos, &out.Valor, &out.Fora)
 	if err != nil {
 		return out, err
 	}
@@ -269,9 +270,13 @@ func (s *Store) FornecedorResumo(ctx context.Context, raiz string) (FornecedorRe
 	}
 	out := FornecedorResumo{Corte: corte, RaizCNPJ: raiz}
 	err = s.pool.QueryRow(ctx, `select nm_fornecedor, qt_estabelecimentos, qt_registros, qt_contratos, coalesce(vl_original, 0)::float8,
-    coalesce(to_char(dt_primeira_assinatura, 'YYYY-MM-DD'), ''), coalesce(to_char(dt_ultima_assinatura, 'YYYY-MM-DD'), ''), qt_orgaos
+    coalesce(to_char(dt_primeira_assinatura, 'YYYY-MM-DD'), ''), coalesce(to_char(dt_ultima_assinatura, 'YYYY-MM-DD'), ''), qt_orgaos,
+    (select count(*) from marts.mart_contrato as c where c.cod_fornecedor = $1 and `+foraDaSoma+`),
+    array(select n.nm_contratado from marts.mart_fornecedor_outro_nome as n where n.cod_fornecedor = $1
+        order by n.qt_registros desc, n.nm_contratado)
 from marts.mart_fornecedor where raiz_cnpj = $1 and cod_fornecedor = $1`, raiz).
-		Scan(&out.Nome, &out.Estabelecimentos, &out.Registros, &out.Contratos, &out.Valor, &out.Primeiro, &out.Ultimo, &out.QtOrgaos)
+		Scan(&out.Nome, &out.Estabelecimentos, &out.Registros, &out.Contratos, &out.Valor, &out.Primeiro, &out.Ultimo, &out.QtOrgaos,
+			&out.Fora, &out.OutrosNomes)
 	if err != nil {
 		return out, err
 	}
@@ -284,8 +289,9 @@ from marts.mart_fornecedor where raiz_cnpj = $1 and cod_fornecedor = $1`, raiz).
 	if out.Anos, err = s.anosDe(ctx, dele, raiz); err != nil {
 		return out, err
 	}
-	rows, err := s.pool.Query(ctx, `select max(c.nm_orgao), max(c.slug_orgao), count(*), coalesce(sum(c.vl_original), 0)::float8
+	rows, err := s.pool.Query(ctx, `select max(o.nm_orgao_lista), max(c.slug_orgao), count(*), coalesce(sum(c.vl_original), 0)::float8
 from marts.mart_contrato as c
+inner join marts.mart_orgao as o on o.cod_unidade_gestora = c.cod_unidade_gestora
 where `+naSoma+` and `+dele+`
 group by c.cod_unidade_gestora
 order by sum(c.vl_original) desc nulls last, c.cod_unidade_gestora

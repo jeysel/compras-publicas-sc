@@ -4,7 +4,7 @@ import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
 import { comparacao, rumo } from "../frases.ts";
 import { completarAnos, graficoAnual } from "../partes/anual.ts";
-import { motivo, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
+import { foraDaSoma, motivo, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { lista } from "../partes/tabela.ts";
 import type { Ano, Corte, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
@@ -38,6 +38,8 @@ function noAno(p: Periodo, corte: Corte): HTMLElement {
   return numeroGrande(`Contratado em ${ano}`, reais(p.valor), base, antes);
 }
 
+const listaDeNomes = new Intl.ListFormat("pt-BR");
+
 const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Título do gráfico: o ano de maior valor, quando há o que comparar. */
@@ -47,6 +49,10 @@ function tituloDoPico(anos: readonly Ano[], corte: Corte): string {
   const pico = todos.reduce((m, a) => (soma(a) > soma(m) ? a : m), todos[0]!);
   return anos.length < 2 || soma(pico) <= 0 ? "Valor contratado por ano" : `O maior valor foi em ${pico.ano}: ${reais(soma(pico))}`;
 }
+
+/** Quantos registros ficam fora, com o caminho para vê-los já filtrados. */
+const notaFora = (fora: number, filtros: Record<string, string>): Filho =>
+  fora > 0 && h("p", { class: "nota", style: "margin-top:14px" }, `${contar(fora, "outro registro fica", "outros registros ficam")} fora das somas. `, link(foraDaSoma(filtros), "Ver quais e por quê"));
 
 const secao = (titulo: string, ...filhos: Filho[]): HTMLElement => h("section", { class: "bloco-pagina" }, titulo !== "" && h("h2", {}, titulo), ...filhos);
 
@@ -61,6 +67,7 @@ export function orgao(): void {
         d.mediana_no_ano !== null && numeroGrande("Contrato típico do ano", reais(d.mediana_no_ano), "Mediana: metade dos contratos vale menos, metade vale mais."),
         d.maior_contrato && numeroGrande("Maior contrato desde 2016", reais(d.maior_contrato.valor_original ?? 0),
           link(d.maior_contrato.href, d.maior_contrato.numero), `, com ${d.maior_contrato.fornecedor}, em ${data(d.maior_contrato.assinatura)}.`)),
+      notaFora(d.fora_da_soma, { orgao: d.slug }),
       d.anos.length > 0 && secao("", graficoAnual(tituloDoPico(d.anos, d.corte), d.anos, d.corte)),
       d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
       d.recentes.length > 0 && secao("Contratos recentes",
@@ -75,14 +82,15 @@ export function fornecedor(): void {
       ? `Esta página junta matriz e filiais: são ${numero(d.estabelecimentos)} CNPJs com a raiz ${raizCNPJ(d.raiz_cnpj)}.`
       : `Esta página junta matriz e filiais pela raiz do CNPJ, ${raizCNPJ(d.raiz_cnpj)}. Nos dados há um CNPJ só.`;
     trocar(achar("apoio"), filiais, d.empresa_publica_estadual && h("span", { class: "marca-estado" }, "empresa pública estadual"));
-    const fora = d.registros - d.contratos;
+    const nomes = listaDeNomes.format(d.outros_nomes.map((n) => `"${n}"`));
     trocar(corpo,
+      nomes !== "" && h("p", { class: "observacao" }, `A fonte também publica contratos com esta raiz de CNPJ em nome de ${nomes}. Pode ser troca de razão social ou engano no cadastro. O site soma pelo CNPJ e mostra o nome como veio.`),
       h("dl", { class: "numeros" },
         numeroGrande("Total desde 2016", reais(d.valor), contar(d.contratos, "contrato", "contratos"),
           d.primeiro_contrato !== "" && `, o primeiro em ${data(d.primeiro_contrato)}`, "."),
         noAno(d.no_ano, d.corte),
         numeroGrande("Órgãos compradores", numero(d.qt_orgaos))),
-      fora > 0 && h("p", { class: "nota", style: "margin-top:14px" }, `${contar(fora, "outro registro fica", "outros registros ficam")} fora das somas, como atas e repetidos. `, link("/metodologia#fora-da-conta", "O que sai da conta")),
+      notaFora(d.fora_da_soma, { fornecedor: d.raiz_cnpj }),
       d.orgaos.length > 0 && secao("Para quais órgãos vende", lista("Os maiores compradores, por valor na assinatura", [
         { titulo: "Órgão", papel: "principal", celula: (o) => [link(`/orgaos/${o.slug}`, o.nome), h("span", { class: "sub so-estreito" }, contar(o.contratos, "contrato", "contratos"))] },
         { titulo: "Contratos", papel: "valor-apoio", celula: (o) => numero(o.contratos) },

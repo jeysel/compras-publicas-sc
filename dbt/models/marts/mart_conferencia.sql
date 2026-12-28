@@ -5,6 +5,7 @@
 -- A chave é "unidade gestora|número" para contrato e a raiz do CNPJ para
 -- fornecedor. Um destaque só exibe a conferência quando a chave é a mesma: se o
 -- contrato em destaque mudar, a conferência antiga não aparece no lugar.
+-- A exceção de valor some daqui quando a fonte muda o registro (fl_reconferir).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 select
@@ -44,9 +45,13 @@ union all
 
 select
     'valor_excluido' as tipo,
-    cod_unidade_gestora || '|' || nu_contrato as chave,
-    motivo as texto,
-    fonte,
+    excecao.cod_unidade_gestora || '|' || excecao.nu_contrato as chave,
+    excecao.motivo as texto,
+    excecao.fonte,
     null as url_fonte,
-    dt_conferencia
-from {{ ref('stg_excecao_valor') }}
+    excecao.dt_conferencia
+from {{ ref('stg_excecao_valor') }} as excecao
+left join {{ ref('mart_contrato') }} as contratos
+    on excecao.cod_unidade_gestora = contratos.cod_unidade_gestora
+    and excecao.nu_contrato = contratos.nu_contrato
+where not coalesce(contratos.fl_reconferir, false)

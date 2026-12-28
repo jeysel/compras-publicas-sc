@@ -104,6 +104,30 @@ models:
           Não corrige o valor, só sinaliza — decisão de tratamento (excluir de
           agregação, corrigir por heurística) fica com quem consome a coluna.
 
+      - name: fl_reconferir
+        description: >
+          O valor ou a situação mudou na fonte depois da conferência: a exceção
+          de stg_excecao_valor deixou de valer e o registro pede nova conferência
+        tests:
+          - not_null
+
+      - name: fl_em_edicao
+        description: "Registro ainda em edição na fonte (spec 053); nunca em ata"
+        tests:
+          - not_null
+
+      - name: fl_sem_execucao
+        description: >
+          Encerrado ou rescindido com valor atual de até
+          var('valor_sem_execucao_max') (spec 053); nunca em ata
+        tests:
+          - not_null
+
+      - name: fl_teste
+        description: "Resumo e objeto trazem só a palavra teste"
+        tests:
+          - not_null
+
       - name: fl_pessoa_fisica
         description: "O fornecedor é pessoa física: fica fora de páginas e rankings de fornecedor"
         tests:
@@ -181,7 +205,8 @@ models:
   - name: stg_excecao_valor
     description: >
       Contratos com valor conferido um a um e considerado errado na fonte, com
-      motivo, fonte e data (specs 021 e 051). Entram em fl_valor_suspeito.
+      motivo, fonte e data (specs 021 e 051). Entram em fl_valor_suspeito enquanto
+      a fonte publicar os valores e a situação do dia da conferência (spec 053).
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -372,7 +397,7 @@ unit_tests:
           - {cdunidadegestora: "1", nucontrato: "CT-00001/2024/XYZ-Inativo", dtassinatura: "2024-01-01", idcontratado: "EX123", vloriginal: 10, vlatual: 10}
       - input: ref('stg_excecao_valor')
         rows:
-          - {cod_unidade_gestora: "2", nu_contrato: "2024CT000003"}
+          - {cod_unidade_gestora: "2", nu_contrato: "2024CT000003", vl_original_conferido: 10, vl_atual_conferido: 10, ds_situacao_conferida: null}
       - input: ref('stg_codigo_pessoa_fisica')
         rows: []
     expect:
@@ -382,3 +407,81 @@ unit_tests:
         - {cod_unidade_gestora: "1", nu_contrato: "2024CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, raiz_cnpj: null, fl_valor_suspeito: false}
         - {cod_unidade_gestora: "2", nu_contrato: "2024CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, raiz_cnpj: null, fl_valor_suspeito: true}
         - {cod_unidade_gestora: "1", nu_contrato: "CT-00001/2024/XYZ-Inativo", sistema_origem: "SICOP", tipo_instrumento: "obra", fl_inativo: true, raiz_cnpj: null, fl_valor_suspeito: false}
+
+  - name: stg_contratos_excecao_acompanha_a_fonte
+    description: >
+      A exceção vale enquanto a fonte publica o que foi conferido. Se muda, cai:
+      o valor corrigido volta às somas e o que segue errado fica nas regras
+      automáticas. Nos dois casos o registro pede nova conferência.
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {cdunidadegestora: "1", nucontrato: "2024CT000001", dtassinatura: "2024-01-01", idcontratado: "1", vloriginal: 5000000000, vlatual: 5000000000, situacao: "Encerrado"}
+          - {cdunidadegestora: "1", nucontrato: "2024CT000002", dtassinatura: "2024-01-01", idcontratado: "1", vloriginal: 50000, vlatual: 50000, situacao: "Encerrado"}
+          - {cdunidadegestora: "1", nucontrato: "2024CT000003", dtassinatura: "2024-01-01", idcontratado: "1", vloriginal: 5000000000, vlatual: 50000, situacao: "Encerrado"}
+          - {cdunidadegestora: "1", nucontrato: "2024CT000004", dtassinatura: "2024-01-01", idcontratado: "1", vloriginal: 60000, vlatual: 60000, situacao: "Vencido"}
+      - input: ref('stg_excecao_valor')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2024CT000001", vl_original_conferido: 5000000000, vl_atual_conferido: 5000000000, ds_situacao_conferida: "Encerrado"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2024CT000002", vl_original_conferido: 5000000000, vl_atual_conferido: 5000000000, ds_situacao_conferida: "Encerrado"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2024CT000003", vl_original_conferido: 5000000000, vl_atual_conferido: 5000000000, ds_situacao_conferida: "Encerrado"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2024CT000004", vl_original_conferido: 60000, vl_atual_conferido: 60000, ds_situacao_conferida: "Encerrado"}
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows: []
+    expect:
+      rows:
+        - {nu_contrato: "2024CT000001", fl_valor_suspeito: true, fl_reconferir: false}
+        - {nu_contrato: "2024CT000002", fl_valor_suspeito: false, fl_reconferir: true}
+        - {nu_contrato: "2024CT000003", fl_valor_suspeito: true, fl_reconferir: true}
+        - {nu_contrato: "2024CT000004", fl_valor_suspeito: false, fl_reconferir: true}
+
+  - name: stg_contratos_registro_sem_contrato
+    description: "Em edição, encerrado sem execução e teste; ata e teste de laboratório ficam fora da marca."
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {nucontrato: "2024CT000001", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Obra", objeto: "Obra", vloriginal: 100, vlatual: 100, situacao: "Em edição", detipodocumentolegal: "Contrato"}
+          - {nucontrato: "2024CT000002", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Obra", objeto: "Obra", vloriginal: 100, vlatual: 1, situacao: "Encerrado", detipodocumentolegal: "Contrato"}
+          - {nucontrato: "2024CT000003", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Obra", objeto: "Obra", vloriginal: 100, vlatual: 0, situacao: "Rescindido", detipodocumentolegal: null}
+          - {nucontrato: "2024CT000004", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Obra", objeto: "Obra", vloriginal: 100, vlatual: 1.01, situacao: "Encerrado", detipodocumentolegal: "Contrato"}
+          - {nucontrato: "2024CT000005", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Obra", objeto: "Obra", vloriginal: 100, vlatual: 0, situacao: "Vencido", detipodocumentolegal: "Contrato"}
+          - {nucontrato: "2024CT000006", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Obra", objeto: "Obra", vloriginal: 100, vlatual: 0, situacao: "Encerrado", detipodocumentolegal: "Ata de Registro de Preço"}
+          - {nucontrato: "2024CT000007", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Obra", objeto: "Obra", vloriginal: 100, vlatual: 100, situacao: "Em edição", detipodocumentolegal: "Ata de Registro de Preço"}
+          - {nucontrato: "2024CT000008", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "TESTE", objeto: "teste ", vloriginal: 3, vlatual: 3, situacao: "Vencido", detipodocumentolegal: "Contrato"}
+          - {nucontrato: "2024CT000009", dtassinatura: "2024-01-01", idcontratado: "1", resumo: "Teste", objeto: "Teste de covid", vloriginal: 3, vlatual: 3, situacao: "Vencido", detipodocumentolegal: "Contrato"}
+      - input: ref('stg_excecao_valor')
+        rows: []
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows: []
+    expect:
+      rows:
+        - {nu_contrato: "2024CT000001", fl_em_edicao: true, fl_sem_execucao: false, fl_teste: false}
+        - {nu_contrato: "2024CT000002", fl_em_edicao: false, fl_sem_execucao: true, fl_teste: false}
+        - {nu_contrato: "2024CT000003", fl_em_edicao: false, fl_sem_execucao: true, fl_teste: false}
+        - {nu_contrato: "2024CT000004", fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+        - {nu_contrato: "2024CT000005", fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+        - {nu_contrato: "2024CT000006", fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+        - {nu_contrato: "2024CT000007", fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+        - {nu_contrato: "2024CT000008", fl_em_edicao: false, fl_sem_execucao: false, fl_teste: true}
+        - {nu_contrato: "2024CT000009", fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+
+  - name: stg_contratos_troca_interrogacao
+    description: "O sinal que a fonte trocou por ¿ volta como travessão, aspas ou apóstrofo."
+    model: stg_contratos
+    given:
+      - input: source('raw', 'contratos')
+        rows:
+          - {nucontrato: "1", dtassinatura: "2024-01-01", idcontratado: "1", contratado: "EMPRESA LTDA ¿ ME", resumo: "Ponte D¿Ávila", objeto: "Obra ¿ trecho 1 ¿ lote 2"}
+          - {nucontrato: "2", dtassinatura: "2024-01-01", idcontratado: "1", contratado: "EMPRESA", resumo: "Escola ¿Dom Exemplo¿, em Exemplo", objeto: "Reforma do prédio ¿"}
+          - {nucontrato: "3", dtassinatura: "2024-01-01", idcontratado: "1", contratado: "EMPRESA", resumo: "Lote 1¿Lote 2", objeto: "Sem troca"}
+      - input: ref('stg_excecao_valor')
+        rows: []
+      - input: ref('stg_codigo_pessoa_fisica')
+        rows: []
+    expect:
+      rows:
+        - {nu_contrato: "1", nm_contratado: "EMPRESA LTDA – ME", ds_resumo: "Ponte D’Ávila", ds_objeto: "Obra – trecho 1 – lote 2"}
+        - {nu_contrato: "2", nm_contratado: "EMPRESA", ds_resumo: "Escola “Dom Exemplo”, em Exemplo", ds_objeto: "Reforma do prédio"}
+        - {nu_contrato: "3", nm_contratado: "EMPRESA", ds_resumo: "Lote 1 – Lote 2", ds_objeto: "Sem troca"}

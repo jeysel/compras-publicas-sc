@@ -1,25 +1,27 @@
 import { pedir, umPorVez } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, numero, reaisPorExtenso, reais } from "../formato.ts";
-import { nomeFornecedor, tabelaContratos, type Visao } from "../partes/contratos.ts";
+import { foraDaSoma, MOTIVOS, nomeFornecedor, tabelaContratos, type Visao } from "../partes/contratos.ts";
 import { carregando, falha, limpar, vazio } from "../partes/estados.ts";
 import { paginar } from "../partes/paginas.ts";
 import type { Filtros, ListaContratos } from "../tipos.ts";
 import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
 
-const CHAVES = ["aba", "q", "ramo", "orgao", "ano", "tipo", "fornecedor", "ordenar", "pagina"] as const;
+const CHAVES = ["aba", "motivo", "q", "ramo", "orgao", "ano", "tipo", "fornecedor", "ordenar", "pagina"] as const;
 const PADRAO: Estado = { aba: "todos" };
-const ABAS = ["todos", "aumentos", "reducoes"] as const;
+const ABAS = ["todos", "aumentos", "reducoes", "fora-da-soma"] as const;
 
 const TEXTOS: Record<string, string> = {
-  aumentos: "A diferença reúne prorrogações, reajustes e acréscimos. A fonte não separa um do outro no arquivo aberto.",
+  aumentos: "A diferença reúne prorrogações, reajustes e acréscimos. A fonte não separa um do outro no arquivo aberto. Em alguns contratos, o valor na assinatura cobre só o primeiro período, e o valor atual soma todos.",
   reducoes: "Na maioria dos casos é saldo não usado no encerramento, não corte do contrato.",
+  "fora-da-soma": "Registros que a fonte publica, mas que não somamos. Estar aqui não indica irregularidade: em geral é cadastro incompleto, repetido ou com valor a confirmar.",
 };
 
 const ORDENS: Record<string, [string, string][]> = {
   todos: [["", "Mais recentes"], ["antigos", "Mais antigos"], ["maior", "Maior valor"], ["menor", "Menor valor"]],
   aumentos: [["", "Maior aumento"], ["recentes", "Mais recentes"], ["maior", "Maior valor na assinatura"]],
   reducoes: [["", "Maior redução"], ["recentes", "Mais recentes"], ["maior", "Maior valor na assinatura"]],
+  "fora-da-soma": [["", "Maior valor"], ["menor", "Menor valor"], ["recentes", "Mais recentes"], ["antigos", "Mais antigos"]],
 };
 
 function resumoDoRamo(d: ListaContratos): void {
@@ -41,23 +43,39 @@ function resumoDoRamo(d: ListaContratos): void {
       h("ol", {}, ...r.fornecedores.map((f) => h("li", {}, h("span", {}, nomeFornecedor(f.nome, f.raiz_cnpj)), h("span", {}, reais(f.valor)))))));
 }
 
-function contagem(d: ListaContratos, visao: Visao): Filho[] {
+/** Todos os motivos, com quantos registros cada um tem com os outros filtros. */
+function preencherMotivos(d: ListaContratos, atual: string): void {
+  const total = (d.motivos ?? []).reduce((s, m) => s + m.registros, 0);
+  const qt = (codigo: string): number => d.motivos?.find((m) => m.codigo === codigo)?.registros ?? 0;
+  const sel = achar<HTMLSelectElement>("motivo");
+  sel.replaceChildren(
+    h("option", { value: "" }, `Todos (${numero(total)})`),
+    ...Object.entries(MOTIVOS).map(([codigo, nome]) => h("option", { value: codigo }, `${nome} (${numero(qt(codigo))})`)));
+  sel.value = atual;
+}
+
+function contagem(d: ListaContratos, visao: Visao, estado: Estado): Filho[] {
   const t = d.total;
   if (t.registros === 0) return [];
   if (visao === "aumentos" || visao === "reducoes") {
     return [`${contar(t.contratos, "contrato", "contratos")}, com diferença somada de ${comSinal(t.diferenca)}. Na assinatura, valiam ${reaisPorExtenso(t.valor)}.`];
   }
-  const fora = t.registros - t.contratos;
+  if (visao === "fora-da-soma") return [`${contar(t.registros, "registro", "registros")} fora da soma, com o motivo em cada um.`];
   const oque = visao === "atas"
     ? `${contar(t.contratos, "ata", "atas")}, com limite somado de ${reaisPorExtenso(t.valor)}.`
     : `${contar(t.contratos, "contrato", "contratos")}, somando ${reaisPorExtenso(t.valor)} na assinatura.`;
-  return fora === 0 ? [oque] : [oque, " ",
-    h("span", { class: "nota" }, `A lista tem mais ${contar(fora, "registro", "registros")} fora da soma, com o motivo em cada um. `, link("/metodologia#fora-da-conta", "Por quê"))];
+  const depois = t.registros - t.contratos - t.fora_da_soma;
+  const { q, ramo, orgao, ano, tipo, fornecedor } = estado;
+  return [oque,
+    t.fora_da_soma > 0 && h("span", { class: "nota" }, ` A lista tem mais ${contar(t.fora_da_soma, "registro", "registros")} fora da soma, com o motivo em cada um. `,
+      link(foraDaSoma({ q, ramo, orgao, ano, tipo, fornecedor }), "Por quê"), "."),
+    depois > 0 && h("span", { class: "nota" }, ` Outros ${contar(depois, "registro não entra", "registros não entram")} na soma, com o motivo em cada um. `,
+      link("/metodologia#fora-da-conta", "Entenda"), ".")];
 }
 
 export function iniciar(): void {
   const form = achar<HTMLFormElement>("filtros");
-  const campos = ["ramo", "orgao", "ano", "tipo", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
+  const campos = ["motivo", "ramo", "orgao", "ano", "tipo", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
   const q = achar<HTMLInputElement>("q");
   const abas = ABAS.map((a) => achar<HTMLButtonElement>(`aba-${a}`));
   const aviso = achar("estado");
@@ -68,6 +86,7 @@ export function iniciar(): void {
   function ler(): Estado {
     const e = lerBusca(window.location.search, CHAVES, PADRAO);
     if (!(ABAS as readonly string[]).includes(e.aba ?? "")) e.aba = "todos";
+    if (e.aba !== "fora-da-soma") e.motivo = "";
     return e;
   }
 
@@ -82,6 +101,7 @@ export function iniciar(): void {
     });
     achar("painel").setAttribute("aria-labelledby", `aba-${aba()}`);
     const texto = achar("texto-aba");
+    achar("campo-motivo").hidden = aba() !== "fora-da-soma";
     texto.hidden = TEXTOS[aba()] === undefined;
     texto.textContent = TEXTOS[aba()] ?? "";
     achar("ordenar").replaceChildren(...(ORDENS[aba()] ?? []).map(([v, t]) => h("option", { value: v }, t)));
@@ -89,7 +109,7 @@ export function iniciar(): void {
     if (ata) ata.hidden = ata.disabled = aba() !== "todos";
     for (const c of campos) c.value = estado[c.id] ?? "";
     if (document.activeElement !== q) q.value = estado.q ?? "";
-    const ativos = ["q", "ramo", "orgao", "ano", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
+    const ativos = ["motivo", "q", "ramo", "orgao", "ano", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
     achar("abrir-filtros").textContent = ativos === 0 ? "Filtros" : `Filtros (${ativos})`;
     achar<HTMLButtonElement>("limpar").disabled = ativos === 0 && (estado.ordenar ?? "") === "";
   };
@@ -105,7 +125,8 @@ export function iniciar(): void {
       limpar(aviso);
       tabela.classList.remove("carregando");
       const visao: Visao = aba() === "todos" ? (estado.tipo === "ata" ? "atas" : "todos") : (aba() as Visao);
-      trocar(achar("contagem"), ...contagem(d, visao));
+      trocar(achar("contagem"), ...contagem(d, visao, estado));
+      if (visao === "fora-da-soma") preencherMotivos(d, estado.motivo ?? "");
       achar("csv").textContent = d.total.registros > 50_000 ? "Baixar CSV (primeiras 50 mil linhas)" : "Baixar CSV";
       resumoDoRamo(d);
       paginar(achar("paginas"), d.pagina, d.por_pagina, d.total.registros, (n) => {
@@ -137,7 +158,7 @@ export function iniciar(): void {
   };
 
   abas.forEach((b, i) => {
-    b.addEventListener("click", () => ir({ aba: b.dataset.aba ?? "todos", ordenar: "", ...(b.dataset.aba !== "todos" && estado.tipo === "ata" ? { tipo: "" } : {}) }));
+    b.addEventListener("click", () => ir({ aba: b.dataset.aba ?? "todos", motivo: "", ordenar: "", ...(b.dataset.aba !== "todos" && estado.tipo === "ata" ? { tipo: "" } : {}) }));
     b.addEventListener("keydown", (e) => {
       const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (passo === 0) return;
@@ -160,7 +181,7 @@ export function iniciar(): void {
   });
   achar("limpar").addEventListener("click", () => {
     q.value = "";
-    ir({ q: "", ramo: "", orgao: "", ano: "", tipo: "", fornecedor: "", ordenar: "" });
+    ir({ motivo: "", q: "", ramo: "", orgao: "", ano: "", tipo: "", fornecedor: "", ordenar: "" });
   });
   achar("abrir-filtros").addEventListener("click", (e) => {
     const aberto = form.classList.toggle("aberto");

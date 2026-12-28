@@ -7,7 +7,7 @@
 -- resultado traz só tabela, coluna, sinal e contagem.
 
 {% set campos = [
-    ('mart_contrato', ['ds_resumo', 'ds_objeto', 'nm_local_execucao', 'texto_busca', 'nu_processo', 'nu_edital']),
+    ('mart_contrato', ['ds_resumo', 'ds_objeto', 'ds_titulo', 'nm_local_execucao', 'texto_busca', 'nu_processo', 'nu_edital']),
     ('fct_contratos', ['ds_objeto', 'nm_local_execucao']),
     ('fct_contratos_ramo', ['ds_objeto']),
 ] %}

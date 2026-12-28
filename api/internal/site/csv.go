@@ -273,15 +273,15 @@ func linhaContrato(rows pgx.Rows, e *escritorCSV) error {
 		pessoa, omitido                                             bool
 	)
 	if err := rows.Scan(&slugO, &slugC, &numero, &ug, &gestao, &orgao, &fornecedor, &raiz, &pessoa, &objeto, &ramo, &slugRamo,
-		&tipo, &assinatura, &original, &atual, &diferenca, &limite, &m.inativo, &m.repetido, &m.recadastrado, &m.valor, &m.depois,
-		&m.outroNumero, &m.outroSlug, &m.conferencia, &m.regra, &omitido, &situacao, &sistema); err != nil {
+		&tipo, &assinatura, &original, &atual, &diferenca, &limite,
+		&m.codigo, &m.outroNumero, &m.outroOrgao, &m.outroSlug, &m.conferencia, &m.regra, &omitido, &situacao, &sistema); err != nil {
 		return err
 	}
 	if pessoa {
 		fornecedor, raiz = "Pessoa física", ""
 	}
 	entra, texto := "sim", ""
-	if fora := m.motivo(slugO, tipo); fora != nil {
+	if fora := m.motivo(); fora != nil {
 		entra, texto = "não", fora.Texto
 	}
 	link, _ := linkOficial(omitido, tipo, numero, ug, gestao)

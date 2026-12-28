@@ -7,6 +7,8 @@
 -- mart_orgao.sql
 -- Um órgão por linha, com nome único e endereço fixo (spec 051). Está ativo quem
 -- assinou algum contrato nos 24 meses anteriores ao corte.
+-- O mesmo órgão pode ter mudado de código: em lista e filtro, o nome repetido leva
+-- os anos em que o código foi usado e, se ainda houver empate, o próprio código.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 with registros as (
@@ -15,7 +17,8 @@ with registros as (
         cod_unidade_gestora,
         count(*) as qt_registros,
         min(dt_assinatura) as dt_primeiro_contrato,
-        max(dt_assinatura) as dt_ultimo_contrato
+        max(dt_assinatura) as dt_ultimo_contrato,
+        concat_ws(' a ', min(ano_assinatura), nullif(max(ano_assinatura), min(ano_assinatura))) as periodo
     from {{ ref('mart_contrato') }}
     group by cod_unidade_gestora
 
@@ -35,6 +38,12 @@ totais as (
 select
     orgaos.cod_unidade_gestora,
     orgaos.nm_orgao,
+    orgaos.nm_orgao || case
+        when count(*) over (partition by orgaos.nm_orgao) = 1 then ''
+        when count(*) over (partition by orgaos.nm_orgao, registros.periodo) = 1
+            then ' (' || registros.periodo || ')'
+        else ' (' || registros.periodo || ', código ' || orgaos.cod_unidade_gestora || ')'
+    end as nm_orgao_lista,
     orgaos.sigla_orgao,
     orgaos.slug_orgao,
     registros.dt_ultimo_contrato > (corte.dt_corte - interval '24 months')::date as fl_ativo,

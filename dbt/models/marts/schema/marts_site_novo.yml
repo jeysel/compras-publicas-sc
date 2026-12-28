@@ -53,7 +53,29 @@ models:
       - name: vl_diferenca
         description: "Quanto o valor mudou desde a assinatura; nulo em ata, valor suspeito e recadastro"
       - name: fl_conta_no_total
-        description: "Entra nas somas: não é ata, inativo, repetido, recadastro nem valor suspeito"
+        description: "Entra nas somas: não é ata e não tem motivo_fora"
+        tests: [not_null]
+      - name: motivo_fora
+        description: >
+          Por que o registro não conta (spec 053), um motivo só, nesta ordem:
+          inativo, repetido, recadastro, em_conferencia, teste, em_edicao,
+          sem_execucao. Nulo no que conta e em ata
+        tests:
+          - accepted_values:
+              arguments:
+                values: [inativo, repetido, recadastro, em_conferencia, teste, em_edicao, sem_execucao]
+      - name: ds_titulo
+        description: "Título de lista e ficha: o resumo ou, se ele não diz o que foi contratado, o objeto"
+      - name: cod_unidade_gestora_outro_sistema
+        description: "Unidade gestora do registro repetido no SICOP; pode ser outra"
+      - name: fl_reconferir
+        description: "A fonte mudou depois da conferência do valor; a exceção deixou de valer"
+        tests: [not_null]
+      - name: fl_em_edicao
+        description: "Registro ainda em edição na fonte"
+        tests: [not_null]
+      - name: fl_sem_execucao
+        description: "Encerrado ou rescindido com o valor atual zerado pela fonte"
         tests: [not_null]
       - name: fl_depois_do_corte
         description: "Assinado depois do corte: aparece na lista e fica fora das somas do ano"
@@ -100,6 +122,9 @@ models:
       - name: cod_unidade_gestora
         description: "Código da unidade gestora"
         tests: [not_null, unique]
+      - name: nm_orgao_lista
+        description: "Nome para lista e filtro: o repetido leva os anos em que o código foi usado"
+        tests: [not_null, unique]
       - name: slug_orgao
         description: "Trecho de endereço"
         tests: [not_null, unique]
@@ -135,6 +160,22 @@ models:
         tests: [not_null, unique]
       - name: nm_fornecedor
         description: "Nome no contrato mais recente"
+        tests: [not_null]
+
+  - name: mart_fornecedor_outro_nome
+    description: >
+      Nomes publicados com o CNPJ de um fornecedor sem palavra própria em comum
+      com o nome em uso (spec 053). Pode ser troca de razão social.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_fornecedor, nm_contratado]
+    columns:
+      - name: cod_fornecedor
+        description: "Raiz do CNPJ"
+        tests: [not_null]
+      - name: nm_contratado
+        description: "Nome como a fonte publica"
         tests: [not_null]
 
   - name: mart_fornecedor_ano
@@ -226,15 +267,108 @@ unit_tests:
           - {dt_corte: "2026-12-06"}
     expect:
       rows:
-        - {nu_contrato: "2020CT000001", slug_contrato: "2020ct000001", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: true}
-        - {nu_contrato: "2020CT000002", slug_contrato: "2020ct000002", cod_fornecedor: "12345678", vl_original: null, vl_limite_ata: "100.00", vl_diferenca: null, fl_conta_no_total: false}
-        - {nu_contrato: "2020CT000003", slug_contrato: "2020ct000003", cod_fornecedor: null, vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true}
-        - {nu_contrato: "2020CT000004", slug_contrato: "2020ct000004", cod_fornecedor: "ex-123", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false}
-        - {nu_contrato: "2020CT000005", slug_contrato: "2020ct000005", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: false}
-        - {nu_contrato: "2020CT000006", slug_contrato: "2020ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "300.00", fl_conta_no_total: true}
-        - {nu_contrato: "2021CT000006", slug_contrato: "2021ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false}
-        - {nu_contrato: "CT 1", slug_contrato: "ct-1", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: false}
-        - {nu_contrato: "CT-1", slug_contrato: "ct-1-2", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true}
+        - {nu_contrato: "2020CT000001", slug_contrato: "2020ct000001", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "2020CT000002", slug_contrato: "2020ct000002", cod_fornecedor: "12345678", vl_original: null, vl_limite_ata: "100.00", vl_diferenca: null, fl_conta_no_total: false, motivo_fora: null}
+        - {nu_contrato: "2020CT000003", slug_contrato: "2020ct000003", cod_fornecedor: null, vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "2020CT000004", slug_contrato: "2020ct000004", cod_fornecedor: "ex-123", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false, motivo_fora: "em_conferencia"}
+        - {nu_contrato: "2020CT000005", slug_contrato: "2020ct000005", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", fl_conta_no_total: false, motivo_fora: "repetido"}
+        - {nu_contrato: "2020CT000006", slug_contrato: "2020ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "300.00", fl_conta_no_total: true, motivo_fora: null}
+        - {nu_contrato: "2021CT000006", slug_contrato: "2021ct000006", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: null, fl_conta_no_total: false, motivo_fora: "recadastro"}
+        - {nu_contrato: "CT 1", slug_contrato: "ct-1", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: false, motivo_fora: "inativo"}
+        - {nu_contrato: "CT-1", slug_contrato: "ct-1-2", cod_fornecedor: "12345678", vl_original: "100.00", vl_limite_ata: null, vl_diferenca: "0.00", fl_conta_no_total: true, motivo_fora: null}
+
+  - name: mart_contrato_motivo_e_titulo
+    description: >
+      Um motivo só por registro, na ordem da regra; ata sem motivo; resumo vago
+      dá lugar ao objeto.
+    model: mart_contrato
+    given:
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "A", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", ds_resumo: "Aquisição de materiais", ds_objeto: "Aquisição de materiais de limpeza", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false, fl_teste: false, fl_em_edicao: true, fl_sem_execucao: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "B", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", ds_resumo: "Reforma", ds_objeto: "Reforma da escola Exemplo", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false, fl_teste: false, fl_em_edicao: false, fl_sem_execucao: true}
+          - {cod_unidade_gestora: "1", nu_contrato: "C", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", ds_resumo: "Reforma da escola", ds_objeto: "Reforma da escola Exemplo, com material", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false, fl_teste: true, fl_em_edicao: true, fl_sem_execucao: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "D", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", ds_resumo: null, ds_objeto: "Construção de ponte", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: true, fl_teste: false, fl_em_edicao: false, fl_sem_execucao: true}
+          - {cod_unidade_gestora: "1", nu_contrato: "E", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "ata", ds_resumo: "Limpeza", ds_objeto: "Limpeza", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false, fl_teste: false, fl_em_edicao: false, fl_sem_execucao: false}
+          - {cod_unidade_gestora: "1", nu_contrato: "F", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", ds_resumo: "Contratação de empresa especializada", ds_objeto: "Vigilância", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false, fl_teste: false, fl_em_edicao: false, fl_sem_execucao: false}
+      - input: ref('int_contratos_repetidos')
+        rows: []
+      - input: ref('int_contratos_recadastro')
+        rows: []
+      - input: ref('int_orgaos')
+        rows:
+          - {cod_unidade_gestora: "1", nm_orgao: "Órgão", slug_orgao: "orgao"}
+      - input: ref('int_contratos_ramo')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "A", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "B", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "C", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "D", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "E", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "1", nu_contrato: "F", ramo: "Outros", slug_ramo: "outros"}
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06"}
+    expect:
+      rows:
+        - {nu_contrato: "A", ds_titulo: "Aquisição de materiais de limpeza", motivo_fora: "em_edicao", fl_conta_no_total: false}
+        - {nu_contrato: "B", ds_titulo: "Reforma da escola Exemplo", motivo_fora: "sem_execucao", fl_conta_no_total: false}
+        - {nu_contrato: "C", ds_titulo: "Reforma da escola", motivo_fora: "teste", fl_conta_no_total: false}
+        - {nu_contrato: "D", ds_titulo: "Construção de ponte", motivo_fora: "em_conferencia", fl_conta_no_total: false}
+        - {nu_contrato: "E", ds_titulo: "Limpeza", motivo_fora: null, fl_conta_no_total: false}
+        - {nu_contrato: "F", ds_titulo: "Contratação de empresa especializada", motivo_fora: null, fl_conta_no_total: true}
+
+  - name: mart_orgao_periodo_no_nome_repetido
+    description: "Só o nome repetido leva período; com o mesmo período, leva também o código."
+    model: mart_orgao
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06"}
+      - input: ref('mart_orgao_ano')
+        rows: []
+      - input: ref('int_orgaos')
+        rows:
+          - {cod_unidade_gestora: "1", nm_orgao: "Fundo A", slug_orgao: "a-1"}
+          - {cod_unidade_gestora: "2", nm_orgao: "Fundo A", slug_orgao: "a-2"}
+          - {cod_unidade_gestora: "3", nm_orgao: "Fundo B", slug_orgao: "b-3"}
+          - {cod_unidade_gestora: "4", nm_orgao: "Fundo B", slug_orgao: "b-4"}
+          - {cod_unidade_gestora: "5", nm_orgao: "Fundo C", slug_orgao: "c"}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", dt_assinatura: "2020-01-01", ano_assinatura: 2020}
+          - {cod_unidade_gestora: "1", dt_assinatura: "2021-01-01", ano_assinatura: 2021}
+          - {cod_unidade_gestora: "2", dt_assinatura: "2022-01-01", ano_assinatura: 2022}
+          - {cod_unidade_gestora: "3", dt_assinatura: "2021-01-01", ano_assinatura: 2021}
+          - {cod_unidade_gestora: "4", dt_assinatura: "2021-01-01", ano_assinatura: 2021}
+          - {cod_unidade_gestora: "5", dt_assinatura: "2021-01-01", ano_assinatura: 2021}
+    expect:
+      rows:
+        - {cod_unidade_gestora: "1", nm_orgao_lista: "Fundo A (2020 a 2021)"}
+        - {cod_unidade_gestora: "2", nm_orgao_lista: "Fundo A (2022)"}
+        - {cod_unidade_gestora: "3", nm_orgao_lista: "Fundo B (2021, código 3)"}
+        - {cod_unidade_gestora: "4", nm_orgao_lista: "Fundo B (2021, código 4)"}
+        - {cod_unidade_gestora: "5", nm_orgao_lista: "Fundo C"}
+
+  - name: mart_fornecedor_outro_nome_sem_palavra_em_comum
+    description: "Só entra o nome sem palavra própria em comum com o nome em uso."
+    model: mart_fornecedor_outro_nome
+    given:
+      - input: ref('mart_fornecedor')
+        rows:
+          - {cod_fornecedor: "1", nm_fornecedor: "ALFA CONSTRUÇÕES LTDA"}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "ALFA CONSTRUÇÕES LTDA", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "Alfa Pavimentações", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", vl_original: 20, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", vl_original: 30, fl_conta_no_total: false, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "AL FA CONSTRUÇÕES", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "ALFATEC LTDA", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+          - {cod_fornecedor: "1", raiz_cnpj: "1", nm_contratado: "CONSTRUÇÕES LTDA", vl_original: 10, fl_conta_no_total: true, fl_depois_do_corte: false}
+    expect:
+      rows:
+        - {cod_fornecedor: "1", nm_contratado: "BETA CONSTRUÇÕES LTDA", qt_registros: 2, qt_contratos: 1, vl_original: "20"}
 
   - name: mart_ano_respeita_o_corte
     description: >

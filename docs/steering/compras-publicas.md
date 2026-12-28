@@ -93,7 +93,7 @@ control.pipeline_metadata ──┴─► mart_corte       │                  
                                      │           │                          │
                                      └──► mart_contrato ◄───────────────────┘
                                                │
-     mart_ano · mart_orgao · mart_orgao_ano · mart_fornecedor · mart_fornecedor_ano
+     mart_ano · mart_orgao · mart_orgao_ano · mart_fornecedor · mart_fornecedor_ano · mart_fornecedor_outro_nome
                                                │
                        mart_conferencia ──► mart_home
 ```
@@ -110,15 +110,21 @@ real é feito em `stg_contratos`).
 
 ### O que entra nas somas do site
 
-`mart_contrato.fl_conta_no_total` é a única porta. Fica fora:
+`mart_contrato.fl_conta_no_total` é a única porta. `motivo_fora` guarda um motivo só
+por registro, na ordem da tabela, e é o que a aba "Fora da soma" lista
+([[053-fora-da-soma]]). A ata tem filtro próprio e fica com `motivo_fora` nulo.
+Fica fora:
 
 | O que sai | Por quê | Onde aparece |
 |---|---|---|
-| Ata de registro de preços | É limite de compra; o valor está em `vl_limite_ata` | Lista e ficha |
-| Registro inativo | A fonte marca no próprio número | Lista e ficha |
+| Ata de registro de preços | É limite de compra; o valor está em `vl_limite_ata` | Lista (filtro de tipo) e ficha |
+| Registro inativo | A fonte marca no próprio número | Aba, lista e ficha |
 | Repetido entre sistemas | A mesma obra está no SICOP, que fica | "Já contado em …" (`nu_contrato_outro_sistema`) |
-| Recadastro | O contrato ganhou número novo em outro exercício; fica o mais antigo | "Recadastro do contrato …" (`nu_contrato_principal`) |
-| Valor suspeito | Limiares da spec 021 e a lista conferida em `stg_excecao_valor` | Lista e ficha |
+| Recadastro | O contrato ganhou número novo em outro exercício; fica o mais antigo que virou contrato | "Recadastro do contrato …" (`nu_contrato_principal`) |
+| Valor em conferência | Limiares da spec 021 e a lista conferida em `stg_excecao_valor`, que vale enquanto a fonte publica o que foi conferido | Aba, lista e ficha |
+| Teste | Resumo e objeto só com a palavra "teste" | Aba, lista e ficha |
+| Em edição | Situação "Em edição" na fonte | Aba, lista e ficha |
+| Encerrado sem execução | "Encerrado" ou "Rescindido" com valor atual de até `valor_sem_execucao_max` | Aba, lista e ficha |
 
 - A medida oficial entre anos é `vl_original`. `vl_diferenca` diz quanto mudou.
 - O ano corrente para em `mart_corte.dt_corte`, a menor data de carga entre SIGEF
