@@ -660,6 +660,11 @@ export interface components {
             objeto: string;
             orgao: string;
             orgao_slug: string;
+            /**
+             * @description De onde vem valor_na_soma
+             * @enum {string}
+             */
+            origem_valor: "original" | "final" | "empenhado";
             raiz_cnpj?: string;
             ramo: string;
             ramo_slug: string;
@@ -667,12 +672,17 @@ export interface components {
             texto_omitido: boolean;
             /** @enum {string} */
             tipo: "contrato" | "autorizacao" | "obra" | "ata";
+            /** Format: double */
+            valor_atual: number | null;
             /**
              * Format: double
-             * @description Em contrato recadastrado, o valor do registro mais recente
+             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número
              */
-            valor_atual: number | null;
-            /** Format: double */
+            valor_na_soma: number | null;
+            /**
+             * Format: double
+             * @description Como a fonte publica
+             */
             valor_original: number | null;
         };
         ContratosTemporal: {
@@ -871,6 +881,7 @@ export interface components {
             fornecedor: string;
             href: string;
             inicio: string;
+            leitura?: components["schemas"]["Leitura"];
             /** Format: double */
             limite_ata: number | null;
             link_oficial: string;
@@ -881,13 +892,19 @@ export interface components {
             objeto_completo: string;
             orgao: string;
             orgao_slug: string;
+            /**
+             * @description De onde vem valor_na_soma
+             * @enum {string}
+             */
+            origem_valor: "original" | "final" | "empenhado";
+            /** @description Outros números do mesmo contrato */
+            outros_registros: components["schemas"]["RegistroDoContrato"][];
             pessoa_fisica: boolean;
             processo: string;
             raiz_cnpj?: string;
             ramo: string;
             ramo_slug: string;
             regime_execucao: string;
-            registro_mais_recente?: components["schemas"]["Motivo"];
             /** @enum {string} */
             sistema: "SIGEF" | "SICOP";
             situacao: string;
@@ -895,12 +912,17 @@ export interface components {
             texto_omitido: boolean;
             /** @enum {string} */
             tipo: "contrato" | "autorizacao" | "obra" | "ata";
+            /** Format: double */
+            valor_atual: number | null;
             /**
              * Format: double
-             * @description Em contrato recadastrado, o valor do registro mais recente
+             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número
              */
-            valor_atual: number | null;
-            /** Format: double */
+            valor_na_soma: number | null;
+            /**
+             * Format: double
+             * @description Como a fonte publica
+             */
             valor_original: number | null;
         };
         Filtros: {
@@ -1018,6 +1040,13 @@ export interface components {
             /** @description Soma de vl_atual dos contratos válidos (excluindo fl_valor_suspeito) */
             valor_total_atual: string;
         };
+        Leitura: {
+            data: string;
+            fonte: string;
+            texto: string;
+            /** @enum {string} */
+            tipo: "empenhado" | "em_dobro" | "original" | "alteracao_unica";
+        };
         ListaContratos: {
             corte: components["schemas"]["Corte"];
             itens: components["schemas"]["Contrato"][];
@@ -1124,7 +1153,7 @@ export interface components {
         };
         Motivo: {
             /** @enum {string} */
-            codigo: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "ata" | "depois_do_corte";
+            codigo: "inativo" | "repetido" | "em_dobro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "ata" | "depois_do_corte";
             detalhe?: string;
             href?: string;
             /** @description Outro registro do mesmo contrato */
@@ -1270,6 +1299,22 @@ export interface components {
             maior_contrato?: components["schemas"]["Contrato"];
             nome: string;
         };
+        RegistroDoContrato: {
+            assinatura: string;
+            fim: string;
+            href: string;
+            inicio: string;
+            numero: string;
+            /** Format: double */
+            valor_atual: number | null;
+            /**
+             * Format: double
+             * @description Nulo quando o registro não conta
+             */
+            valor_na_soma: number | null;
+            /** Format: double */
+            valor_original: number | null;
+        };
         RegraFora: {
             codigo: string;
             /** Format: int64 */
@@ -1292,7 +1337,7 @@ export interface components {
             registros: number;
             /**
              * Format: double
-             * @description Valor na assinatura, ou limite das atas
+             * @description Soma do valor que conta, ou do limite das atas
              */
             valor: number;
         };
@@ -1434,8 +1479,8 @@ export interface operations {
                 /** @description Sem este filtro, as atas de registro de preço ficam de fora */
                 tipo?: "contrato" | "autorizacao" | "obra" | "ata";
                 aba?: "todos" | "aumentos" | "reducoes" | "fora-da-soma";
-                /** @description Por que o registro não é somado; só vale na aba fora-da-soma */
-                motivo?: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao";
+                /** @description Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado */
+                motivo?: "inativo" | "repetido" | "em_dobro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "recadastro";
                 ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
                 pagina?: number;
             };
@@ -1524,8 +1569,8 @@ export interface operations {
                 /** @description Sem este filtro, as atas de registro de preço ficam de fora */
                 tipo?: "contrato" | "autorizacao" | "obra" | "ata";
                 aba?: "todos" | "aumentos" | "reducoes" | "fora-da-soma";
-                /** @description Por que o registro não é somado; só vale na aba fora-da-soma */
-                motivo?: "inativo" | "repetido" | "recadastro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao";
+                /** @description Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado */
+                motivo?: "inativo" | "repetido" | "em_dobro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "recadastro";
                 ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
             };
             header?: never;

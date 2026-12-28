@@ -2,7 +2,7 @@
 // neutro quando a afirmação não vale. Funções puras, cobertas em tests/.
 
 import { diaMes, numero, porcento, reaisPorExtenso } from "./formato.ts";
-import type { Ano, Home, OrgaoHome, Periodo } from "./tipos.ts";
+import type { Ano, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
 
 const ESTAVEL = 0.02;
 
@@ -106,4 +106,20 @@ export function aberturaFornecedores(dez: number, total: number, ano: number): s
   if (total <= 0 || dez <= 0) return "Empresas que contratam com o Estado";
   const quando = ano === 0 ? "desde 2016" : `em ${ano}`;
   return `As 10 maiores empresas somam ${porcento(dez, total)} do valor contratado ${quando}`;
+}
+
+const dias = (de: string, ate: string): number => (Date.parse(ate) - Date.parse(de)) / 86_400_000;
+
+/**
+ * O valor atual soma mais de uma vigência? Só quando as datas mostram a
+ * prorrogação e o valor cresceu junto com o prazo. Em obra o prazo maior não
+ * repete o serviço, então a frase não vale.
+ */
+export function somaVariosAnos(d: Pick<Ficha, "tipo" | "inicio" | "fim" | "fim_atual" | "valor_original" | "valor_atual" | "diferenca" | "leitura">): boolean {
+  if (d.tipo === "obra" || d.tipo === "ata" || d.leitura?.tipo === "alteracao_unica") return false;
+  if (!d.inicio || !d.fim || !d.fim_atual || !d.valor_original || !d.valor_atual || (d.diferenca ?? 0) <= 0) return false;
+  const antes = dias(d.inicio, d.fim);
+  const agora = dias(d.inicio, d.fim_atual);
+  if (antes <= 0 || agora - antes < 180 || agora < 700) return false;
+  return d.valor_atual / d.valor_original - 1 >= (agora / antes - 1) / 2;
 }

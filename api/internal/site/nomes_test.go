@@ -94,7 +94,7 @@ func TestMotivo(t *testing.T) {
 		{marcas{codigo: "inativo"}, "inativo", "Registro inativo", ""},
 		{marcas{codigo: "repetido", outroNumero: "CT-1/2026", outroOrgao: "outro-orgao", outroSlug: "ct-1-2026"}, "repetido", "Já contado na obra CT-1/2026", "/contratos/outro-orgao/ct-1-2026"},
 		{marcas{codigo: "repetido"}, "repetido", "Já contado na obra", ""},
-		{marcas{codigo: "recadastro", outroNumero: "2020CT1", outroOrgao: "orgao", outroSlug: "2020ct1"}, "recadastro", "Recadastro do contrato 2020CT1", "/contratos/orgao/2020ct1"},
+		{marcas{codigo: "em_dobro", outroNumero: "2020CT1", outroOrgao: "orgao", outroSlug: "2020ct1"}, "em_dobro", "Mesmo contrato registrado duas vezes: conta o 2020CT1", "/contratos/orgao/2020ct1"},
 		{marcas{codigo: "em_conferencia", regra: "negativo"}, "em_conferencia", "Valor em conferência", ""},
 		{marcas{codigo: "em_edicao"}, "em_edicao", "Registro ainda em edição na fonte", ""},
 		{marcas{codigo: "sem_execucao"}, "sem_execucao", "Encerrado sem execução: a fonte zerou o valor", ""},

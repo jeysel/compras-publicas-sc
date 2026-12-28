@@ -2,9 +2,9 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
-import { comparacao, rumo } from "../frases.ts";
+import { comparacao, rumo, somaVariosAnos } from "../frases.ts";
 import { completarAnos, graficoAnual } from "../partes/anual.ts";
-import { foraDaSoma, motivo, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
+import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { lista } from "../partes/tabela.ts";
 import type { Ano, Corte, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
@@ -65,7 +65,7 @@ export function orgao(): void {
       h("dl", { class: "numeros" },
         noAno(d.no_ano, d.corte),
         d.mediana_no_ano !== null && numeroGrande("Contrato típico do ano", reais(d.mediana_no_ano), "Mediana: metade dos contratos vale menos, metade vale mais."),
-        d.maior_contrato && numeroGrande("Maior contrato desde 2016", reais(d.maior_contrato.valor_original ?? 0),
+        d.maior_contrato && numeroGrande("Maior contrato desde 2016", reais(d.maior_contrato.valor_na_soma ?? 0),
           link(d.maior_contrato.href, d.maior_contrato.numero), `, com ${d.maior_contrato.fornecedor}, em ${data(d.maior_contrato.assinatura)}.`)),
       notaFora(d.fora_da_soma, { orgao: d.slug }),
       d.anos.length > 0 && secao("", graficoAnual(tituloDoPico(d.anos, d.corte), d.anos, d.corte)),
@@ -103,6 +103,26 @@ export function fornecedor(): void {
   });
 }
 
+/** A mesma tabela serve a um aditivo só e a contrato com centenas de unidades. */
+function outrosRegistros(d: Ficha): Filho {
+  const n = d.outros_registros.length;
+  if (n === 0) return null;
+  const tabela = lista("Do mais antigo ao mais novo", [
+    { titulo: "Número", papel: "principal", celula: (r) => [link(r.href, r.numero),
+      h("span", { class: "sub" }, `Vigência: ${data(r.inicio)} a ${data(r.fim)}`),
+      h("span", { class: "sub so-estreito" }, `Assinatura: ${data(r.assinatura)}`)] },
+    { titulo: "Assinatura", celula: (r) => data(r.assinatura) },
+    { titulo: "Valor atual", papel: "valor-apoio", celula: (r) => dinheiro(r.valor_atual) },
+    { titulo: "Valor original", papel: "valor", celula: (r) => [dinheiro(r.valor_original),
+      r.valor_na_soma === null ? h("span", { class: "sub" }, "fora da soma")
+        : r.valor_na_soma !== r.valor_original && h("span", { class: "sub" }, `na soma, ${reais(r.valor_na_soma)}`)] },
+  ], d.outros_registros);
+  return secao(n === 1 ? "Outro registro do mesmo contrato" : `Outros ${numero(n)} registros do mesmo contrato`,
+    h("p", { class: "nota" }, "Podem ser renovações, aditivos com número próprio, lotes ou unidades. Reunimos por órgão, empresa, documento legal e edital, e é uma aproximação. ",
+      link("/metodologia#renovacoes", "Como reunimos")),
+    n <= 12 ? tabela : h("details", { class: "dados" }, h("summary", {}, "Ver todos"), tabela));
+}
+
 export function contrato(): void {
   abrirDados<Ficha>((d, corpo) => {
     const ata = d.tipo === "ata";
@@ -128,20 +148,26 @@ export function contrato(): void {
     const nota = conferencia ? "Valor publicado, em conferência" : undefined;
     trocar(corpo,
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
-      d.registro_mais_recente?.href ? h("p", { class: "observacao" }, "O registro mais recente deste contrato é o ", link(d.registro_mais_recente.href, d.registro_mais_recente.numero ?? ""),
-        d.diferenca === null ? ". A diferença não foi calculada, porque falta um valor final comparável." : ". O valor atual abaixo vem dele.") : null,
+      d.origem_valor === "final" && naSoma(d) !== null && h("p", { class: "observacao" },
+        "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
+      d.leitura && h("p", { class: "observacao" }, `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `, h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`)),
+      somaVariosAnos(d) && h("p", { class: "observacao" },
+        `O valor original é o da vigência de ${data(d.inicio)} a ${data(d.fim)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atual soma todo o período.`),
       h("dl", { class: "numeros" },
         ...(ata
           ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas.")]
           : [
-            numeroGrande("Valor na assinatura", d.valor_original === null ? "Não informado" : reaisExatos(d.valor_original), nota ?? false),
+            numeroGrande("Valor original publicado", d.valor_original === null ? "Não informado" : reaisExatos(d.valor_original), nota ?? false),
             numeroGrande("Valor atual", d.valor_atual === null ? "Não informado" : reaisExatos(d.valor_atual), nota ?? false),
+            naSoma(d) !== null && numeroGrande("Valor que entrou na soma", reaisExatos(naSoma(d) ?? 0),
+              d.origem_valor === "empenhado" ? "É o empenhado, lido na ficha oficial." : "É o valor final deste registro."),
             d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
               d.diferenca > 0 && "Reúne prorrogações, reajustes e acréscimos.",
               d.diferenca < 0 && "Na maioria dos casos é saldo não usado no encerramento."),
           ])),
       h("section", { class: "bloco-pagina" },
         h("dl", { class: "ficha" }, ...linhas.filter(([, v]) => v !== "" && v !== null).flatMap(([t, v]) => [h("dt", {}, t), h("dd", {}, ...[v].flat())]))),
+      outrosRegistros(d),
       h("p", { class: "observacao", style: "margin-top:28px" },
         "Empenhos e pagamentos não estão neste site. ",
         h("a", { href: d.link_oficial }, d.detalhe_oficial ? "Ver este contrato no Portal da Transparência" : "Abrir a consulta de contratos do Portal da Transparência"),

@@ -41,17 +41,27 @@
 <section id="valores">
   <h2>2. Qual valor usamos</h2>
   <dl>
-    <dt>Valor original</dt><dd>O valor na assinatura. É a medida usada em todas as somas, médias e listas dos maiores, porque é a que menos muda com o tempo e permite comparar um ano com outro. A fonte às vezes registra ali um valor já com aditivos.</dd>
+    <dt>Valor original</dt><dd>O valor na assinatura. É o que entra nas somas, médias e listas dos maiores, porque é o que menos muda com o tempo e permite comparar um ano com outro. A fonte às vezes registra ali um valor já com aditivos. A única exceção é o <a href="#renovacoes">saldo que passa de um número para outro</a>.</dd>
     <dt>Valor atual</dt><dd>O valor depois de prorrogações, reajustes, acréscimos e reduções. Aparece na ficha do contrato e nas abas Aumentos e Reduções.</dd>
     <dt>Limite da ata</dt><dd>O máximo que pode ser comprado com uma ata de registro de preço. Não é gasto nem compromisso, por isso nunca entra nas somas.</dd>
     <dt>Empenhado</dt><dd>O dinheiro reservado no orçamento para o contrato. Não está neste site.</dd>
     <dt>Pago</dt><dd>O que saiu do caixa. Também não está neste site: consulte o portal oficial.</dd>
   </dl>
+  <h3 id="renovacoes">Renovações e aditivos com número próprio</h3>
+  <p>Um contrato pode receber um número novo a cada renovação, aditivo, lote ou unidade. Cada número é um registro na fonte.</p>
+  <ul>
+    <li><strong>A renovação e o aditivo com número próprio entram na soma</strong> pelo valor original, porque são dinheiro novo.</li>
+    <li><strong>O registro encerrado que continua em outro número entra pelo valor final.</strong> O saldo que sobrou nele reaparece no registro seguinte, e somar os dois inteiros repetiria o dinheiro. Só fazemos isso quando o saldo aparece em outro registro do mesmo contrato. Se não aparece, conta o valor original.</li>
+    <li><strong>O aditivo comum</strong>, sem número próprio, não muda a soma: ele aparece no valor atual do contrato.</li>
+    <li><strong>Alguns registros ainda abertos entram pelo valor empenhado.</strong> São contratos que já continuaram em outro número, lidos um a um na ficha oficial. A ficha de cada um diz a fonte e a data.</li>
+  </ul>
+  <p>Reunimos os registros de um contrato pelo órgão, pela empresa, pelo número e ano do documento legal e pelo edital. É uma aproximação, que depende do que a fonte preenche: sem documento ou edital comparável, um registro pode ficar separado do seu contrato e somar um saldo repetido.</p>
 </section>
 
 <section id="periodo">
   <h2>3. Como o ano incompleto é comparado</h2>
   <p>O ano em curso vai de 1º de janeiro até a data de corte, que é a carga mais antiga entre os dois sistemas. A comparação usa os mesmos dias do ano anterior, nunca o ano inteiro. Nos gráficos, esse ano aparece tracejado.</p>
+  <p>Cada registro conta no ano da data de assinatura que a fonte informa, inclusive a renovação e o aditivo com número próprio, porque o contrato passa a valer na assinatura. Quando a renovação repete a data de assinatura original, o valor aparece no ano dessa assinatura.</p>
   <p>Os números recentes ainda sobem: um contrato pode entrar no sistema meses depois de assinado. Contratos assinados depois da data de corte já aparecem na lista, mas só entram na soma quando os dois sistemas chegarem a essa data.</p>
 </section>
 
@@ -63,7 +73,7 @@
     <li><strong>Atas de registro de preço</strong> são limite de compra.</li>
     <li><strong>Registros inativos</strong> foram desativados pelo próprio sistema de origem.</li>
     <li><strong>Repetidos entre sistemas</strong>: a mesma obra aparece no SIGEF e no SICOP. Contamos a do SICOP quando órgão, empresa e valor são iguais, com assinaturas a até 30 dias uma da outra. Entre 31 e 365 dias, exigimos mais um sinal: o número do documento legal é o da obra no SICOP, ou a fonte zerou o valor atual no SIGEF. Quando os órgãos são diferentes, só vale o número do documento.</li>
-    <li><strong>Recadastros</strong>: alguns contratos ganham um número novo a cada ano de execução. Contamos só o primeiro que virou contrato. É uma aproximação: quando a fonte não traz um número de documento legal que se possa comparar, o mesmo contrato ainda pode ser contado duas vezes.</li>
+    <li><strong>Mesmo contrato registrado duas vezes</strong>: dois registros com o mesmo documento e o mesmo valor, em que a ficha oficial mostra um contrato só. Foram lidos um a um, e conta o que tem pagamento. Renovação não entra aqui: ela <a href="#renovacoes">conta na soma</a>.</li>
     <li><strong>Valores em conferência</strong>: o valor publicado não combina com o próprio contrato. Uma parte cai em regras automáticas; outra foi lida uma a uma. Se a fonte muda o valor ou a situação de um contrato já lido, ele volta para as regras automáticas e para a fila de conferência.</li>
     <li><strong>Ainda em edição na fonte</strong>: o órgão abriu o registro e não terminou o cadastro. Quando termina, o contrato entra na soma.</li>
     <li><strong>Encerrados sem execução</strong>: contratos encerrados ou rescindidos em que a fonte deixou o valor atual em até R$ 1.</li>
@@ -116,6 +126,7 @@
     <li><strong>Obras fora dos aumentos.</strong> Obras com diferença entre o aditivo informado e o valor calculado ficavam de fora da lista. Agora entram.</li>
     <li><strong>Registros que não viraram contrato.</strong> A soma incluía 2.188 registros ainda em edição (R$ 1,30 bilhão) e 3.450 encerrados com o valor zerado (R$ 1,07 bilhão). Eles saíram da soma e estão na aba <a href="/contratos?aba=fora-da-soma">Fora da soma</a>.</li>
     <li><strong>Obras contadas duas vezes.</strong> Outros 64 registros do SIGEF repetiam obras do SICOP (R$ 268,5 milhões) com assinaturas a mais de 30 dias uma da outra ou em outro órgão. Com as duas mudanças, o total desde 2016 passou de R$ 44,1 bilhões para R$ 41,5 bilhões na carga de 27 de dezembro.</li>
+    <li><strong>Renovações fora da soma.</strong> O site tirava da soma 399 registros que repetiam o documento de um contrato anterior (R$ 1,53 bilhão), como se fossem recadastros. Em geral são renovações, com dinheiro novo. Voltaram 260; os outros têm mais um motivo para ficar fora, como estar em edição ou sem execução. Ao mesmo tempo, o contrato encerrado que continua em outro número contava inteiro, e o saldo se repetia no registro seguinte. Agora ele conta pelo valor final. Com as duas mudanças, o total desde 2016 passou de R$ 41,5 bilhões para R$ 40,8 bilhões na mesma carga.</li>
   </ul>
 </section>
 </div>

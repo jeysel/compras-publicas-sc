@@ -57,7 +57,10 @@ func servidor(t *testing.T, preparo ...string) (http.Handler, *bytes.Buffer) {
 		t.Fatalf("begin: %v", err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	for _, sql := range append([]string{`set local lock_timeout = '5s'`}, preparo...) {
+	// Registro de teste conta pelo original, como quase todos, se não disser outra coisa.
+	contaPeloOriginal := `update marts.mart_contrato set vl_conta = coalesce(vl_conta, vl_original), origem_valor = coalesce(origem_valor, 'original')
+where origem_valor is null`
+	for _, sql := range slices.Concat([]string{`set local lock_timeout = '5s'`}, preparo, []string{contaPeloOriginal}) {
 		if _, err := tx.Exec(ctx, sql); err != nil {
 			t.Fatalf("preparo: %v\n%s", err, sql)
 		}
@@ -95,7 +98,7 @@ func iguais[T comparable](t *testing.T, oque string, veio, quero []T) {
 func contratoTeste(numero, campos, valores string) string {
 	return fmt.Sprintf(`insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao,
     nm_contratado, raiz_cnpj, cod_fornecedor, fl_pessoa_fisica, ds_objeto, ds_titulo, ramo, slug_ramo, tipo_instrumento, sistema_origem, ds_situacao,
-    dt_assinatura, ano_assinatura, fl_conta_no_total, fl_depois_do_corte, fl_inativo, fl_repetido_outro_sistema, fl_recadastrado,
+    dt_assinatura, ano_assinatura, fl_conta_no_total, fl_depois_do_corte, fl_inativo, fl_repetido_outro_sistema, fl_em_dobro,
     fl_valor_suspeito, fl_texto_omitido, texto_busca, %[2]s)
 select 'X1', '%[1]s', lower('%[1]s'), 'Órgão X', 'orgao-x', 'EMPRESA X LTDA', '99999999', '99999999', false, 'objeto xisto', 'objeto xisto', 'Ramo X',
     'ramo-x', 'contrato', 'SIGEF', 'Ativo', date '2024-02-01', 2024, true, false, false, false, false, false, false, lower('%[1]s') || ' empresa x xisto', %[3]s`,
@@ -401,7 +404,7 @@ values ('X-A', 'X1', '1', 'Órgão X', 'x', 2023, date '2023-02-01', 100, 100, 0
 func TestIntegrationForaDasSomas(t *testing.T) {
 	h, _ := servidor(t, append(valoresDaOrdem,
 		contratoTeste("X-R", "vl_original", "500"),
-		`update marts.mart_contrato set fl_conta_no_total = false, motivo_fora = 'recadastro', fl_recadastrado = true, nu_contrato_principal = 'X-A' where nu_contrato = 'X-R'`,
+		`update marts.mart_contrato set fl_conta_no_total = false, motivo_fora = 'em_dobro', fl_em_dobro = true, nu_contrato_principal = 'X-A' where nu_contrato = 'X-R'`,
 		contratoTeste("X-I", "vl_original", "500"),
 		`update marts.mart_contrato set fl_conta_no_total = false, motivo_fora = 'inativo', fl_inativo = true where nu_contrato = 'X-I'`,
 		contratoTeste("X-V", "vl_original, vl_atual", "500, -500"),
@@ -424,7 +427,7 @@ func TestIntegrationForaDasSomas(t *testing.T) {
 		}
 	}
 	for numero, quero := range map[string]string{
-		"X-R": "recadastro X-A /contratos/orgao-x/x-a", "X-O": "repetido X-C /contratos/orgao-x/x-c",
+		"X-R": "em_dobro X-A /contratos/orgao-x/x-a", "X-O": "repetido X-C /contratos/orgao-x/x-c",
 		"X-I": "inativo  ", "X-V": "em_conferencia  ", "X-D": "depois_do_corte  ", "X-A": "",
 	} {
 		if motivos[numero] != quero {
@@ -434,6 +437,58 @@ func TestIntegrationForaDasSomas(t *testing.T) {
 	atas := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&tipo=ata")
 	if len(atas.Itens) != 1 || atas.Total.Valor != 7000 || atas.Itens[0].LimiteAta == nil {
 		t.Errorf("atas = %+v", atas)
+	}
+}
+
+// O encerrado que passou o saldo adiante conta pelo final em toda soma e em todo
+// ranking, e a ficha liga os registros do mesmo contrato.
+func TestIntegrationValorNaSoma(t *testing.T) {
+	h, _ := servidor(t,
+		contratoTeste("X-1", "vl_original, vl_atual, vl_conta, origem_valor, cod_grupo", "1000, 300, 300, 'final', 'g'"),
+		contratoTeste("X-2", "vl_original, vl_atual, cod_grupo", "700, 700, 'g'"),
+		contratoTeste("X-3", "vl_original, vl_atual", "50, 50"),
+		`insert into marts.mart_conferencia (tipo, chave, texto, fonte, dt_conferencia) values ('empenhado', 'X1|X-1', 'Foram empenhados R$ 300,00', 'Fonte X', '2026-12-28')`)
+	type registro struct {
+		Numero string
+		Soma   *float64 `json:"valor_na_soma"`
+	}
+	l := ler[struct {
+		Total struct{ Valor float64 }
+		Itens []registro
+	}](t, h, "/api/v1/contratos?orgao=orgao-x&ordenar=maior")
+	if l.Total.Valor != 1050 || len(l.Itens) != 3 || l.Itens[0].Numero != "X-1" || *l.Itens[0].Soma != 300 {
+		t.Errorf("lista = %+v, quero 1050 e o maior publicado, X-1, contando 300", l)
+	}
+	r := ler[struct {
+		Ramo struct {
+			Maior registro `json:"maior_contrato"`
+		}
+	}](t, h, "/api/v1/contratos?orgao=orgao-x&ramo=ramo-x")
+	if r.Ramo.Maior.Numero != "X-2" {
+		t.Errorf("maior do ramo = %+v, quero X-2, pelo valor que conta", r.Ramo.Maior)
+	}
+	type ficha struct {
+		registro
+		Outros  []registro `json:"outros_registros"`
+		Leitura *struct{ Texto, Fonte, Data string }
+	}
+	f := ler[ficha](t, h, "/api/v1/contratos/orgao-x/x-1")
+	if len(f.Outros) != 1 || f.Outros[0].Numero != "X-2" || *f.Outros[0].Soma != 700 || f.Leitura == nil || f.Leitura.Data != "2026-12-28" {
+		t.Errorf("ficha = %+v", f)
+	}
+	if f := ler[ficha](t, h, "/api/v1/contratos/orgao-x/x-3"); f.Outros == nil || len(f.Outros) != 0 || f.Leitura != nil {
+		t.Errorf("ficha sem outros registros = %+v", f)
+	}
+}
+
+// O motivo "recadastro" não existe mais; o endereço guardado mostra a aba inteira.
+func TestIntegrationMotivoExtinto(t *testing.T) {
+	h, _ := servidor(t, contratoTeste("X-E", "vl_original", "300"),
+		`update marts.mart_contrato set fl_conta_no_total = false, motivo_fora = 'em_edicao' where nu_contrato = 'X-E'`)
+	const aba = "/api/v1/contratos?orgao=orgao-x&aba=fora-da-soma&motivo=recadastro"
+	iguais(t, "aba", ler[listaContratos](t, h, aba).numeros(), []string{"X-E"})
+	if rec := pedir(t, h, strings.Replace(aba, "contratos?", "contratos.csv?", 1)); rec.Code != http.StatusOK {
+		t.Errorf("CSV = %d", rec.Code)
 	}
 }
 
@@ -636,7 +691,7 @@ func TestIntegrationTextoOmitido(t *testing.T) {
 func TestIntegrationPaginacaoECSV(t *testing.T) {
 	h, _ := servidor(t, `insert into marts.mart_contrato (cod_unidade_gestora, nu_contrato, slug_contrato, nm_orgao, slug_orgao, nm_contratado, fl_pessoa_fisica,
     ds_objeto, ds_titulo, ramo, slug_ramo, tipo_instrumento, sistema_origem, dt_assinatura, ano_assinatura, vl_original, fl_conta_no_total, fl_depois_do_corte,
-    fl_inativo, fl_repetido_outro_sistema, fl_recadastrado, fl_valor_suspeito, fl_texto_omitido, texto_busca)
+    fl_inativo, fl_repetido_outro_sistema, fl_em_dobro, fl_valor_suspeito, fl_texto_omitido, texto_busca)
 select 'X1', 'X-' || n, 'x-' || n, 'Órgão X', 'orgao-x', '=SOMA(A1)', false, 'objeto; com "aspas"', 'objeto; com "aspas"', 'Ramo X', 'ramo-x', 'contrato', 'SIGEF',
     date '2024-02-01', 2024, 10.50, true, false, false, false, false, false, false, 'x' from generate_series(1, 120) as n`)
 	um, tres := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x"), ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&pagina=3")

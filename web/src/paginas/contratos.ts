@@ -36,7 +36,7 @@ function resumoDoRamo(d: ListaContratos): void {
       h("p", { class: "nota" }, "Classificação automática pelo texto do contrato. ", link("/metodologia#ramo", "Como calculamos"))),
     m && h("div", {},
       h("h3", {}, "Maior contrato"),
-      h("p", {}, link(m.href, reais(m.valor_original ?? 0)), `, com ${m.fornecedor.replace(/\.$/, "")}. ${m.objeto}`),
+      h("p", {}, link(m.href, reais(m.valor_na_soma ?? 0)), `, com ${m.fornecedor.replace(/\.$/, "")}. ${m.objeto}`),
       h("p", { class: "nota" }, `${m.orgao}, assinado em ${data(m.assinatura)}`)),
     r.fornecedores.length > 0 && h("div", {},
       h("h3", {}, "Principais fornecedores"),
@@ -86,7 +86,8 @@ export function iniciar(): void {
   function ler(): Estado {
     const e = lerBusca(window.location.search, CHAVES, PADRAO);
     if (!(ABAS as readonly string[]).includes(e.aba ?? "")) e.aba = "todos";
-    if (e.aba !== "fora-da-soma") e.motivo = "";
+    // Motivo que não existe mais, em endereço guardado, abre a aba inteira.
+    if (e.aba !== "fora-da-soma" || MOTIVOS[e.motivo ?? ""] === undefined) e.motivo = "";
     return e;
   }
 

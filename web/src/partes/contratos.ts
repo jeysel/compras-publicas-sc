@@ -15,7 +15,7 @@ export const TIPOS: Record<Contrato["tipo"], string> = {
 export const MOTIVOS: Record<string, string> = {
   em_edicao: "Ainda em edição na fonte",
   sem_execucao: "Encerrados sem execução",
-  recadastro: "Recadastros do mesmo contrato",
+  em_dobro: "Mesmo contrato registrado duas vezes",
   repetido: "Repetidos entre SIGEF e SICOP",
   em_conferencia: "Valores em conferência",
   teste: "Cadastros de teste",
@@ -38,6 +38,10 @@ export function motivo(c: Contrato): Filho {
   }
   return h("span", { class: "fora" }, ...frase);
 }
+
+/** O valor que entrou na soma, quando não é o original publicado. */
+export const naSoma = (c: Contrato): number | null =>
+  c.fora_das_somas === undefined && c.valor_na_soma !== c.valor_original ? c.valor_na_soma : null;
 
 export function nomeFornecedor(nome: string, raiz: string | undefined): Filho {
   return raiz ? link(`/fornecedores/${raiz}`, nome) : nome;
@@ -73,7 +77,8 @@ export function tabelaContratos(legenda: string, itens: readonly Contrato[], vis
         ? [h("strong", {}, c.diferenca === null ? "" : comSinal(c.diferenca)),
           h("span", { class: "sub so-estreito" }, `de ${dinheiro(c.valor_original)}`),
           h("span", { class: "sub so-estreito" }, `para ${dinheiro(c.valor_atual)}`)]
-        : dinheiro(c.tipo === "ata" ? c.limite_ata : c.valor_original),
+        : [dinheiro(c.tipo === "ata" ? c.limite_ata : c.valor_original),
+          naSoma(c) !== null && h("span", { class: "sub" }, `na soma, ${reais(naSoma(c) ?? 0)}`)],
     },
   ];
   return lista(legenda, colunas.filter((c) => c !== false), itens);
