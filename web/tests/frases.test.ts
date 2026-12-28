@@ -67,6 +67,7 @@ test("o valor atual soma vários anos só quando as datas e o valor mostram", ()
   assert.equal(somaVariosAnos({ ...c, valor_atual: 105, diferenca: 5 }), false);
   assert.equal(somaVariosAnos({ ...c, diferenca: null }), false);
   assert.equal(somaVariosAnos({ ...c, leitura: { tipo: "alteracao_unica", texto: "", fonte: "", data: "" } }), false);
+  assert.equal(somaVariosAnos({ ...c, leitura: { tipo: "original_alterado", texto: "", fonte: "", data: "" } }), false);
 });
 
 test("a pergunta do corte só aparece com datas diferentes", () => {

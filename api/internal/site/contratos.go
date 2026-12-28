@@ -423,7 +423,7 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(to_char(lido.dt_conferencia, 'YYYY-MM-DD'), '')
 from marts.mart_contrato as c`+juntasContrato+`
 left join marts.mart_conferencia as lido
-    on lido.tipo in ('empenhado', 'em_dobro', 'original', 'alteracao_unica')
+    on lido.tipo in ('empenhado', 'em_dobro', 'original', 'alteracao_unica', 'assinatura', 'original_alterado')
     and lido.chave = c.cod_unidade_gestora || '|' || c.nu_contrato
 where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 	if err != nil {

@@ -127,7 +127,7 @@ const dias = (de: string, ate: string): number => (Date.parse(ate) - Date.parse(
  * repete o serviço, então a frase não vale.
  */
 export function somaVariosAnos(d: Pick<Ficha, "tipo" | "inicio" | "fim" | "fim_atual" | "valor_original" | "valor_atual" | "diferenca" | "leitura">): boolean {
-  if (d.tipo === "obra" || d.tipo === "ata" || d.leitura?.tipo === "alteracao_unica") return false;
+  if (d.tipo === "obra" || d.tipo === "ata" || d.leitura?.tipo === "alteracao_unica" || d.leitura?.tipo === "original_alterado") return false;
   if (!d.inicio || !d.fim || !d.fim_atual || !d.valor_original || !d.valor_atual || (d.diferenca ?? 0) <= 0) return false;
   const antes = dias(d.inicio, d.fim);
   const agora = dias(d.inicio, d.fim_atual);

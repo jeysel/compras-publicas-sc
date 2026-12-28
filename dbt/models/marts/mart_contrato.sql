@@ -26,11 +26,13 @@
 --   original   quase todos
 --   final      encerrado que passou o saldo para outro registro do contrato
 --   empenhado  aberto que passou o contrato adiante, conferido um a um
+--   assinatura o original publicado já inclui alterações; conferido um a um
 -- Ata de registro de preços é limite de compra, não gasto: seu valor fica só em
 -- vl_limite_ata.
 -- Todo registro conta no ano da assinatura que a fonte informa, também a renovação
 -- e o aditivo com número próprio: o contrato passa a valer na assinatura.
--- vl_diferenca compara o original e o atual do mesmo registro. É nula em quem
+-- vl_diferenca compara o valor na assinatura (o original, salvo o conferido) e o
+-- atual do mesmo registro. É nula em quem
 -- passou o contrato adiante: ali a diferença é saldo, não redução.
 -- ─────────────────────────────────────────────────────────────────────────────
 
@@ -86,10 +88,10 @@ com_valores as (
             when
                 contratos.tipo_instrumento = 'ata'
                 or contratos.fl_em_dobro
-                or contratos.origem_valor <> 'original'
+                or contratos.origem_valor not in ('original', 'assinatura')
                 or coalesce(contratos.fl_valor_suspeito, false)
                 then null
-            else contratos.vl_atual - contratos.vl_original
+            else contratos.vl_atual - coalesce(contratos.vl_conta_conferido, contratos.vl_original)
         end as vl_diferenca,
         case
             when contratos.tipo_instrumento = 'ata' then null

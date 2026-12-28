@@ -133,9 +133,9 @@ type Contrato struct {
 	Assinatura    string   `json:"assinatura"`
 	ValorOriginal *float64 `json:"valor_original" doc:"Como a fonte publica"`
 	ValorAtual    *float64 `json:"valor_atual"`
-	ValorNaSoma   *float64 `json:"valor_na_soma" doc:"O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número"`
-	OrigemValor   string   `json:"origem_valor" enum:"original,final,empenhado" doc:"De onde vem valor_na_soma"`
-	Diferenca     *float64 `json:"diferenca"`
+	ValorNaSoma   *float64 `json:"valor_na_soma" doc:"O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número ou quando o original publicado já inclui alterações"`
+	OrigemValor   string   `json:"origem_valor" enum:"original,final,empenhado,assinatura" doc:"De onde vem valor_na_soma"`
+	Diferenca     *float64 `json:"diferenca" doc:"Valor atual menos o valor na assinatura"`
 	LimiteAta     *float64 `json:"limite_ata"`
 	Fora          *Motivo  `json:"fora_das_somas,omitempty"`
 	LinkOficial   string   `json:"link_oficial"`
@@ -156,7 +156,7 @@ type RegistroDoContrato struct {
 
 // Leitura é o que alguém leu na ficha oficial do contrato, com fonte e data.
 type Leitura struct {
-	Tipo  string `json:"tipo" enum:"empenhado,em_dobro,original,alteracao_unica"`
+	Tipo  string `json:"tipo" enum:"empenhado,em_dobro,original,alteracao_unica,assinatura,original_alterado"`
 	Texto string `json:"texto"`
 	Fonte string `json:"fonte"`
 	Data  string `json:"data"`

@@ -53,7 +53,7 @@ models:
             combination_of_columns: [cod_unidade_gestora, nu_contrato]
     columns:
       - name: tipo
-        description: "empenhado, em_dobro, original ou alteracao_unica"
+        description: "empenhado, em_dobro, original, alteracao_unica, assinatura ou original_alterado"
         tests: [not_null]
 
   - name: int_contratos_grupo
@@ -84,7 +84,8 @@ models:
   - name: int_contratos_valor
     description: >
       Registros que não contam pelo valor original (spec 051): o encerrado que
-      passou o saldo adiante conta pelo final; o aberto conferido, pelo empenhado.
+      passou o saldo adiante conta pelo final; o aberto conferido, pelo empenhado; e o
+      que publica o original já com alterações, pelo valor na assinatura conferido.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -94,17 +95,20 @@ models:
         description: "Valor que entra na soma"
         tests: [not_null]
       - name: origem_valor
-        description: "final ou empenhado"
+        description: "final, empenhado ou assinatura"
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [final, empenhado]
+                values: [final, empenhado, assinatura]
       - name: sinal
         description: "Por que o saldo é repetido: posterior, refeito, saldo ou conferido"
       - name: nu_contrato_seguinte
-        description: "Primeiro registro em que o contrato continuou"
-        tests: [not_null]
+        description: "Primeiro registro em que o contrato continuou. Nulo quando conta o valor na assinatura"
+        tests:
+          - not_null:
+              config:
+                where: "origem_valor <> 'assinatura'"
 
   - name: int_orgaos
     description: "Um nome, uma sigla e um endereço por unidade gestora (spec 051)."
@@ -211,7 +215,8 @@ unit_tests:
     description: >
       O encerrado conta pelo final só quando o saldo aparece em outro registro do
       contrato: em exercício seguinte, no refeito ou no de valor igual ao saldo.
-      Unidade paralela, sucessor pequeno e registro em dobro não servem.
+      Unidade paralela, sucessor pequeno e registro em dobro não servem. O valor na
+      assinatura conferido substitui o original no saldo, dos dois lados.
     model: int_contratos_valor
     given:
       - input: ref('int_contratos_grupo')
@@ -248,6 +253,12 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2026CT000023", cod_grupo: "M", exercicio: 2026}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000024", cod_grupo: "N", exercicio: 2023}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000024", cod_grupo: "N", exercicio: 2024}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000025", cod_grupo: "O", exercicio: 2023}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000026", cod_grupo: "O", exercicio: 2023}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000027", cod_grupo: "P", exercicio: 2023}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000027", cod_grupo: "P", exercicio: 2024}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000028", cod_grupo: "Q", exercicio: 2023}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000029", cod_grupo: "Q", exercicio: 2023}
       - input: ref('stg_contratos')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000001", vl_original: 115000, vl_atual: 62000, ds_situacao: "Encerrado"}
@@ -282,11 +293,21 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2026CT000023", vl_original: 600, vl_atual: 600, ds_situacao: "A Empenhar"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000024", vl_original: 900, vl_atual: 300, ds_situacao: "Vencido"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000024", vl_original: 600, vl_atual: 600, ds_situacao: "Em Execução Especial"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000025", vl_original: 1000, vl_atual: 400, ds_situacao: "Encerrado"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000026", vl_original: 600, vl_atual: 600, ds_situacao: "Em Execução Especial"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000027", vl_original: 1000, vl_atual: 400, ds_situacao: "Encerrado"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000027", vl_original: 200, vl_atual: 200, ds_situacao: "Em Execução Especial"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000028", vl_original: 500, vl_atual: 200, ds_situacao: "Encerrado"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000029", vl_original: 600, vl_atual: 600, ds_situacao: "Em Execução Especial"}
       - input: ref('int_conferencia_registro')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000020", tipo: "original"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000021", tipo: "empenhado", vl_conta: 3300, nu_contrato_relacionado: "2024CT000022"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2026CT000023", tipo: "em_dobro", nu_contrato_relacionado: "2025CT000023"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000025", tipo: "assinatura", vl_conta: 700}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000027", tipo: "assinatura", vl_conta: 700}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000029", tipo: "assinatura", vl_conta: 300}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000030", tipo: "assinatura", vl_conta: 50}
     expect:
       rows:
         - {nu_contrato: "2023CT000001", vl_conta: "62000.00", origem_valor: "final", sinal: "posterior", nu_contrato_seguinte: "2025CT000001"}
@@ -298,6 +319,11 @@ unit_tests:
         - {nu_contrato: "2022CT000013", vl_conta: "820.00", origem_valor: "final", sinal: "refeito", nu_contrato_seguinte: "2022CT000014"}
         - {nu_contrato: "2024CT000018", vl_conta: "500.00", origem_valor: "final", sinal: "saldo", nu_contrato_seguinte: "2024CT000019"}
         - {nu_contrato: "2024CT000021", vl_conta: "3300.00", origem_valor: "empenhado", sinal: "conferido", nu_contrato_seguinte: "2024CT000022"}
+        - {nu_contrato: "2023CT000025", vl_conta: "700.00", origem_valor: "assinatura", sinal: "conferido", nu_contrato_seguinte: null}
+        - {nu_contrato: "2023CT000027", vl_conta: "400.00", origem_valor: "final", sinal: "posterior", nu_contrato_seguinte: "2024CT000027"}
+        - {nu_contrato: "2023CT000028", vl_conta: "200.00", origem_valor: "final", sinal: "saldo", nu_contrato_seguinte: "2023CT000029"}
+        - {nu_contrato: "2023CT000029", vl_conta: "300.00", origem_valor: "assinatura", sinal: "conferido", nu_contrato_seguinte: null}
+        - {nu_contrato: "2023CT000030", vl_conta: "50.00", origem_valor: "assinatura", sinal: "conferido", nu_contrato_seguinte: null}
 
   - name: int_conferencia_registro_acompanha_a_fonte
     description: >
@@ -314,6 +340,8 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "E", vl_original: 100, vl_atual: 100, ds_situacao: "A Empenhar", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "F", vl_original: 100, vl_atual: 100, ds_situacao: "A Empenhar", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "G", vl_original: 100, vl_atual: 0, ds_situacao: "Encerrado", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: true, fl_teste: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "H", vl_original: 100, vl_atual: 100, ds_situacao: "Vencido", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "I", vl_original: 100, vl_atual: 120, ds_situacao: "Vencido", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
       - input: ref('stg_conferencia_registro')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "A", tipo: "empenhado", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "Vencido", nu_contrato_relacionado: "E"}
@@ -322,10 +350,13 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "D", tipo: "empenhado", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "Vencido", nu_contrato_relacionado: "E"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "E", tipo: "em_dobro", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "A Empenhar", nu_contrato_relacionado: "A"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "F", tipo: "em_dobro", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "A Empenhar", nu_contrato_relacionado: "G"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "H", tipo: "assinatura", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "Vencido"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "I", tipo: "assinatura", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "Vencido"}
     expect:
       rows:
         - {nu_contrato: "A", tipo: "empenhado"}
         - {nu_contrato: "E", tipo: "em_dobro"}
+        - {nu_contrato: "H", tipo: "assinatura"}
 
   - name: int_contratos_repetidos_outros_sinais
     description: >

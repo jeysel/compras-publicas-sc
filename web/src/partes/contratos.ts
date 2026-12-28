@@ -43,6 +43,10 @@ export function motivo(c: Contrato): Filho {
 export const naSoma = (c: Contrato): number | null =>
   c.fora_das_somas === undefined && c.valor_na_soma !== c.valor_original ? c.valor_na_soma : null;
 
+/** O original publicado, salvo quando a ficha oficial mostrou outro valor na assinatura. */
+export const naAssinatura = (c: Pick<Contrato, "origem_valor" | "valor_na_soma" | "valor_original">): number | null =>
+  c.origem_valor === "assinatura" ? c.valor_na_soma : c.valor_original;
+
 export function nomeFornecedor(nome: string, raiz: string | undefined): Filho {
   return raiz ? link(`/fornecedores/${raiz}`, nome) : nome;
 }
@@ -68,14 +72,14 @@ export function tabelaContratos(legenda: string, itens: readonly Contrato[], vis
     },
     comFornecedor && { titulo: "Fornecedor", celula: (c) => nomeFornecedor(c.fornecedor, c.raiz_cnpj) },
     { titulo: "Assinatura", celula: (c) => data(c.assinatura) },
-    mudou && { titulo: "Na assinatura", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_original) },
+    mudou && { titulo: "Na assinatura", papel: "valor-apoio", celula: (c) => dinheiro(naAssinatura(c)) },
     mudou && { titulo: "Valor atual", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_atual) },
     {
       titulo: mudou ? "Diferença" : TITULO_DO_VALOR[visao] ?? "Valor na assinatura",
       papel: "valor",
       celula: (c) => mudou
         ? [h("strong", {}, c.diferenca === null ? "" : comSinal(c.diferenca)),
-          h("span", { class: "sub so-estreito" }, `de ${dinheiro(c.valor_original)}`),
+          h("span", { class: "sub so-estreito" }, `de ${dinheiro(naAssinatura(c))}`),
           h("span", { class: "sub so-estreito" }, `para ${dinheiro(c.valor_atual)}`)]
         : [dinheiro(c.tipo === "ata" ? c.limite_ata : c.valor_original),
           naSoma(c) !== null && h("span", { class: "sub" }, `na soma, ${reais(naSoma(c) ?? 0)}`)],
