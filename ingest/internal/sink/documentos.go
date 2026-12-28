@@ -27,8 +27,10 @@ const tabelasDeDocumentos = `
 		fl_reparado boolean NOT NULL,
 		qt_linhas bigint NOT NULL,
 		qt_com_contrato bigint NOT NULL,
+		dt_ultimo_documento date,
 		PRIMARY KEY (etapa, mes)
 	);
+	ALTER TABLE raw.documentos_mes ADD COLUMN IF NOT EXISTS dt_ultimo_documento date;
 	CREATE TABLE IF NOT EXISTS raw.documentos_contrato (
 		etapa varchar NOT NULL,
 		mes date NOT NULL,
@@ -95,6 +97,11 @@ func (s *PostgresSink) SubstituirDocumentos(ctx context.Context, a documentos.Ar
 		return fmt.Errorf("erro ao retirar o período anterior: %w", err)
 	}
 
+	ultimo, err := time.Parse(time.DateOnly, r.UltimoDocumento)
+	if err != nil {
+		return fmt.Errorf("arquivo sem data do último documento: %w", err)
+	}
+
 	contratos := make([][]any, 0, len(r.Contratos))
 	for k, v := range r.Contratos {
 		contratos = append(contratos, []any{a.Etapa, mes, k.UnidadeDocumento, nulo(k.UnidadeEmpenho),
@@ -111,8 +118,8 @@ func (s *PostgresSink) SubstituirDocumentos(ctx context.Context, a documentos.Ar
 		linhas  [][]any
 	}{
 		{"documentos_mes", []string{"etapa", "mes", "url", "baixado_em", "tamanho", "sha256",
-			"fl_completo", "fl_reparado", "qt_linhas", "qt_com_contrato"}, [][]any{{a.Etapa, mes, a.URL, a.BaixadoEm, a.Tamanho,
-			a.SHA256, a.Completo, a.Reparo != nil, r.Linhas, r.ComContrato}}},
+			"fl_completo", "fl_reparado", "qt_linhas", "qt_com_contrato", "dt_ultimo_documento"}, [][]any{{a.Etapa, mes, a.URL, a.BaixadoEm, a.Tamanho,
+			a.SHA256, a.Completo, a.Reparo != nil, r.Linhas, r.ComContrato, ultimo}}},
 		{"documentos_contrato", []string{"etapa", "mes", "cod_ug_documento", "cod_ug_empenho", "nu_contrato",
 			"sistema_origem", "fl_dois_numeros", "tipo_documento", "fl_credor_ug_documento", "fl_credor_ug_empenho",
 			"cod_ug_obra", "vl_documentos", "qt_linhas"}, contratos},

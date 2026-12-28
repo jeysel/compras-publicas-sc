@@ -6,9 +6,9 @@
 ## Status
 [ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
 
-A prova (fase 1) está feita. A carga e o modelo existem e foram conferidos com os pagamentos de 2016 a
-24/12/2026 em uma cópia local da base. Os empenhos aguardam o fim do download. A API e as telas dependem
-de aprovação.
+A prova (fase 1) está feita. A carga e o modelo existem e foram conferidos em uma cópia local da base,
+com os empenhos de 2016 a 26/12/2026 e os pagamentos de 2016 a 24/12/2026. A API e as telas estão em
+desenvolvimento.
 
 ## Resumo
 Mostrar, ao lado do valor contratado, quanto foi pago em cada contrato e quanto foi
@@ -42,6 +42,13 @@ pagamento feito depois conta no ano em que foi pago.
 Os empenhos das duas fontes foram comparados em dois meses. Em janeiro de 2021 são idênticos: 10.251
 linhas e o mesmo valor. Em agosto de 2026, o arquivo dos Dados Abertos tem 14.167 linhas e o do portal,
 14.537: faltam 370 no primeiro.
+
+Depois foram comparados os 66 meses de fevereiro de 2021 a julho de 2026. São idênticos em 58. Nos outros:
+
+- **4 meses de 2021** (agosto a novembro) se compensam entre meses vizinhos. O mês do arquivo do portal é o
+  contábil, e 3 linhas têm data de lançamento no mês vizinho. Os Dados Abertos usam a data.
+- **4 meses de 2026** (março, abril, junho e julho) têm as mesmas linhas e o mesmo total. Muda só a ligação
+  com contratos, em até R$ 134 mil por mês: a fonte corrige essa ligação meses depois.
 
 A consulta do portal ficou sem resposta em parte do dia 28/12/2026 e depois voltou.
 
@@ -133,6 +140,9 @@ gestora do documento é igual ao da ficha, no centavo: R$ 5.300.670.208,63. Em 5
 R$ 1.989.587,44 pagos por outra unidade, com a unidade do contrato no empenho original. A ficha oficial
 não soma essa parte. A comparação não teve obras do SICOP.
 
+Depois foram lidas as fichas de 10 obras do SICOP, 5 delas com pagamento por outra unidade. O pago é igual ao
+da ficha nas 10, no total e em cada ano. Nas obras, a ficha oficial soma também o que outra unidade pagou.
+
 ### Pagamentos ligados aos contratos
 
 São 132 meses, de janeiro de 2016 a 24/12/2026: 10.307.916 linhas, das quais 2.601.744 têm número de
@@ -165,6 +175,12 @@ Cobertura das obras nos pagamentos, por ano:
 | 2024 | 1.958,2 | 98,5% | 99,1% | 100% | 100% |
 | 2025 | 2.660,5 | 98,7% | 98,9% | 99,9% | 99,7% |
 | 2026, até 24/12 | 2.380,3 | 91,2% | 87,3% | 92,1% | 89,5% |
+
+### Carga dos empenhos
+
+São 132 meses, de janeiro de 2016 a 26/12/2026: 1.929.308 linhas, das quais 445.881 têm número de contrato.
+Todas as do SIGEF foram ligadas ao contrato. As linhas, as linhas com contrato e o valor com contrato de cada
+ano são iguais aos medidos no download, nos empenhos e nos pagamentos.
 
 ### Empenhos comparados com as fichas oficiais
 
@@ -209,7 +225,9 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 - R10: WHEN um período for carregado de novo, THE SYSTEM SHALL substituir o período inteiro
   em uma única transação.
 - R11: IF faltar coluna obrigatória, ou houver data fora do mês, valor ou tipo de documento fora do
-  formato conhecido, THEN THE SYSTEM SHALL recusar o arquivo sem alterar nada. Linha com número errado
+  formato conhecido, THEN THE SYSTEM SHALL recusar o arquivo sem alterar nada. Data fora do mês só entra
+  com exceção registrada no manifesto, com registro, data e valor iguais aos do arquivo, e dentro do mesmo
+  ano. O mês do arquivo é o contábil, e é ele que vale. Linha com número errado
   de colunas só entra com reparo registrado no manifesto e de remontagem única: um só jeito de juntar os
   pedaços, com mudança apenas no texto livre. Sem isso, o arquivo é recusado.
 - R12: THE SYSTEM SHALL ler o arquivo em fluxo, com até 256 MiB de memória.
@@ -223,8 +241,8 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
      raiz do documento do credor, comparada na carga e não gravada. Se ainda houver dúvida, o documento
      fica sem ligação e é contado.
   4. O pago pela unidade do contrato e o pago por outra unidade ficam separados. O total soma os dois.
-     Na ficha, quando houver: "Inclui R$ X pagos por outra unidade gestora, que a ficha oficial não
-     soma."
+     Na ficha, quando houver: no SIGEF, "Inclui R$ X pagos por outra unidade gestora, que a ficha oficial
+     não soma."; nas obras, só "Inclui R$ X pagos por outra unidade gestora."
   5. Os arquivos não trazem a gestão. Se o mesmo par existir em duas gestões, fica sem ligação e é
      contado.
 - R14: WHERE a obra do SICOP não for achada na unidade gestora do documento, THE SYSTEM SHALL
@@ -274,8 +292,11 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 3. **Carga, modelo, API e telas**, com staging e conferência. A comparação do pago com as fichas
    oficiais é ponto de parada: API e telas só começam depois de aprovação. O empenhado e o pago
    vão ao ar juntos.
-4. **Atualização:** criar o subcomando de download e recarregar os dois últimos meses a cada rodada. Avaliar o CSV diário de
-   contratos dos Dados Abertos no lugar do download manual, comparando os dois na mesma data.
+4. **Atualização:** criar o subcomando de download. A cada rodada, recarregar o ano corrente inteiro e, em
+   janeiro e fevereiro, também o ano anterior, porque a fonte corrige a ligação com contratos meses depois.
+   Depois de cada carga nova de contratos, recarregar os documentos: a comparação do credor usa a base do
+   dia. Avaliar o CSV diário de contratos dos Dados Abertos no lugar do download manual, comparando os dois
+   na mesma data.
 
 ## Casos de borda
 - Pagamento de 2026 pode ser de empenho de 2025 (restos a pagar). Conta no ano em que foi pago, e
@@ -285,8 +306,8 @@ cancelamento posterior de restos a pagar. É por isso que o site não soma os an
 - Estorno ou anulação pode deixar o mês negativo. É válido.
 - Documento com número nos dois sistemas (207 linhas de pagamento): vale o do SIGEF.
 - Dezembro de 2026 foi baixado antes do fim do mês e fica marcado como incompleto.
-- A comparação do credor é feita com os contratos da base no dia da carga. Se um contrato entrar depois,
-  os documentos das regras R13.3 e R14 precisam ser carregados de novo.
+- A comparação do credor é feita com os contratos da base no dia da carga. Por isso, os documentos são
+  carregados de novo depois de cada carga de contratos.
 
 ## Limites conhecidos
 - **Empenho ligado só à licitação:** pode vir sem o número do contrato e, por isso, não aparece

@@ -24,7 +24,7 @@ func TestSubstituirDocumentos(t *testing.T) {
 
 	resumo := func(centavos int64) *documentos.Resumo {
 		return &documentos.Resumo{
-			Linhas: 3, ComContrato: 1, SemContrato: map[string]int64{"": 2},
+			Linhas: 3, ComContrato: 1, UltimoDocumento: "2024-01-31", SemContrato: map[string]int64{"": 2},
 			Contratos: map[documentos.Chave]*documentos.Soma{
 				{UnidadeDocumento: "1", UnidadeEmpenho: "2", Contrato: "A", Sistema: "SIGEF", Tipo: "Líquido",
 					CredorDoDocumento: documentos.OutroCredor}: {Centavos: centavos, Linhas: 1},

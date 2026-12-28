@@ -57,6 +57,7 @@ type Resumo struct {
 	Linhas, ComContrato int64
 	Contratos           map[Chave]*Soma
 	SemContrato         map[string]int64 // linhas sem número de contrato, por modalidade
+	UltimoDocumento     string           // AAAA-MM-DD, entre os documentos com data no mês
 }
 
 var tipos = map[string][]string{
@@ -140,6 +141,8 @@ type leitura struct {
 	col    colunas
 	textos map[string]string
 	r      *Resumo
+
+	excecoes map[int]ExcecaoDeData // ainda não encontradas no arquivo
 }
 
 func resumir(conteudo io.Reader, a Arquivo, base Base) (*Resumo, error) {
@@ -154,7 +157,10 @@ func resumir(conteudo io.Reader, a Arquivo, base Base) (*Resumo, error) {
 	}
 	l := &leitura{a: a, base: base, col: col, textos: map[string]string{}, r: &Resumo{
 		Contratos: map[Chave]*Soma{}, SemContrato: map[string]int64{},
-	}}
+	}, excecoes: map[int]ExcecaoDeData{}}
+	for _, e := range a.ExcecoesDeData {
+		l.excecoes[e.Registro] = e
+	}
 
 	var malformados []int
 	for n := 1; ; n++ {
@@ -169,12 +175,15 @@ func resumir(conteudo io.Reader, a Arquivo, base Base) (*Resumo, error) {
 			malformados = append(malformados, n)
 			continue
 		}
-		if err := l.somar(campos, true); err != nil {
+		if err := l.somar(n, campos, true); err != nil {
 			return nil, fmt.Errorf("registro %d: %w", n, err)
 		}
 	}
 	if err := l.reparar(malformados); err != nil {
 		return nil, err
+	}
+	if len(l.excecoes) > 0 {
+		return nil, fmt.Errorf("exceções de data que não estão no arquivo: %d", len(l.excecoes))
 	}
 	if l.r.Linhas == 0 {
 		return nil, errors.New("nenhuma linha no arquivo")
@@ -202,26 +211,35 @@ func (l *leitura) reparar(malformados []int) error {
 		for j, c := range linha {
 			campos[j] = []byte(c)
 		}
-		if err := l.somar(campos, false); err != nil {
+		if err := l.somar(0, campos, false); err != nil {
 			return fmt.Errorf("linha reparada %d: %w", i+1, err)
 		}
 	}
 	return nil
 }
 
-func (l *leitura) somar(campos [][]byte, latin1 bool) error {
+// somar recebe o número do registro no original, ou zero em linha reparada, que
+// não pode ter exceção de data.
+func (l *leitura) somar(n int, campos [][]byte, latin1 bool) error {
 	campo := func(i int) string { return l.texto(campos[i], latin1) }
 
 	data := campo(l.col.data)
-	if len(data) < 10 || data[:7] != l.a.Mes {
-		return errors.New("data fora do período")
-	}
-	l.r.Linhas++
-
 	centavos, err := lerCentavos(bytes.TrimSpace(campos[l.col.valor]))
 	if err != nil {
 		return err
 	}
+	if e, anotado := l.excecoes[n]; anotado {
+		if valor, _ := lerCentavos([]byte(e.Valor)); data != e.Data || centavos != valor {
+			return errors.New("data ou valor diferente da exceção anotada")
+		}
+		delete(l.excecoes, n)
+	} else if len(data) < 10 || data[:7] != l.a.Mes {
+		return errors.New("data fora do período")
+	} else {
+		l.r.UltimoDocumento = max(l.r.UltimoDocumento, data[:10])
+	}
+	l.r.Linhas++
+
 	tipo := campo(l.col.tipo)
 	if !slices.Contains(tipos[l.a.Etapa], tipo) {
 		return errors.New("tipo de documento desconhecido")

@@ -12,4 +12,5 @@
     'fl_reparado': 'boolean',
     'qt_linhas': 'bigint',
     'qt_com_contrato': 'bigint',
+    'dt_ultimo_documento': 'date',
 }) }}

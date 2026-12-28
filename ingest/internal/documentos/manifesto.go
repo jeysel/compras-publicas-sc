@@ -13,6 +13,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strings"
 	"time"
 )
 
@@ -37,6 +38,8 @@ type Arquivo struct {
 	SHA256    string    `json:"sha256"`
 	Completo  bool      `json:"completo"` // falso quando o mês ainda não tinha terminado
 	Reparo    *Reparo   `json:"reparo,omitempty"`
+
+	ExcecoesDeData []ExcecaoDeData `json:"excecoes_de_data,omitempty"`
 }
 
 // Reparo troca registros malformados do original pelas linhas reconstituídas. O
@@ -45,6 +48,15 @@ type Reparo struct {
 	Motivo    string     `json:"motivo"`
 	Registros []int      `json:"registros"`
 	Linhas    [][]string `json:"linhas"`
+}
+
+// ExcecaoDeData anota um registro com data de lançamento em outro mês do mesmo
+// ano. O mês do arquivo é o contábil, e é ele que vale. Data e valor são os do
+// arquivo, na escrita do arquivo; se algum deles mudar, o arquivo é recusado.
+type ExcecaoDeData struct {
+	Registro int    `json:"registro"` // a partir de 1, sem o cabeçalho
+	Data     string `json:"data"`
+	Valor    string `json:"valor"`
 }
 
 var hashValido = regexp.MustCompile(`^[0-9a-f]{64}$`)
@@ -93,6 +105,19 @@ func (a *Arquivo) valida() error {
 	}
 	if a.Reparo != nil && (a.Reparo.Motivo == "" || len(a.Reparo.Registros) == 0 || len(a.Reparo.Linhas) == 0) {
 		return errors.New("reparo sem motivo, registros ou linhas")
+	}
+	registros := map[int]bool{}
+	for _, e := range a.ExcecoesDeData {
+		dia, _, _ := strings.Cut(e.Data, " ")
+		_, erroData := time.Parse(time.DateOnly, dia)
+		_, erroValor := lerCentavos([]byte(e.Valor))
+		if e.Registro < 1 || registros[e.Registro] || erroData != nil || erroValor != nil {
+			return errors.New("exceção de data sem registro, data ou valor, ou repetida")
+		}
+		if dia[:4] != a.Mes[:4] || dia[:7] == a.Mes {
+			return errors.New("exceção de data só vale para outro mês do mesmo ano")
+		}
+		registros[e.Registro] = true
 	}
 	return nil
 }

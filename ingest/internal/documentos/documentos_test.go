@@ -168,6 +168,68 @@ func TestResumirAceitaSoOReparoAnotado(t *testing.T) {
 	}
 }
 
+func TestResumirAceitaSoAExcecaoDeDataAnotada(t *testing.T) {
+	boa := linha("Líquido", "100|", "2024CT000001", "", "", "100", "1")
+	vizinha := strings.Replace(linha("Estorno", "100|", "2024CT000001", "", "", "100", "-,03"), "2024-01-05", "2024-02-01", 1)
+	certa := ExcecaoDeData{Registro: 2, Data: "2024-02-01 00:00:00", Valor: "-,03"}
+	for nome, c := range map[string]struct {
+		excecoes []ExcecaoDeData
+		erro     string
+	}{
+		"igual ao arquivo": {[]ExcecaoDeData{certa}, ""},
+		"sem anotação":     {nil, "registro 2: data fora do período"},
+		"outro registro":   {[]ExcecaoDeData{{1, certa.Data, certa.Valor}}, "diferente da exceção"},
+		"outra data":       {[]ExcecaoDeData{{2, "2024-02-02 00:00:00", certa.Valor}}, "diferente da exceção"},
+		"outro valor":      {[]ExcecaoDeData{{2, certa.Data, ",03"}}, "diferente da exceção"},
+		"anotação a mais":  {[]ExcecaoDeData{certa, {9, certa.Data, certa.Valor}}, "não estão no arquivo"},
+	} {
+		t.Run(nome, func(t *testing.T) {
+			a := arquivoDePagamentos(t, boa+vizinha+boa)
+			a.ExcecoesDeData = c.excecoes
+			r, err := Resumir(a, Base{})
+			if c.erro != "" {
+				if err == nil || !strings.Contains(err.Error(), c.erro) {
+					t.Fatalf("erro: %v", err)
+				}
+				return
+			}
+			// Vale o mês do arquivo: a linha soma, mas a data vizinha não vira o último dia.
+			if err != nil || r.Linhas != 3 || r.UltimoDocumento != "2024-01-05" {
+				t.Fatalf("%+v %v", r, err)
+			}
+			var centavos int64
+			for _, s := range r.Contratos {
+				centavos += s.Centavos
+			}
+			if centavos != 197 {
+				t.Fatalf("soma: %d", centavos)
+			}
+		})
+	}
+}
+
+func TestExcecaoDeDataNoManifesto(t *testing.T) {
+	a := Arquivo{Caminho: "a.csv", Etapa: Empenho, Mes: "2021-12", URL: "http://x",
+		BaixadoEm: time.Unix(1, 0), Tamanho: 1, SHA256: strings.Repeat("a", 64)}
+	boa := ExcecaoDeData{Registro: 5, Data: "2021-11-30 00:00:00", Valor: "-1,20"}
+	for nome, c := range map[string]struct {
+		excecoes []ExcecaoDeData
+		aceita   bool
+	}{
+		"mesmo ano":    {[]ExcecaoDeData{boa}, true},
+		"outro ano":    {[]ExcecaoDeData{{5, "2022-01-01 00:00:00", "1"}}, false},
+		"mesmo mês":    {[]ExcecaoDeData{{5, "2021-12-01 00:00:00", "1"}}, false},
+		"sem registro": {[]ExcecaoDeData{{0, boa.Data, "1"}}, false},
+		"sem valor":    {[]ExcecaoDeData{{5, boa.Data, ""}}, false},
+		"repetida":     {[]ExcecaoDeData{boa, boa}, false},
+	} {
+		a.ExcecoesDeData = c.excecoes
+		if err := a.valida(); (err == nil) != c.aceita {
+			t.Errorf("%s: %v", nome, err)
+		}
+	}
+}
+
 func TestLerCentavos(t *testing.T) {
 	for s, quer := range map[string]int64{"1": 100, "-,05": -5, "12,3": 1230, "0,07": 7, "-36": -3600, "4442,73": 444273} {
 		if n, err := lerCentavos([]byte(s)); err != nil || n != quer {

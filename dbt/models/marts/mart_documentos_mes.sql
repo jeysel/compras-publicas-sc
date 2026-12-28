@@ -8,5 +8,6 @@ select
     fl_completo,
     fl_reparado,
     qt_linhas,
-    qt_com_contrato
+    qt_com_contrato,
+    dt_ultimo_documento
 from {{ ref('stg_documentos_mes') }}
