@@ -4,8 +4,8 @@
 -- 021 e 051). A chave é composta porque o número se repete entre órgãos. É
 -- modelo, e não seed, porque `dbt seed` nunca roda em base real.
 -- Valores e situação são os que a fonte publicava na conferência. Se um deles
--- mudar em uma carga nova, a exceção deixa de valer e o registro entra no
--- relatório da carga como "reconferir" (fl_reconferir, em stg_contratos).
+-- mudar em uma carga nova, a exceção continua valendo e o registro entra na lista
+-- de reconferir (int_reconferir, spec 058).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 {% set portal = 'Página de detalhe do contrato no Portal da Transparência de SC' %}

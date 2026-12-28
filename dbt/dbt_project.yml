@@ -30,6 +30,8 @@ vars:
   valor_suspeito_tolerancia_razao: 0.01
   # Encerrado ou rescindido com valor atual até este limite não foi executado (spec 053)
   valor_sem_execucao_max: 1
+  # Prazo na assinatura, em meses, a partir do qual o contrato é de mais de um ano (spec 058)
+  prazo_longo_meses: 13
 
 models:
   compras_publicas:

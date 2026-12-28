@@ -201,8 +201,12 @@ sistema em 31/01.
   - com o documento do contrato no portal, ele decide, pelo valor total e pela vigência;
   - sem o documento, o valor só é aceito se a ficha descrever a alteração como prorrogação ou renovação;
   - IF restar dúvida, THEN o valor não é trocado, e o contrato fica na lista.
-- R30b: Há essa possibilidade quando a vigência publicada passa de um ano e uma alteração positiva tem valor
-  igual ou próximo ao calculado, ou se repete a cada ano. O fim original publicado não serve de prova.
+- R30b: Há essa dúvida quando a vigência, do início ao fim, passa de 13 meses e ocorre um destes casos: os
+  lançamentos de uma mesma data, somados com sinal, passam de 50% do valor calculado, sem limite máximo; ou
+  um aumento de pelo menos 25% do calculado se repete de um ano para outro com valor próximo. A vigência não
+  se conta da data de assinatura, e o fim original publicado não serve de prova. Lançamento errado ou em
+  dobro, desfeito depois por uma redução igual ou quase igual, não é parcela: uma pessoa confere cada caso e
+  registra a conclusão.
 - R30c: O comando abre sozinho as fichas de quem trocou o valor original, um pedido por vez, e traz a conta e os
   documentos disponíveis no resumo. A leitura do documento é de uma pessoa, e a aceitação depende do "sim".
 - R31: IF nenhuma conta fechar, ou a ficha não abrir, THEN o contrato continua na lista com o valor
@@ -391,3 +395,5 @@ dependem de quantos contratos mudarem. A média desde março foi de cerca de 70 
 - [[051-modelo-dados-site-novo]] — corte, valor que conta e correções.
 - [[055-empenhado-e-pago-por-contrato]] — carga dos documentos. A T9 dela passa para cá.
 - [[056-ramo-pela-classificacao-oficial]] — leitura da classificação.
+- [[058-valor-na-assinatura]] — correção dos contratos antigos, com a mesma conta do valor original (R30) e a
+  correção que persiste (R32).

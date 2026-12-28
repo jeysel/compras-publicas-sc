@@ -6,9 +6,8 @@
 -- A chave é "unidade gestora|número" para contrato e a raiz do CNPJ para
 -- fornecedor. Um destaque só exibe a conferência quando a chave é a mesma: se o
 -- contrato em destaque mudar, a conferência antiga não aparece no lugar.
--- A exceção de valor some daqui quando a fonte muda o registro (fl_reconferir).
--- O mesmo vale para a lista de stg_conferencia_registro. Também some a de quem já foi
--- conferido e conta na soma.
+-- A exceção de valor some daqui quando o registro já foi conferido e conta na soma.
+-- Uma mudança na fonte não tira a conferência: ela vale até outra (spec 058).
 -- ─────────────────────────────────────────────────────────────────────────────
 
 select
@@ -57,9 +56,7 @@ from {{ ref('stg_excecao_valor') }} as excecao
 left join {{ ref('mart_contrato') }} as contratos
     on excecao.cod_unidade_gestora = contratos.cod_unidade_gestora
     and excecao.nu_contrato = contratos.nu_contrato
-where
-    not coalesce(contratos.fl_reconferir, false)
-    and coalesce(contratos.fl_valor_suspeito, true)
+where coalesce(contratos.fl_valor_suspeito, true)
 
 union all
 

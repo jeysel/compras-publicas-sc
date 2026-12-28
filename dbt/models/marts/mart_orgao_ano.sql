@@ -30,6 +30,20 @@ totais as (
 
 ),
 
+bens_servicos as (
+
+    select
+        cod_unidade_gestora,
+        ano_assinatura as ano,
+        count(*) filter (where fl_bens_servicos) as qt_bens_servicos,
+        coalesce(sum(vl_conta) filter (where fl_bens_servicos), 0) as vl_bens_servicos,
+        coalesce(sum(vl_equivalente), 0) as vl_equivalente,
+        count(*) filter (where fl_bens_servicos and not fl_prazo_confirmado) as qt_prazo_nao_confirmado
+    from contratos
+    group by cod_unidade_gestora, ano_assinatura
+
+),
+
 maiores as (
 
     select distinct on (cod_unidade_gestora, ano_assinatura)
@@ -47,8 +61,16 @@ select
     totais.*,
     maiores.nu_maior_contrato,
     maiores.slug_maior_contrato,
-    maiores.vl_maior_contrato
+    maiores.vl_maior_contrato,
+    -- Bens e serviços (spec 058)
+    bens_servicos.qt_bens_servicos,
+    bens_servicos.vl_bens_servicos,
+    bens_servicos.vl_equivalente,
+    bens_servicos.qt_prazo_nao_confirmado
 from totais
 inner join maiores
     on totais.cod_unidade_gestora = maiores.cod_unidade_gestora
     and totais.ano = maiores.ano
+inner join bens_servicos
+    on totais.cod_unidade_gestora = bens_servicos.cod_unidade_gestora
+    and totais.ano = bens_servicos.ano

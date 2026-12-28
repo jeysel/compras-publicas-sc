@@ -35,9 +35,15 @@
 -- vl_diferenca compara o valor na assinatura (o original, salvo o conferido) e o
 -- atual do mesmo registro. É nula em quem
 -- passou o contrato adiante: ali a diferença é saldo, não redução.
+-- vl_assinatura é o valor na assinatura que a página mostra, também quando o registro
+-- conta pelo final ou pelo empenhado: o conferido ou, sem conferência, o original.
 -- fl_valor_suspeito aqui é o valor que segue em conferência: quem foi conferido e
 -- conta, ou passou o saldo adiante, sai dela. Quando o atual publicado não serve
 -- (original_sem_final, assinatura_sem_final), ele também não prova que o contrato ficou sem execução.
+-- vl_equivalente é uma conta do site, não um dado oficial (macros/prazo.sql). Só bens e
+-- serviços têm: em obra, o valor é o da obra inteira. dt_fim_assinatura é o fim original
+-- publicado, salvo em contrato com a ficha lida (stg_ficha_assinatura); nula quando o
+-- prazo na assinatura falta, não é válido ou não foi confirmado.
 -- Registro ainda em edição, ou encerrado com o atual zerado, sai por esse motivo: ali o
 -- valor não chegou a valer, e não há o que conferir.
 -- ─────────────────────────────────────────────────────────────────────────────
@@ -54,6 +60,7 @@ with contratos as (
         coalesce(valor.origem_valor, 'original') as origem_valor,
         valor.nu_contrato_seguinte,
         coalesce(conferencia.tipo = 'em_dobro', false) as fl_em_dobro,
+        case when conferencia.tipo <> 'final' then conferencia.vl_original_mantido end as vl_assinatura_conferido,
         case when conferencia.tipo = 'em_dobro' then conferencia.nu_contrato_relacionado end as nu_contrato_principal,
         coalesce(conferencia.tipo = 'alteracao_unica', false) as fl_alteracao_unica,
         coalesce(conferencia.tipo in ('original_sem_final', 'assinatura_sem_final'), false) as fl_sem_final,
@@ -62,7 +69,12 @@ with contratos as (
         and coalesce(valor.origem_valor, '') <> 'final'
         and not coalesce(stg.fl_em_edicao, false)
         and not (coalesce(stg.fl_sem_execucao, false) and stg.vl_atual = 0) as fl_em_conferencia,
-        lista.nu_contrato is not null and conferencia.nu_contrato is null as fl_conferencia_vencida
+        -- Só o registro em dobro sai da lista, quando o que ficaria no lugar deixa de contar
+        lista.nu_contrato is not null and conferencia.nu_contrato is null
+        or coalesce(conferencia.fl_reconferir, false) as fl_a_reconferir,
+        ficha.nu_contrato is not null as fl_ficha_do_prazo,
+        ficha.dt_fim_assinatura as dt_fim_lido,
+        coalesce(ficha.fl_prorrogado, false) or coalesce(stg.dt_fim_atual > stg.dt_fim, false) as fl_prorrogado
     from {{ ref('stg_contratos') }} as stg
     left join {{ ref('int_contratos_repetidos') }} as repetidos
         on stg.cod_unidade_gestora = repetidos.cod_unidade_gestora
@@ -83,6 +95,10 @@ with contratos as (
         on stg.cod_unidade_gestora = conferencia.cod_unidade_gestora
         and stg.cod_gestao is not distinct from conferencia.cod_gestao
         and stg.nu_contrato = conferencia.nu_contrato
+    left join {{ ref('stg_ficha_assinatura') }} as ficha
+        on stg.cod_unidade_gestora = ficha.cod_unidade_gestora
+        and stg.cod_gestao is not distinct from ficha.cod_gestao
+        and stg.nu_contrato = ficha.nu_contrato
 
 ),
 
@@ -116,8 +132,34 @@ com_valores as (
             when contratos.fl_em_edicao then 'em_edicao'
             when contratos.fl_sem_execucao and not contratos.fl_sem_final then 'sem_execucao'
         end as motivo_fora,
-        {{ slug('contratos.nu_contrato') }} as slug_numero
+        {{ slug('contratos.nu_contrato') }} as slug_numero,
+        case when contratos.fl_ficha_do_prazo then contratos.dt_fim_lido else contratos.dt_fim end as dt_fim_assinatura
     from contratos
+
+),
+
+com_prazo as (
+
+    select
+        com_valores.*,
+        ramo.ramo,
+        ramo.slug_ramo,
+        ramo.origem_ramo,
+        ramo.cod_classificacao,
+        ramo.nm_classificacao,
+        com_valores.sistema_origem = 'SIGEF'
+        and com_valores.tipo_instrumento <> 'ata'
+        and ramo.ramo <> 'Obras e construção' as fl_bens_servicos,
+        case
+            when
+                com_valores.dt_fim_assinatura >= com_valores.dt_inicio
+                and com_valores.dt_fim_assinatura <= com_valores.dt_inicio + interval '50 years'
+                then {{ meses_do_prazo('com_valores.dt_inicio', 'com_valores.dt_fim_assinatura') }}
+        end as qt_meses
+    from com_valores
+    inner join {{ ref('int_contratos_ramo') }} as ramo
+        on com_valores.cod_unidade_gestora = ramo.cod_unidade_gestora
+        and com_valores.nu_contrato = ramo.nu_contrato
 
 )
 
@@ -157,11 +199,11 @@ select
     contratos.ds_objeto,
     {{ titulo_do_contrato('contratos.ds_resumo', 'contratos.ds_objeto') }} as ds_titulo,
     contratos.fl_texto_omitido,
-    ramo.ramo,
-    ramo.slug_ramo,
-    ramo.origem_ramo,
-    ramo.cod_classificacao,
-    ramo.nm_classificacao,
+    contratos.ramo,
+    contratos.slug_ramo,
+    contratos.origem_ramo,
+    contratos.cod_classificacao,
+    contratos.nm_classificacao,
     contratos.tipo_instrumento,
     contratos.nm_modalidade,
     contratos.nm_regime_execucao,
@@ -203,7 +245,7 @@ select
     contratos.fl_em_dobro,
     contratos.fl_alteracao_unica,
     contratos.fl_em_conferencia as fl_valor_suspeito,
-    coalesce(contratos.fl_reconferir, false) or contratos.fl_conferencia_vencida as fl_reconferir,
+    coalesce(contratos.fl_reconferir, false) or contratos.fl_a_reconferir as fl_reconferir,
     coalesce(contratos.fl_em_edicao, false) as fl_em_edicao,
     coalesce(contratos.fl_sem_execucao, false) and not contratos.fl_sem_final as fl_sem_execucao,
     contratos.fl_aditivo_inconsistente,
@@ -213,11 +255,23 @@ select
     -- Lidas só pela versão anterior da API, para a troca não derrubar o site.
     -- Saem quando ela sair de produção.
     null::numeric as vl_atual_recente,
-    null::text as nu_contrato_recente
-from com_valores as contratos
+    null::text as nu_contrato_recente,
+
+    -- Prazo na assinatura e equivalente a 12 meses (spec 058)
+    contratos.fl_bens_servicos,
+    case when contratos.qt_meses is not null then contratos.dt_fim_assinatura end as dt_fim_assinatura,
+    round(contratos.qt_meses, 2) as qt_meses_assinatura,
+    contratos.qt_meses is not null as fl_prazo_confirmado,
+    case
+        when contratos.fl_bens_servicos
+            then {{ equivalente_12_meses('contratos.vl_conta', 'contratos.qt_meses', 'contratos.origem_valor') }}
+    end as vl_equivalente,
+    contratos.fl_prorrogado,
+    case
+        when contratos.tipo_instrumento <> 'ata'
+            then coalesce(contratos.vl_assinatura_conferido, contratos.vl_original)
+    end as vl_assinatura
+from com_prazo as contratos
 inner join {{ ref('int_orgaos') }} as orgaos
     on contratos.cod_unidade_gestora = orgaos.cod_unidade_gestora
-inner join {{ ref('int_contratos_ramo') }} as ramo
-    on contratos.cod_unidade_gestora = ramo.cod_unidade_gestora
-    and contratos.nu_contrato = ramo.nu_contrato
 cross join {{ ref('mart_corte') }} as corte

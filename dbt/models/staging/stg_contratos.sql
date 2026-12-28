@@ -206,17 +206,12 @@ com_flags as (
             when vl_atual > {{ var('valor_suspeito_teto_atual') }}
                 and abs(vl_original / nullif(vl_atual, 0) - 1) >= {{ var('valor_suspeito_tolerancia_razao') }}
                                                                      then true
-            when
-                excecao.nu_contrato is not null
-                and (vl_original, vl_atual, ds_situacao)
-                is not distinct from (excecao.vl_original_conferido, excecao.vl_atual_conferido, excecao.ds_situacao_conferida)
-                                                                     then true
+            when excecao.nu_contrato is not null                    then true
             else false
         end                                              as fl_valor_suspeito,
 
-        -- A exceção vale para o que a fonte publicava no dia da conferência.
-        -- Se o valor ou a situação mudar, ela cai, o registro passa pelas
-        -- regras automáticas acima e volta à fila de conferência.
+        -- A exceção vale até uma nova conferência. Se o valor ou a situação mudar
+        -- na fonte, o registro entra na lista de reconferir (spec 058).
         coalesce(
             excecao.nu_contrato is not null
             and (vl_original, vl_atual, ds_situacao)

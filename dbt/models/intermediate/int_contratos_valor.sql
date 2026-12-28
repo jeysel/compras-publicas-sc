@@ -21,6 +21,8 @@
 --              assinatura, conferido um a um. Ele também entra no lugar do original
 --              no cálculo do saldo. Se o saldo seguiu adiante, vale o final
 --   empenhado  registro aberto que passou o contrato adiante, conferido um a um
+--   original   conferido que conta pelo original, quando a fonte trocou o original
+--              depois: fica o que ela publicava na conferência (spec 058)
 -- Quem tem o mesmo original só pode ser "refeito": em lotes paralelos, o valor de
 -- um fica perto do saldo do outro sem que o dinheiro seja o mesmo.
 -- tests/assert_saldo_sem_sucessor_livre.sql avisa se faltar rodada.
@@ -36,10 +38,7 @@ with conferidos as (
         grupo.nu_contrato,
         grupo.cod_grupo,
         grupo.exercicio,
-        case
-            when conferencia.tipo in ('assinatura', 'assinatura_sem_final', 'final') then conferencia.vl_conta
-            else stg.vl_original
-        end as vl_original,
+        coalesce(conferencia.vl_original_mantido, stg.vl_original) as vl_original,
         stg.vl_atual,
         stg.ds_situacao,
         coalesce(conferencia.tipo, '') as tipo
@@ -274,3 +273,23 @@ left join finais
     and conferencia.cod_gestao is not distinct from finais.cod_gestao
     and conferencia.nu_contrato = finais.nu_contrato
 where conferencia.tipo in ('assinatura', 'assinatura_sem_final') and finais.nu_contrato is null
+
+union all
+
+select
+    conferencia.cod_unidade_gestora,
+    conferencia.cod_gestao,
+    conferencia.nu_contrato,
+    conferencia.vl_original_mantido,
+    'original',
+    'conferido',
+    null
+from {{ ref('int_conferencia_registro') }} as conferencia
+left join finais
+    on conferencia.cod_unidade_gestora = finais.cod_unidade_gestora
+    and conferencia.cod_gestao is not distinct from finais.cod_gestao
+    and conferencia.nu_contrato = finais.nu_contrato
+where
+    conferencia.tipo in ('original', 'original_sem_final', 'original_alterado', 'alteracao_unica')
+    and conferencia.fl_mudou_original
+    and finais.nu_contrato is null
