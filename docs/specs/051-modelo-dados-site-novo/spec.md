@@ -90,6 +90,9 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 - R10: WHEN `ingest upsert` gravar registros de um sistema, THE SYSTEM SHALL
   atualizar a data de carga só desse sistema em `control.pipeline_metadata`.
   — `TestUpsertGravaDataDaCargaPorSistema`
+- R27: IF o arquivo não trouxer registros de um dos sistemas, THE SYSTEM SHALL avisar
+  antes da confirmação, com a data da última carga dele.
+  — `TestUpsertAvisaSistemaAusente`, `TestPreviewAvisaSistemaAusente`
 - R11: THE SYSTEM SHALL usar como corte a menor das duas datas e parar nela as
   somas do ano corrente e do mesmo período dos outros anos.
   — `unit:mart_ano_respeita_o_corte`

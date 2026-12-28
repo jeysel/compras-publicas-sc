@@ -193,3 +193,48 @@ func TestUpsertGravaDataDaCargaPorSistema(t *testing.T) {
 		t.Fatalf("a carga do SICOP mexeu na data do SIGEF: %q", got)
 	}
 }
+
+// O aviso sai já no preview, com a data da última carga do sistema que faltou, e
+// o dry-run não grava nada.
+func TestUpsertAvisaSistemaAusente(t *testing.T) {
+	ctx := context.Background()
+	s := novaBase(t, "_sistema_ausente")
+	linha := func(numero string) normalizer.Row {
+		raw := make([]string, len(normalizer.ExpectedColumns))
+		raw[normalizer.ColumnIndex("cdunidadegestora")] = "999999"
+		raw[normalizer.ColumnIndex("nucontrato")] = numero
+		row, err := normalizer.ConvertRow(raw, 2)
+		if err != nil {
+			t.Fatalf("ConvertRow: %v", err)
+		}
+		return row
+	}
+	ausentes := func(opts UpsertOptions, numeros ...string) string {
+		t.Helper()
+		rows := make([]normalizer.Row, len(numeros))
+		for i, n := range numeros {
+			rows[i] = linha(n)
+		}
+		res, err := s.Upsert(ctx, rows, opts)
+		if err != nil {
+			t.Fatalf("Upsert(%v): %v", numeros, err)
+		}
+		return fmt.Sprint(res.Preview.Ausentes)
+	}
+
+	if got := ausentes(UpsertOptions{DryRun: true}, "2026CT000001"); got != "[{SICOP (obras) }]" {
+		t.Errorf("base nova, só SIGEF: %s", got)
+	}
+	if got := ausentes(UpsertOptions{}, "2026CT000001", "CT-00001/2026/XYZ"); got != "[]" {
+		t.Errorf("os dois sistemas: %s", got)
+	}
+	if _, err := s.conn.Exec(ctx, `UPDATE control.pipeline_metadata SET valor = '2026-12-06' WHERE chave LIKE 'carga_%'`); err != nil {
+		t.Fatal(err)
+	}
+	if got := ausentes(UpsertOptions{DryRun: true}, "2026CT000002"); got != "[{SICOP (obras) 2026-12-06}]" {
+		t.Errorf("só SIGEF: %s", got)
+	}
+	if got := ausentes(UpsertOptions{DryRun: true}, "CT-00002/2026/XYZ"); got != "[{SIGEF (bens e serviços) 2026-12-06}]" {
+		t.Errorf("só SICOP: %s", got)
+	}
+}

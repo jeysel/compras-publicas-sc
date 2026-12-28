@@ -2,6 +2,8 @@
 // tabelas da spec 051. Dinheiro sai como número, em reais.
 package site
 
+import "time"
+
 // Corte diz até que dia os números valem, por sistema de origem.
 type Corte struct {
 	Ano    int    `json:"ano"`
@@ -9,6 +11,37 @@ type Corte struct {
 	Sigef  string `json:"sigef" doc:"Data da carga de bens e serviços"`
 	Sicop  string `json:"sicop" doc:"Data da carga de obras"`
 	Limite string `json:"data_ano_anterior" doc:"Mesmo dia, no ano anterior"`
+	Texto  string `json:"texto" doc:"As datas dos dados em uma frase, como o site mostra"`
+}
+
+// texto diz até quando vão os dados. Com cargas em dias diferentes, mostra as
+// duas e onde as somas param; com cargas do mesmo dia, uma data só.
+func (c Corte) texto() string {
+	if c.Sigef == "" || c.Sicop == "" || c.Sigef == c.Sicop {
+		return "Dados até " + dataBR(c.Data) + "."
+	}
+	bens, obras := "Bens e serviços até "+dataBR(c.Sigef), "Obras até "+dataBR(c.Sicop)
+	recente := c.Sigef
+	if c.Sicop < c.Sigef {
+		obras += ", última carga com obras"
+	} else {
+		bens += ", última carga com bens e serviços"
+		recente = c.Sicop
+	}
+	ate := dataBR(c.Data)
+	if c.Data[:4] == recente[:4] {
+		ate = ate[:5]
+	}
+	return bens + ". " + obras + ". As somas vão até " + ate + " para comparar os dois."
+}
+
+// dataBR troca AAAA-MM-DD por DD/MM/AAAA.
+func dataBR(iso string) string {
+	t, err := time.Parse(time.DateOnly, iso)
+	if err != nil {
+		return iso
+	}
+	return t.Format("02/01/2006")
 }
 
 type Periodo struct {

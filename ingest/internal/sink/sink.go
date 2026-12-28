@@ -12,6 +12,15 @@ type UpsertPreview struct {
 	Novas       int64
 	Atualizadas int64
 	Preservadas int64
+	// Ausentes são os sistemas de origem sem nenhum registro no arquivo.
+	Ausentes []SistemaAusente
+}
+
+// SistemaAusente é um sistema que o arquivo não trouxe. UltimaCarga vem de
+// control.pipeline_metadata (AAAA-MM-DD) e fica vazia quando não há registro.
+type SistemaAusente struct {
+	Nome        string
+	UltimaCarga string
 }
 
 // UpsertOptions controla o comportamento de dry-run e confirmação interativa.
