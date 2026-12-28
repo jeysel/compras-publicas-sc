@@ -4,7 +4,7 @@
 -- enquanto não houver carga.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-{{ documentos_carregados('documentos_mes', {
+{{ tabela_da_carga('documentos_mes', {
     'etapa': 'varchar',
     'mes': 'date',
     'baixado_em': 'timestamptz',

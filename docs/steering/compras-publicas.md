@@ -89,7 +89,7 @@ stg_excecao_valor ──► stg_contratos ──► int_contratos_repetidos ─�
                             │                    │                          │
 stg_conferencia_registro ──►├─► int_conferencia_registro ──────────► int_contratos_valor
                             ├─► int_orgaos       │                          │
-                            ├─► int_contratos_ramo                          │
+                            ├─► int_contratos_ramo ◄── stg_contratos_classificacao, stg_classificacao_ramo
 control.pipeline_metadata ──┴─► mart_corte       │                          │
                                      │           │                          │
                                      └──► mart_contrato ◄───────────────────┘
@@ -137,11 +137,19 @@ Fica fora:
 - O grupo de renovações é uma aproximação: sem documento ou edital comparável, o
   saldo pode ser contado duas vezes. A página de metodologia diz isso.
 
+### Ramo de atividade
+
+O ramo vem do código da classificação oficial, pela tabela `stg_classificacao_ramo`
+([[056-ramo-pela-classificacao-oficial]]). Se o código é amplo, o texto do contrato pode escolher
+outro ramo da lista daquele código. Sem código, vale o texto. Obra do SICOP é sempre "Obras e
+construção". `mart_contrato.origem_ramo` diz o que definiu o ramo. Código que não está na tabela
+não derruba a carga: o contrato usa o texto até o código entrar nela.
+
 ## Schemas Postgres em produção
 
 | Schema | Origem | Conteúdo |
 |--------|--------|----------|
-| `raw` | upsert manual (`ingest upsert`); no CI e no ambiente local, seed fictício | `contratos` — histórico completo recebido até hoje, incluindo a cauda pré-2016 não exposta |
+| `raw` | upsert manual (`ingest upsert`); no CI e no ambiente local, seed fictício | `contratos` — histórico completo recebido até hoje, incluindo a cauda pré-2016 não exposta; `contratos_classificacao` — código da classificação oficial de cada contrato do SIGEF, gravado por `ingest carregar-classificacao` ([[056-ramo-pela-classificacao-oficial]]) |
 | `staging` | dbt (view) | `stg_contratos` (corta `ano_assinatura < 2016` e limpa identificador pessoal), `stg_dim_datas`; `stg_codigo_pessoa_fisica` é tabela |
 | `intermediate` | dbt (view) | agregações por órgão/fornecedor/modalidade/ramo, concentração de fornecedor, evolução anual; `int_contratos_ramo`, `int_contratos_repetidos`, `int_contratos_grupo`, `int_contratos_valor`, `int_conferencia_registro` e `int_orgaos` são tabelas — base para as marts, não consumido direto pela API |
 | `marts` | dbt (table) | dimensões (`dim_*`), fatos (`fct_*`), as 4 marts analíticas, `mart_pipeline_metadata` e as tabelas do site; é o único schema que a API consulta |

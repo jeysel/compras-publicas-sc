@@ -64,7 +64,7 @@
         'materia(?:l|is) didaticos?', 'pedagogic[oa]s?', 'livros?', '(?:acervo )?bibliografic[oa]s?', 'instrutor(?:es)?',
         'palestras?', 'formac(?:ao|oes)', 'tutoria', 'oficineiros?', 'oficioneiros?', 'aulas?', 'ensino', 'educacionais',
         'educacional', 'aprendizagem', 'cfcs?', 'orientadores',
-        'materia(?:l|is) escolar(?:es)?', 'palestrantes?', 'workshops?',
+        'materia(?:l|is) escolar(?:es)?', 'palestrantes?', 'workshops?', 'uniformes? escolar(?:es)?',
     ]),
     ('Obras e construção', [
         '(?<!mao de )obras?', 'construcao', 'materia(?:l|is) de construcao', 'pavimentacao', 'reformas?', 'edificac(?:ao|oes)',
@@ -130,14 +130,16 @@
 {%- endmacro %}
 
 
-{#- Texto pronto para as regras: tira a fórmula de abertura ("registro de preços
+{#- Texto pronto para as regras: lê uniforme para alunos como uniforme escolar
+    (spec 056), tira a fórmula de abertura ("registro de preços
     para futura e eventual aquisição de"), o nome do órgão e, com
     so_objeto=true, tudo o que vem depois da finalidade ("para atender..."). -#}
 {% macro texto_para_ramo(coluna, so_objeto=false) -%}
 {%- set limpo -%}
-regexp_replace(regexp_replace(regexp_replace(
+regexp_replace(regexp_replace(regexp_replace(regexp_replace(
     ' ' || {{ sem_acento(coluna) }} || ' ',
     '[^a-z0-9]+', ' ', 'g'),
+    'uniformes? para (?:os |as )?(?:alunos|estudantes|escolas)', 'uniformes escolares', 'g'),
     '(?:objetivando|visando|para|a) (?:a |as |o )?(?:(?:futuras?|eventua(?:l|is)|furuta|possive(?:l|is))(?: e| ou)? )+', ' ', 'g'),
     '(?:secretaria|fundacao|fundo|instituto|sistema|centro|escola|hospital|policia|corpo)(?: (?:estadual|catarinense|nacional))?'
     || '(?: de estado)?(?: d[aeo]s?)? (?:educacao(?: especial)?|saude|seguranca publica|administracao(?: prisional)?|infraestrutura'

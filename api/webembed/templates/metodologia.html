@@ -83,7 +83,7 @@
   <h3>Contratado e pago por ano</h3>
   <p>A página de cada ano mostra o contratado e o pago dos mesmos contratos: os assinados naquele ano que entram nas somas. O pago vai da assinatura até a data dos dados, em qualquer ano. Contratos recentes ainda têm pagamentos por vir, então a parte já paga de um ano não se compara com a de outro.</p>
   <h3>Como conferimos</h3>
-  <p>Comparamos o pago com a ficha oficial de 424 contratos de bens e serviços. Em todos, o valor pago pela unidade do contrato é igual, no centavo. Nas obras, a conferência é pequena: lemos 10 fichas, e as 10 são iguais. As outras obras não foram comparadas.</p>
+  <p>O pago vem dos documentos de pagamento publicados pelo Estado. Cada carga passa por testes que confirmam que tudo o que foi lido chegou ao site, sem falta nem repetição. Também comparamos uma amostra de contratos com a ficha oficial, e os valores pagos pela unidade do contrato foram iguais. A amostra de obras é menor.</p>
   <p>O empenhado de um ano pode ser maior que o da ficha oficial, porque os arquivos usados não trazem o cancelamento feito em anos seguintes.</p>
   <h3>Limites</h3>
   <ul>
@@ -129,8 +129,17 @@
 
 <section id="ramo">
   <h2>7. Ramo de atividade</h2>
-  <p>A fonte não informa o ramo. O site classifica cada contrato por palavras do texto do objeto, com regras escritas à mão. O que não casa com nenhuma regra fica em "Outros".</p>
-  <p>Na primeira medida, com uma amostra de contratos lidos e rotulados por um agente de IA, sem ver a resposta da regra, o acerto foi de 84,2%. Depois as regras foram ajustadas com a mesma amostra, e o acerto nela subiu para 92,6%. Esse segundo número é otimista, porque a amostra que corrigiu as regras é a mesma que as avaliou.</p>
+  <p>Ao cadastrar um contrato no Portal da Transparência, o órgão escolhe um código de classificação, como "Gêneros Alimentícios" ou "Serviços de Refeições". O site liga cada código a um ramo. A página do contrato mostra a classificação e diz o que definiu o ramo.</p>
+  <ul>
+    <li><strong>Código que indica um ramo só:</strong> vale o ramo do código.</li>
+    <li><strong>Código amplo</strong>, como "Prestação de Serviços Terceirizados": o texto do contrato pode escolher outro ramo, dentro de uma lista definida para aquele código. Se o texto não indicar nenhum da lista, vale o ramo do código.</li>
+    <li><strong>Casos em que o código não descreve o objeto:</strong> em poucos códigos, o texto corrige o ramo. Serviço funerário registrado como transporte, por exemplo, fica em "Outros".</li>
+    <li><strong>Contrato sem código lido:</strong> vale o texto.</li>
+    <li><strong>Obras do SICOP:</strong> ficam sempre em "Obras e construção".</li>
+  </ul>
+  <p>Quem escolhe o código é o órgão. Ele pode não descrever bem o que foi contratado, e o site não o corrige. A ligação entre os 157 códigos e os ramos foi feita por este site, não pelo Estado. A classificação foi lida em dezembro de 2026. Um contrato mais novo usa o texto até a leitura seguinte.</p>
+  <p>A leitura do texto é automática: procura palavras no resumo e no objeto, com regras escritas à mão, e erra parte dos casos. O que não casa com nenhuma regra fica em "Outros".</p>
+  <p>Revisamos uma amostra sorteada de contratos, com a leitura feita por um agente de IA. Cerca de nove em cada dez estavam no ramo certo. Os erros vêm de códigos amplos, de códigos que não descrevem bem o objeto e de textos muito curtos.</p>
 </section>
 
 <section id="pessoas">

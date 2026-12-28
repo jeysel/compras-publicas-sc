@@ -3,8 +3,8 @@ version: 2
 models:
   - name: int_contratos_ramo
     description: >
-      Ramo de atividade de cada contrato (spec 051), pela macro classificar_ramo.
-      Medido em tests/assert_ramo_amostra_rotulada.sql. O modelo
+      Ramo de atividade de cada contrato (specs 051 e 056), pela classificação
+      oficial e, quando ela é ampla ou falta, pelo texto. O modelo
       int_contratos_por_ramo segue com a classificação antiga, para os endpoints
       que o site deixou de usar.
     tests:
@@ -18,6 +18,19 @@ models:
       - name: slug_ramo
         description: "Trecho de endereço do ramo"
         tests: [not_null]
+      - name: origem_ramo
+        description: >
+          O que definiu o ramo: oficial (o código), oficial_e_texto (código amplo,
+          e o texto escolheu um dos ramos aceitos), texto (sem código) ou obra (SICOP)
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ["oficial", "oficial_e_texto", "texto", "obra"]
+      - name: cod_classificacao
+        description: "Código da classificação oficial. Nulo em obra e em contrato ainda sem leitura"
+      - name: nm_classificacao
+        description: "Nome do código. Nulo quando o código não está em stg_classificacao_ramo"
 
   - name: int_contratos_repetidos
     description: >
@@ -443,3 +456,140 @@ unit_tests:
         - {cod_unidade_gestora: "4", nm_orgao: "Fundo Rotativo Sul (FR-02)", sigla_orgao: null, slug_orgao: "fundo-rotativo-sul-fr-02"}
         - {cod_unidade_gestora: "5", nm_orgao: "Fundo Estadual", sigla_orgao: null, slug_orgao: "fundo-estadual-5"}
         - {cod_unidade_gestora: "6", nm_orgao: "Fundo Estadual", sigla_orgao: null, slug_orgao: "fundo-estadual-6"}
+
+  - name: int_contratos_ramo_escolhe
+    description: >
+      Os quatro primeiros são os contratos que motivaram a spec 056. Código amplo
+      só aceita os ramos da lista; sem código, vale o texto; uniforme escolar é de
+      educação.
+    model: int_contratos_ramo
+    given:
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2018CT015481", sistema_origem: "SIGEF", ds_resumo_original: "Cursos", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT001460", sistema_origem: "SIGEF", ds_resumo_original: "Licença de software", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2023CT001225", sistema_origem: "SIGEF", ds_resumo_original: "Licença de software", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2022CT000693", sistema_origem: "SIGEF", ds_resumo_original: "Impressos gráficos", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SIM", sistema_origem: "SIGEF", ds_resumo_original: "Serviço de limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SEM-TEXTO", sistema_origem: "SIGEF", ds_resumo_original: "Postos de trabalho", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ESPECIFICO", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "QUALQUER", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SELETIVO", sistema_origem: "SIGEF", ds_resumo_original: "Seleção de professores", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SEM-CODIGO", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CODIGO-NOVO", sistema_origem: "SIGEF", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "OBRA", sistema_origem: "SICOP", ds_resumo_original: "Limpeza", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-1", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de uniformes escolares", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-2", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de uniformes para os alunos", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-3", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de uniformes", ds_objeto_original: "Uniformes para a Polícia Militar, usados em visita a escolas"}
+      - input: ref('stg_contratos_classificacao')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2018CT015481", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT001460", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2023CT001225", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2022CT000693", cod_classificacao: "192"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SIM", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AMPLO-SEM-TEXTO", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ESPECIFICO", cod_classificacao: "187"}
+          - {cod_unidade_gestora: "1", nu_contrato: "QUALQUER", cod_classificacao: "235"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SELETIVO", cod_classificacao: "940"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CODIGO-NOVO", cod_classificacao: "99999"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-1", cod_classificacao: "189"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-2", cod_classificacao: "189"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UNIFORME-3", cod_classificacao: "189"}
+      - input: ref('stg_classificacao_ramo')
+        rows:
+          - {cod_classificacao: "161", nm_classificacao: "Prestação de Serviços Terceirizados", ramo: "Serviços terceirizados", ramos_do_texto: "Limpeza e higiene|Segurança pública|Saúde e medicamentos|Alimentação|Transporte e logística|Veículos e manutenção|Combustíveis e energia|Manutenção e suporte de software|Desenvolvimento de software|Meio ambiente e recursos hídricos|Agropecuária"}
+          - {cod_classificacao: "187", nm_classificacao: "Gêneros Alimentícios", ramo: "Alimentação", ramos_do_texto: ""}
+          - {cod_classificacao: "189", nm_classificacao: "Vestuário, Calçados e Complementos", ramo: "Outros", ramos_do_texto: "Educação e capacitação|Segurança pública|Saúde e medicamentos"}
+          - {cod_classificacao: "192", nm_classificacao: "Serviços de Gráfica", ramo: "Outros", ramos_do_texto: ""}
+          - {cod_classificacao: "235", nm_classificacao: "Outros", ramo: "Outros", ramos_do_texto: "*"}
+          - {cod_classificacao: "940", nm_classificacao: "Serviços de Processo Seletivo", ramo: "Outros", ramos_do_texto: "Educação e capacitação"}
+    expect:
+      rows:
+        - {nu_contrato: "2018CT015481", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "2020CT001460", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "2023CT001225", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "2022CT000693", ramo: "Outros", slug_ramo: "outros", origem_ramo: "oficial", cod_classificacao: "192"}
+        - {nu_contrato: "AMPLO-SIM", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "oficial_e_texto", cod_classificacao: "161"}
+        - {nu_contrato: "AMPLO-SEM-TEXTO", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial", cod_classificacao: "161"}
+        - {nu_contrato: "ESPECIFICO", ramo: "Alimentação", slug_ramo: "alimentacao", origem_ramo: "oficial", cod_classificacao: "187"}
+        - {nu_contrato: "QUALQUER", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "oficial_e_texto", cod_classificacao: "235"}
+        - {nu_contrato: "SELETIVO", ramo: "Educação e capacitação", slug_ramo: "educacao-e-capacitacao", origem_ramo: "oficial_e_texto", cod_classificacao: "940"}
+        - {nu_contrato: "SEM-CODIGO", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "texto", cod_classificacao: null}
+        - {nu_contrato: "CODIGO-NOVO", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "texto", cod_classificacao: "99999"}
+        - {nu_contrato: "OBRA", ramo: "Obras e construção", slug_ramo: "obras-e-construcao", origem_ramo: "obra", cod_classificacao: null}
+        - {nu_contrato: "UNIFORME-1", ramo: "Educação e capacitação", slug_ramo: "educacao-e-capacitacao", origem_ramo: "oficial_e_texto", cod_classificacao: "189"}
+        - {nu_contrato: "UNIFORME-2", ramo: "Educação e capacitação", slug_ramo: "educacao-e-capacitacao", origem_ramo: "oficial_e_texto", cod_classificacao: "189"}
+        - {nu_contrato: "UNIFORME-3", ramo: "Segurança pública", slug_ramo: "seguranca-publica", origem_ramo: "oficial_e_texto", cod_classificacao: "189"}
+
+  - name: int_contratos_ramo_ajustes
+    description: >
+      Segunda revisão da spec 056: cada correção da macro ajuste_de_ramo, com o
+      caso que ela resolve e o vizinho que não pode mudar.
+    model: int_contratos_ramo
+    given:
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "LIMPEZA-E-POSTOS", sistema_origem: "SIGEF", ds_resumo_original: "Serviços de servente, copeira, garçom e digitador", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "LIMPEZA-UM-POSTO", sistema_origem: "SIGEF", ds_resumo_original: "Serviços de limpeza, com servente e copeira", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000206", sistema_origem: "SIGEF", ds_resumo_original: "Serviços SIGRH", ds_objeto_original: "Serviços técnicos na área de tecnologia da informação para sustentação, evolução, suporte ao usuário e treinamento da solução Sistema Integrado de Gestão de Recursos Humanos"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2026CT000394", sistema_origem: "SIGEF", ds_resumo_original: "Serviços SIGRH", ds_objeto_original: "Serviços técnicos na área de tecnologia da informação para sustentação, evolução, suporte ao usuário e treinamento da solução Sistema Integrado de Gestão de Recursos Humanos"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2026CT008284", sistema_origem: "SIGEF", ds_resumo_original: "Manutenção corretiva, evolutiva e adaptativa, suporte técnico aos usuários, sustentação tecnológica, modernização, desenvolvimento de novas funcionalidades e aprimoramento contínuo dos sistemas informatizados", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "DESENVOLVE", sistema_origem: "SIGEF", ds_resumo_original: "Desenvolvimento e manutenção de sistemas de informação", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "NOTEBOOK", sistema_origem: "SIGEF", ds_resumo_original: "Notebook com suporte e sistema operacional", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "VETERINARIO", sistema_origem: "SIGEF", ds_resumo_original: "Serviço veterinário para os cães", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "RURAL", sistema_origem: "SIGEF", ds_resumo_original: "Serviços na área rural", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "HIDROLOGIA", sistema_origem: "SIGEF", ds_resumo_original: "Medição nas estações hidrológicas", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AR-CONDICIONADO", sistema_origem: "SIGEF", ds_resumo_original: "Manutenção e controle da qualidade do ar em equipamentos de ar condicionado central", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "FUNERAL", sistema_origem: "SIGEF", ds_resumo_original: "Serviços funerários", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "TRANSPORTE", sistema_origem: "SIGEF", ds_resumo_original: "Transporte de móveis", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "HOSPEDAGEM", sistema_origem: "SIGEF", ds_resumo_original: "Hospedagem", ds_objeto_original: "Hospedagem dos participantes do evento"}
+          - {cod_unidade_gestora: "1", nu_contrato: "HOSPEDAGEM-E-REFEICAO", sistema_origem: "SIGEF", ds_resumo_original: "Hospedagem e alimentação", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "GLP", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de gás liquefeito de petróleo (GLP)", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "GAS-LABORATORIO", sistema_origem: "SIGEF", ds_resumo_original: "Gases especiais para laboratório", ds_objeto_original: "x"}
+      - input: ref('stg_contratos_classificacao')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "LIMPEZA-E-POSTOS", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "LIMPEZA-UM-POSTO", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2021CT000206", cod_classificacao: "184"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2026CT000394", cod_classificacao: "184"}
+          - {cod_unidade_gestora: "1", nu_contrato: "2026CT008284", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "DESENVOLVE", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "NOTEBOOK", cod_classificacao: "174"}
+          - {cod_unidade_gestora: "1", nu_contrato: "VETERINARIO", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "RURAL", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "HIDROLOGIA", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "AR-CONDICIONADO", cod_classificacao: "161"}
+          - {cod_unidade_gestora: "1", nu_contrato: "FUNERAL", cod_classificacao: "180"}
+          - {cod_unidade_gestora: "1", nu_contrato: "TRANSPORTE", cod_classificacao: "180"}
+          - {cod_unidade_gestora: "1", nu_contrato: "HOSPEDAGEM", cod_classificacao: "164"}
+          - {cod_unidade_gestora: "1", nu_contrato: "HOSPEDAGEM-E-REFEICAO", cod_classificacao: "164"}
+          - {cod_unidade_gestora: "1", nu_contrato: "GLP", cod_classificacao: "255"}
+          - {cod_unidade_gestora: "1", nu_contrato: "GAS-LABORATORIO", cod_classificacao: "255"}
+      - input: ref('stg_classificacao_ramo')
+        rows:
+          - {cod_classificacao: "161", nm_classificacao: "Prestação de Serviços Terceirizados", ramo: "Serviços terceirizados", ramos_do_texto: "Limpeza e higiene|Segurança pública|Saúde e medicamentos|Alimentação|Transporte e logística|Veículos e manutenção|Combustíveis e energia|Manutenção e suporte de software|Desenvolvimento de software|Meio ambiente e recursos hídricos|Agropecuária"}
+          - {cod_classificacao: "164", nm_classificacao: "Serviços de Refeições", ramo: "Alimentação", ramos_do_texto: ""}
+          - {cod_classificacao: "174", nm_classificacao: "Equipamentos, Programas e Suprimentos de Informática", ramo: "Equipamentos e outros serviços de TI", ramos_do_texto: "Licenças de software|Manutenção e suporte de software"}
+          - {cod_classificacao: "180", nm_classificacao: "Serviços de Transporte", ramo: "Transporte e logística", ramos_do_texto: ""}
+          - {cod_classificacao: "184", nm_classificacao: "Serviços de Desenvolvimento e Manutenção de Software", ramo: "Desenvolvimento de software", ramos_do_texto: "Manutenção e suporte de software|Licenças de software|Equipamentos e outros serviços de TI|Saúde e medicamentos"}
+          - {cod_classificacao: "255", nm_classificacao: "Produtos e Componentes Químicos e Biológicos", ramo: "Saúde e medicamentos", ramos_do_texto: "Agropecuária|Limpeza e higiene|Água e saneamento|Meio ambiente e recursos hídricos"}
+    expect:
+      rows:
+        - {nu_contrato: "LIMPEZA-E-POSTOS", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial"}
+        - {nu_contrato: "LIMPEZA-UM-POSTO", ramo: "Limpeza e higiene", slug_ramo: "limpeza-e-higiene", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "2021CT000206", ramo: "Manutenção e suporte de software", slug_ramo: "manutencao-e-suporte-de-software", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "2026CT000394", ramo: "Manutenção e suporte de software", slug_ramo: "manutencao-e-suporte-de-software", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "2026CT008284", ramo: "Manutenção e suporte de software", slug_ramo: "manutencao-e-suporte-de-software", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "DESENVOLVE", ramo: "Desenvolvimento de software", slug_ramo: "desenvolvimento-de-software", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "NOTEBOOK", ramo: "Equipamentos e outros serviços de TI", slug_ramo: "equipamentos-e-outros-servicos-de-ti", origem_ramo: "oficial"}
+        - {nu_contrato: "VETERINARIO", ramo: "Agropecuária", slug_ramo: "agropecuaria", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "RURAL", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial"}
+        - {nu_contrato: "HIDROLOGIA", ramo: "Meio ambiente e recursos hídricos", slug_ramo: "meio-ambiente-e-recursos-hidricos", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "AR-CONDICIONADO", ramo: "Serviços terceirizados", slug_ramo: "servicos-terceirizados", origem_ramo: "oficial"}
+        - {nu_contrato: "FUNERAL", ramo: "Outros", slug_ramo: "outros", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "TRANSPORTE", ramo: "Transporte e logística", slug_ramo: "transporte-e-logistica", origem_ramo: "oficial"}
+        - {nu_contrato: "HOSPEDAGEM", ramo: "Outros", slug_ramo: "outros", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "HOSPEDAGEM-E-REFEICAO", ramo: "Alimentação", slug_ramo: "alimentacao", origem_ramo: "oficial"}
+        - {nu_contrato: "GLP", ramo: "Combustíveis e energia", slug_ramo: "combustiveis-e-energia", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "GAS-LABORATORIO", ramo: "Saúde e medicamentos", slug_ramo: "saude-e-medicamentos", origem_ramo: "oficial"}

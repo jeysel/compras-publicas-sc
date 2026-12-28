@@ -674,6 +674,11 @@ export interface components {
             fornecedores: components["schemas"]["ItemBusca"][];
             orgaos: components["schemas"]["ItemBusca"][];
         };
+        Classificacao: {
+            codigo: string;
+            /** @description Como na fonte. Vazio quando o código ainda não está na tabela do site */
+            nome: string;
+        };
         ConcentracaoFornecedor: {
             /** Format: int32 */
             ano_assinatura: number | null;
@@ -950,6 +955,8 @@ export interface components {
         };
         Ficha: {
             assinatura: string;
+            /** @description Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida */
+            classificacao?: components["schemas"]["Classificacao"];
             corte: components["schemas"]["Corte"];
             /** @description Falso quando o link leva à consulta geral do portal */
             detalhe_oficial: boolean;
@@ -989,6 +996,11 @@ export interface components {
             processo: string;
             raiz_cnpj?: string;
             ramo: string;
+            /**
+             * @description O que definiu o ramo: a classificação oficial, ela e o texto do contrato, só o texto, ou o sistema de obras
+             * @enum {string}
+             */
+            ramo_origem: "oficial" | "oficial_e_texto" | "texto" | "obra";
             ramo_slug: string;
             regime_execucao: string;
             /** @enum {string} */

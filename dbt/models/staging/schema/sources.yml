@@ -22,5 +22,9 @@ sources:
         description: >
           Meses de empenho e de pagamento carregados pelo `ingest
           carregar-documentos` (spec 055). Não existe antes da primeira carga
+      - name: contratos_classificacao
+        description: >
+          Código da classificação oficial de cada contrato, gravado pelo `ingest
+          carregar-classificacao` (spec 056). Não existe antes da primeira carga
       - name: documentos_contrato
         description: "Empenhos e pagamentos com número de contrato, somados por mês; sem dado do credor"

@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: stg_classificacao_ramo
+    description: "Ramo de cada código da classificação oficial, e os ramos que o texto pode escolher (spec 056)"
+    columns:
+      - name: cod_classificacao
+        description: "Código na fonte"
+        tests: [not_null, unique]
+      - name: nm_classificacao
+        description: "Nome como a fonte publica"
+        tests: [not_null]
+      - name: ramo
+        description: "Ramo do código"
+        tests: [not_null]
+      - name: ramos_do_texto
+        description: "Ramos que o texto do contrato pode escolher, separados por '|'. Vazio: o código define o ramo. '*': qualquer um"
+        tests: [not_null]
+
+  - name: stg_contratos_classificacao
+    description: "Código da classificação oficial de cada contrato do SIGEF (spec 056). Vazio antes da primeira carga"
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, nu_contrato]
+    columns:
+      - name: cod_classificacao
+        description: "Código escolhido pelo órgão que cadastrou o contrato"
+        tests: [not_null]
+      - name: dt_leitura
+        description: "Dia em que o código foi lido"

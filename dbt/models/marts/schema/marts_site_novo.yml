@@ -42,6 +42,13 @@ models:
       - name: ramo
         description: "Ramo de atividade"
         tests: [not_null]
+      - name: origem_ramo
+        description: "O que definiu o ramo: oficial, oficial_e_texto, texto ou obra (spec 056)"
+        tests: [not_null]
+      - name: cod_classificacao
+        description: "Código da classificação oficial, escolhido pelo órgão. Nulo quando não foi lido"
+      - name: nm_classificacao
+        description: "Nome do código, como na fonte"
       - name: vl_original
         description: "Valor original como a fonte publica. Nulo em ata"
       - name: vl_atual
