@@ -725,7 +725,7 @@ export interface components {
             valor_atual: number | null;
             /**
              * Format: double
-             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número ou quando o original publicado já inclui alterações
+             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número, quando o original publicado já inclui alterações ou quando ele não serve
              */
             valor_na_soma: number | null;
             /**
@@ -1002,7 +1002,7 @@ export interface components {
             valor_atual: number | null;
             /**
              * Format: double
-             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número ou quando o original publicado já inclui alterações
+             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número, quando o original publicado já inclui alterações ou quando ele não serve
              */
             valor_na_soma: number | null;
             /**
@@ -1131,7 +1131,7 @@ export interface components {
             fonte: string;
             texto: string;
             /** @enum {string} */
-            tipo: "empenhado" | "em_dobro" | "original" | "alteracao_unica" | "assinatura" | "original_alterado";
+            tipo: "empenhado" | "em_dobro" | "original" | "original_sem_final" | "final" | "alteracao_unica" | "assinatura" | "assinatura_sem_final" | "original_alterado";
         };
         ListaContratos: {
             corte: components["schemas"]["Corte"];

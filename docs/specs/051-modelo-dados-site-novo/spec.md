@@ -57,8 +57,8 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
   repetido, em dobro nem valor em conferência. — `unit:mart_contrato_valores_e_total`
 
 ### Valores
-- R7: THE SYSTEM SHALL somar `vl_conta`, que é o `vl_original` salvo em R8, R23 e
-  R28, e deixar o valor da ata só em `vl_limite_ata`.
+- R7: THE SYSTEM SHALL somar `vl_conta`, que é o `vl_original` salvo em R8, R23,
+  R28 e R29, e deixar o valor da ata só em `vl_limite_ata`.
   — `unit:mart_contrato_valores_e_total`, `unit:mart_ano_respeita_o_corte`
 - R8: WHEN um registro encerrado terminar abaixo do original e o saldo aparecer em
   outro registro do grupo, THE SYSTEM SHALL contar o valor final. O saldo aparece
@@ -80,6 +80,21 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
   (R24), sem alterar `vl_original`. Se o saldo seguiu adiante, vale o valor final.
   — `unit:int_contratos_valor_teste_do_saldo`, `unit:mart_contrato_valores_e_total`,
   int: `ValorNaAssinatura`
+- R29: WHERE a conferência de um valor em conferência mostrar que só o original ou só o
+  final publicado serve, THE SYSTEM SHALL contar o que serve (tipos `original`,
+  `original_sem_final` e `final` de `stg_conferencia_registro`) e tirar o registro da
+  conferência, nas condições de R23. IF o outro valor não serve, THE SYSTEM SHALL deixar
+  a diferença (R24) nula. O tipo `assinatura_sem_final` faz o mesmo quando o valor na
+  assinatura está provado (R28) e o atual não serve. — `unit:int_contratos_valor_teste_do_saldo`,
+  `unit:mart_contrato_valores_e_total`, int: `ConferidoVoltaParaASoma`
+- R30: WHEN um registro em conferência estiver encerrado com original mais de 100 vezes
+  maior que o final, e de até R$ 100 milhões, THE SYSTEM SHALL levá-lo ao grupo (R3) e
+  ao teste do saldo (R8). Se o saldo seguiu para outro número, ele conta pelo final e
+  sai da conferência. O pago não entra na regra.
+  — `unit:int_contratos_grupo_regra`, `unit:mart_contrato_valores_e_total`
+- R31: WHERE o registro estiver em edição, ou encerrado ou rescindido com o valor atual em
+  zero, THE SYSTEM SHALL usar esse motivo, e não o de valor em conferência.
+  — `unit:mart_contrato_valores_e_total`
 - R24: THE SYSTEM SHALL medir aumento e redução entre o original e o atual do mesmo
   registro e deixá-los nulos em quem passou o saldo adiante.
   — `unit:mart_contrato_valores_e_total`
@@ -157,6 +172,7 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 | Omitir o texto inteiro do contrato de uma pessoa atendida | Apagar só nome e processo | O resto do texto (doença, idade, cidade) ainda identifica |
 | Encerrado conta pelo final só se o saldo reaparece | Pelo final sempre que há registro posterior | Um registro pequeno assinado depois não recebe um saldo grande; o original some da soma sem motivo |
 | Valor na assinatura só em contrato lido na ficha | Estimar pela diferença entre original, aditado e atual | A base não diz quais alterações já estão no original; na ficha, a conta fecha no centavo |
+| Valor em conferência entra no teste do saldo só se encerrado e de porte comum | Levar todos ao grupo | Um original errado, de bilhões, mudaria a conta dos outros registros do grupo |
 | Ano da assinatura também na renovação | Exercício do número | Regra de negócio: o contrato passa a valer na assinatura |
 | `int_conferencia_registro` como tabela, sem laço aninhado | View | A leitura repetida da base levava 7 minutos no `dbt run` |
 | `cod_fornecedor` = raiz do CNPJ ou código da fonte | Só raiz | Fornecedor estrangeiro não tem CNPJ |

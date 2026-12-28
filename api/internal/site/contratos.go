@@ -23,7 +23,12 @@ const (
 
 	// valorOrdem deixa por último o que está em conferência: um valor sem
 	// confirmação não pode abrir a lista dos maiores.
-	valorOrdem = "case when not c.fl_valor_suspeito then coalesce(c.vl_original, c.vl_limite_ata) end"
+	// Quem conta pelo final sem registro seguinte tem um original que não serve:
+	// a ordem usa o valor que conta. O mesmo vale para quem conta pelo valor na
+	// assinatura, que é o que a lista mostra.
+	valorOrdem = "case when c.fl_valor_suspeito then null" +
+		" when c.origem_valor = 'assinatura' or (c.origem_valor = 'final' and c.nu_contrato_seguinte is null) then c.vl_conta" +
+		" else coalesce(c.vl_original, c.vl_limite_ata) end"
 
 	// foraDaSoma é a lista da aba de mesmo nome (spec 053). Ata e contrato
 	// assinado depois do corte não têm motivo_fora e não entram nela.
@@ -423,7 +428,7 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(to_char(lido.dt_conferencia, 'YYYY-MM-DD'), '')
 from marts.mart_contrato as c`+juntasContrato+`
 left join marts.mart_conferencia as lido
-    on lido.tipo in ('empenhado', 'em_dobro', 'original', 'alteracao_unica', 'assinatura', 'original_alterado')
+    on lido.tipo in ('empenhado', 'em_dobro', 'original', 'original_sem_final', 'final', 'alteracao_unica', 'assinatura', 'assinatura_sem_final', 'original_alterado')
     and lido.chave = c.cod_unidade_gestora || '|' || c.nu_contrato
 where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 	if err != nil {

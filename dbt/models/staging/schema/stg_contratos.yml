@@ -206,7 +206,7 @@ models:
     description: >
       Registros lidos um a um na ficha oficial, com fonte e data (spec 051): os
       que contam pelo empenhado ou pelo valor na assinatura, os que estão em dobro,
-      os que ficam pelo original e os que não podem virar destaque.
+      os que ficam pelo original ou pelo atual e os que não podem virar destaque.
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -220,7 +220,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: [empenhado, em_dobro, original, alteracao_unica, assinatura, original_alterado]
+                values: [empenhado, em_dobro, original, original_sem_final, final, alteracao_unica, assinatura, assinatura_sem_final, original_alterado]
       - name: texto
         description: "O que a ficha mostra"
         tests: [not_null]

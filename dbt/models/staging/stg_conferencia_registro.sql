@@ -1,6 +1,9 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- stg_conferencia_registro.sql
--- Registros do SIGEF lidos um a um na ficha do Portal da Transparência (spec 051).
+-- Registros conferidos um a um (spec 051). O primeiro bloco foi lido na ficha do
+-- Portal da Transparência. O segundo compara o original e o atual entre si, com o
+-- objeto e com os empenhos publicados: são contratos que as regras de valor
+-- tinham posto em conferência e que voltam para a soma.
 -- É modelo, e não seed, porque `dbt seed` nunca roda em base real. Um tipo só por
 -- registro:
 --   empenhado        aberto que passou o contrato adiante: conta o empenhado
@@ -8,12 +11,18 @@
 --                    registro em nu_contrato_relacionado
 --   original         encerrado que continua pelo valor original, porque o final
 --                    está mais longe do que foi pago
+--   original_sem_final  conta o original; o atual publicado é que não serve, e não
+--                    há diferença a mostrar
+--   final            o original publicado não serve: conta o atual
 --   alteracao_unica  uma alteração responde por quase todo o aumento, com o pago
 --                    muito abaixo do atual: não vira destaque da página inicial
 --   assinatura       a ficha mostra alterações posteriores já somadas no original
 --                    publicado: conta o valor na assinatura (exceção da spec 021).
 --                    Duas contas fecham no centavo: assinatura + todas as alterações
 --                    = atual, e assinatura + alterações até uma data = original
+--   assinatura_sem_final  o mesmo, quando o atual publicado também não serve: uma
+--                    alteração está muito acima do que foi pago. Não há diferença a
+--                    mostrar
 --   original_alterado  o original publicado também já inclui alterações, mas não dá
 --                    para trocar: parte delas pode ser parcela já prevista, a conta
 --                    não fecha em uma data ou o registro já conta pelo final. A
@@ -289,6 +298,28 @@ from (
         'O valor original publicado já inclui R$ 53.377.548,74 em alterações de 22/12/2022 a 09/10/2024'
     ),
     (
+        '540096', '54096', '2022CT005403', 'assinatura_sem_final', 6476368432.60, 6474559478.26, 'Encerrado',
+        683672.92, null,
+        'O valor original publicado já inclui alterações de 27/10/2022 a 20/02/2025. Uma delas, de R$ 6,47 bi, não combina '
+        || 'com o pago, de R$ 6,6 mi. Nas somas, entra o valor na assinatura'
+    ),
+    (
+        '160020', '1', '2022CT000803', 'assinatura_sem_final', 276014837.25, 274752894.02, 'Encerrado',
+        2717946.00, null,
+        'O valor original publicado já inclui alterações de 26/05/2022 a 26/10/2023. Uma delas, de R$ 268,5 mi, não combina '
+        || 'com o pago, de R$ 6,7 mi. Nas somas, entra o valor na assinatura'
+    ),
+    (
+        '160091', '16091', '2017CT011676', 'original', 1791.60, 257990.40, 'Encerrado',
+        null, null,
+        'O valor atual inclui prorrogações ou aumentos posteriores. Nas somas, entra o valor original'
+    ),
+    (
+        '540096', '54096', '2020CT004825', 'original', 13412571.61, 90534.82, 'Encerrado',
+        null, null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
         '450001', '1', '2024CT000790', 'original_alterado', 119249892.79, 45589293.51, 'Encerrado',
         null, null,
         'O valor original publicado já inclui alterações posteriores à assinatura'
@@ -421,4 +452,415 @@ from (
 ) as conferidos (
     cod_unidade_gestora, cod_gestao, nu_contrato, tipo, vl_original, vl_atual, ds_situacao, vl_conta,
     nu_contrato_relacionado, texto
+)
+
+union all
+
+select
+    cod_unidade_gestora,
+    cod_gestao,
+    nu_contrato,
+    tipo,
+    vl_original::numeric(18, 2),
+    vl_atual::numeric(18, 2),
+    ds_situacao,
+    vl_conta::numeric(18, 2),
+    null,
+    texto,
+    'Valores e empenhos publicados no Portal da Transparência de SC',
+    '2026-12-28'::date
+from (
+    values
+    (
+        '160085', '16085', '2020CT004370', 'final', 155939870.64, 2080737.04, 'Vencido',
+        2080737.04,
+        'O valor original publicado inclui um ajuste que foi desfeito. Nas somas, entra o valor final'
+    ),
+    (
+        '530001', '1', 'CT-00269/2022', 'final', 23602153155.36, 5390370.02, 'Concluído',
+        5390370.02,
+        'O valor original publicado não combina com os outros dados do contrato. Nas somas, entra o valor final'
+    ),
+    (
+        '530001', '1', '2020CT004866', 'final', 6270672958.20, 354622.42, 'Encerrado',
+        354622.42,
+        'O valor original publicado não combina com os outros dados do contrato. Nas somas, entra o valor final'
+    ),
+    (
+        '530023', '1', '2016CT006428', 'final', 1172160000.00, 566102.86, 'Encerrado',
+        566102.86,
+        'O valor original publicado não combina com os outros dados do contrato. Nas somas, entra o valor final'
+    ),
+    (
+        '450001', '1', '2021CT002172', 'final', 352252209.59, 276818.16, 'Encerrado',
+        276818.16,
+        'O valor original publicado não combina com os outros dados do contrato. Nas somas, entra o valor final'
+    ),
+    (
+        '450001', '1', 'CT-00079/2022/SED', 'final', 336546460.00, 3939286.64, 'Concluído',
+        3939286.64,
+        'O valor original publicado não combina com os outros dados do contrato. Nas somas, entra o valor final'
+    ),
+    (
+        '470030', '1', '2022CT002962', 'final', 23055550.00, 39523.80, 'A Empenhar',
+        39523.80,
+        'O valor original publicado não combina com os outros dados do contrato. Nas somas, entra o valor final'
+    ),
+    (
+        '540096', '54096', '2021CT003368', 'original_sem_final', 82168356.64, 537653972.71, 'Em Execução Especial',
+        null,
+        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+    ),
+    (
+        '330021', '1', '2025CT001727', 'original_sem_final', 11598625.72, 436582870696.72, 'Em Execução Especial',
+        null,
+        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+    ),
+    (
+        '160020', '1', '2022CT000743', 'original_sem_final', 2557104.29, 1013987143.05, 'Encerrado',
+        null,
+        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+    ),
+    (
+        '530001', '1', 'CT-00036/2023', 'original_sem_final', 224599.10, 55807094.01, 'Concluído',
+        null,
+        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+    ),
+    (
+        '410012', '1', '2021CT003318', 'original_sem_final', 77774.74, 327045892.68, 'Vencido',
+        null,
+        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+    ),
+    (
+        '350091', '35091', '2024CT011338', 'original_sem_final', 35376.00, 162184336.07, 'Em Execução Especial',
+        null,
+        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+    ),
+    (
+        '540096', '54096', '2021CT002317', 'original_sem_final', 3200.00, 25819819.32, 'Em Execução Especial',
+        null,
+        'O valor atual publicado não combina com os outros dados do contrato. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2024CT000870', 'original_sem_final', 375000.00, -51101.41, 'Encerrado',
+        null,
+        'O valor atual publicado é negativo. Nas somas, entra o valor original'
+    ),
+    (
+        '480091', '48091', '2024CT006799', 'original_sem_final', 107477.76, -46994.51, 'Encerrado',
+        null,
+        'O valor atual publicado é negativo. Nas somas, entra o valor original'
+    ),
+    (
+        '530001', '1', 'CT-00090/2021', 'original', 11339000.00, 10906.43, 'Rescindido',
+        null,
+        'A obra foi rescindida. Nas somas, entra o valor original, como nas demais obras'
+    ),
+    (
+        '410060', '1', 'RP-00001/2018/ADR-MFA', 'original', 1162866.91, 4138.61, 'Concluído',
+        null,
+        'A obra terminou abaixo do valor original. Nas somas, entra o valor original, como nas demais obras'
+    ),
+    (
+        '450001', '1', '2022CT000501', 'original', 4914000.00, 72.18, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '450001', '1', '2022CT000499', 'original', 2840000.00, 2096.58, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '450001', '1', '2022CT000500', 'original', 2019600.00, 2063.08, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2021CT001803', 'original', 1500000.00, 14832.44, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160091', '16091', '2022CT003499', 'original', 1295521.52, 6792.48, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '480091', '48091', '2025CT000544', 'original', 1064899.20, 7233.26, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '450001', '1', '2019CT002272', 'original', 1000000.00, 8067.09, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '450001', '1', '2021CT003121', 'original', 972000.00, 6000.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '480091', '48091', '2023CT000327', 'original', 921898.80, 2859.43, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2018CT007497', 'original', 839728.56, 4736.50, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '480091', '48091', '2022CT003542', 'original', 734762.22, 2703.12, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2024CT007787', 'original', 672721.36, 3587.49, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2017CT011575', 'original', 627341.83, 3055.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2021CT003344', 'original', 519200.00, 3377.31, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '450001', '1', '2019CT003151', 'original', 500000.00, 2959.76, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '270029', '1', '2018CT008639', 'original', 149500.00, 805.30, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2017CT012555', 'original', 145362.62, 326.70, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410091', '41091', '2020CT000895', 'original', 115142.70, 1133.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410052', '1', '2017CT007378', 'original', 105000.00, 701.21, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410060', '1', '2018CT010376', 'original', 101961.85, 945.87, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '470001', '1', '2024CT000765', 'original', 90284.47, 181.90, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2023CT000737', 'original', 81840.00, 82.50, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410051', '1', '2018CT010423', 'original', 72959.41, 207.97, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160091', '16091', '2017CT013033', 'original', 68280.00, 480.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2020CT005214', 'original', 67824.00, 314.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2017CT009020', 'original', 67090.00, 598.44, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '270024', '1', '2020CT002058', 'original', 44311.00, 182.10, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '440023', '1', '2016CT004709', 'original', 44040.00, 152.19, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410036', '1', '2018CT007517', 'original', 40000.00, 131.90, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410060', '1', '2017CT006264', 'original', 39204.50, 291.16, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2021CT001809', 'original', 30000.00, 176.29, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2021CT001815', 'original', 30000.00, 251.70, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410048', '1', '2018CT007360', 'original', 30000.00, 228.41, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '470092', '47092', '2017CT006379', 'original', 29064.00, 115.12, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410036', '1', '2018CT007549', 'original', 28500.00, 250.60, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410038', '1', '2019CT001128', 'original', 27671.00, 177.33, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2017CT010889', 'original', 26738.00, 183.95, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '540096', '54096', '2016CT003459', 'original', 26231.00, 179.02, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '260001', '1', '2016CT003078', 'original', 22405.50, 161.21, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '260001', '1', '2016CT003099', 'original', 21063.00, 60.18, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410048', '1', '2018CT010553', 'original', 20000.00, 140.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2018CT012314', 'original', 18981.30, 150.37, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '450001', '1', '2019CT002815', 'original', 18000.00, 139.52, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '410003', '1', '2016CT003747', 'original', 12442.00, 98.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2016CT004872', 'original', 12240.00, 89.05, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '260001', '1', '2016CT003244', 'original', 12193.00, 120.00, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '450001', '1', '2016CT003763', 'original', 11493.00, 67.72, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '470091', '47091', '2017CT006313', 'original', 10759.50, 70.11, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '470092', '47092', '2017CT006583', 'original', 10718.00, 86.28, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '440023', '1', '2020CT002921', 'original', 9391.42, 68.25, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '440001', '1', '2017CT009310', 'original', 8128.00, 22.50, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '470022', '1', '2020CT002373', 'original', 7200.00, 57.04, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '160097', '16097', '2017CT008031', 'original', 4717.02, 19.80, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '520001', '1', '2016CT006778', 'original', 4388.40, 22.80, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '260001', '1', '2017CT007835', 'original', 3439.20, 6.88, 'Encerrado',
+        null,
+        'O contrato terminou abaixo do valor original, e nenhum outro registro recebeu o saldo. Nas somas, entra o valor original'
+    ),
+    (
+        '540096', '54096', '2016CT008623', 'original', 164000.00, 28923242.09, 'Em Execução Especial',
+        null,
+        'O valor atual inclui prorrogações ou aumentos posteriores. Nas somas, entra o valor original'
+    ),
+    (
+        '540096', '54096', '2018CT015194', 'original', 31390.12, 4559390.12, 'Em Execução Especial',
+        null,
+        'O valor atual inclui prorrogações ou aumentos posteriores. Nas somas, entra o valor original'
+    ),
+    (
+        '540096', '54096', '2020CT004006', 'original', 10000.00, 4040619.57, 'Em Execução Especial',
+        null,
+        'O valor atual inclui prorrogações ou aumentos posteriores. Nas somas, entra o valor original'
+    ),
+    (
+        '160091', '16091', '2025CT003722', 'original', 2063.64, 214024.45, 'Em Execução Especial',
+        null,
+        'O valor atual inclui prorrogações ou aumentos posteriores. Nas somas, entra o valor original'
+    ),
+    (
+        '410001', '1', '2025CT003605', 'original', 873.48, 149991.27, 'Em Execução Especial',
+        null,
+        'O valor atual inclui prorrogações ou aumentos posteriores. Nas somas, entra o valor original'
+    )
+) as liberados (
+    cod_unidade_gestora, cod_gestao, nu_contrato, tipo, vl_original, vl_atual, ds_situacao, vl_conta, texto
 )
