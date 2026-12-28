@@ -15,10 +15,12 @@
 --                saldo      outro número maior do mesmo exercício tem original
 --                           entre 80% e 125% do saldo
 --              No mesmo exercício, cada sucessor serve a um encerrado só.
---   empenhado  registro aberto que passou o contrato adiante, conferido um a um
+--              Também o conferido um a um em que o original publicado não serve: o
+--              atual entra no lugar do original também no cálculo do saldo
 --   assinatura o original publicado já inclui alterações: conta o valor na
 --              assinatura, conferido um a um. Ele também entra no lugar do original
 --              no cálculo do saldo. Se o saldo seguiu adiante, vale o final
+--   empenhado  registro aberto que passou o contrato adiante, conferido um a um
 -- Quem tem o mesmo original só pode ser "refeito": em lotes paralelos, o valor de
 -- um fica perto do saldo do outro sem que o dinheiro seja o mesmo.
 -- tests/assert_saldo_sem_sucessor_livre.sql avisa se faltar rodada.
@@ -34,7 +36,10 @@ with conferidos as (
         grupo.nu_contrato,
         grupo.cod_grupo,
         grupo.exercicio,
-        case when conferencia.tipo = 'assinatura' then conferencia.vl_conta else stg.vl_original end as vl_original,
+        case
+            when conferencia.tipo in ('assinatura', 'final') then conferencia.vl_conta
+            else stg.vl_original
+        end as vl_original,
         stg.vl_atual,
         stg.ds_situacao,
         coalesce(conferencia.tipo, '') as tipo
@@ -58,7 +63,7 @@ registros as materialized (
         right(conferidos.nu_contrato, 6)::integer as sequencia,
         conferidos.ds_situacao = 'Encerrado'
         and conferidos.vl_atual < conferidos.vl_original
-        and conferidos.tipo <> 'original' as fl_encerrado_com_saldo
+        and conferidos.tipo not in ('original', 'original_sem_final') as fl_encerrado_com_saldo
     from conferidos
     where conferidos.tipo <> 'em_dobro'
 
@@ -239,6 +244,19 @@ select
     nu_contrato_relacionado
 from {{ ref('int_conferencia_registro') }}
 where tipo = 'empenhado'
+
+union all
+
+select
+    cod_unidade_gestora,
+    cod_gestao,
+    nu_contrato,
+    vl_conta,
+    'final',
+    'conferido',
+    null
+from {{ ref('int_conferencia_registro') }}
+where tipo = 'final'
 
 union all
 

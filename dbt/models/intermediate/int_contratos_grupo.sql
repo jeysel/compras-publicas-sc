@@ -16,6 +16,10 @@
 -- Documento sem ano que serviria a contratos de anos diferentes fica sozinho.
 -- O grupo junta também os pares dos pares. O teste de fl_completo avisa se faltar
 -- rodada.
+-- Registro com valor em conferência só entra se já foi conferido e conta, ou se foi
+-- encerrado muito abaixo de um original de porte comum: aí a diferença pode ser o
+-- saldo que seguiu para outro número (int_contratos_valor). Os demais ficam fora,
+-- porque um valor errado mudaria a conta dos outros registros do grupo.
 -- É uma aproximação: depende do documento e do edital que a fonte publica.
 -- ─────────────────────────────────────────────────────────────────────────────
 
@@ -41,6 +45,10 @@ with textos as (
     left join {{ ref('int_contratos_repetidos') }} as repetidos
         on stg.cod_unidade_gestora = repetidos.cod_unidade_gestora
         and stg.nu_contrato = repetidos.nu_contrato
+    left join {{ ref('int_conferencia_registro') }} as conferencia
+        on stg.cod_unidade_gestora = conferencia.cod_unidade_gestora
+        and stg.cod_gestao is not distinct from conferencia.cod_gestao
+        and stg.nu_contrato = conferencia.nu_contrato
     where
         stg.sistema_origem = 'SIGEF'
         and stg.tipo_instrumento <> 'ata'
@@ -48,7 +56,16 @@ with textos as (
         and not stg.fl_em_edicao
         and not stg.fl_sem_execucao
         and not stg.fl_teste
-        and not coalesce(stg.fl_valor_suspeito, false)
+        and (
+            not coalesce(stg.fl_valor_suspeito, false)
+            or coalesce(conferencia.tipo in ('original', 'original_sem_final', 'final'), false)
+            or (
+                stg.ds_situacao = 'Encerrado'
+                and stg.vl_atual > 0
+                and stg.vl_original > {{ var('valor_suspeito_razao_max') }} * stg.vl_atual
+                and stg.vl_original <= {{ var('valor_suspeito_teto_zero') }}
+            )
+        )
         and repetidos.nu_contrato is null
 
 ),
