@@ -1,6 +1,6 @@
 # Tasks — Spec 052 (site por pergunta)
 
-Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [ ] em execução  [x] concluído em 27/12/2026
 
 O dono do repositório autorizou commit, push e abertura do PR nesta spec. Merge e
 promoção esperam aprovação.
@@ -38,13 +38,17 @@ Aceite:
 Nível: médio. Depende da aprovação do merge.
 Caminhos: nenhum.
 Aceite:
-- [ ] Memória, tempo e tamanho por endpoint dentro de R25.
-- [ ] 15 redirecionamentos com status e destino certos.
-- [ ] Nenhum identificador pessoal nas respostas e no HTML.
-- [ ] Destaques e total do ano iguais aos do banco.
+- [x] Memória, tempo e tamanho por endpoint dentro de R25: 6 MiB parado; página inicial
+  em até 23 ms e 38 KB sem compressão; busca em até 256 ms. Em 2 min com 5 usuários e
+  CSV completo: pico de 39 MiB, 0 erros, e 95% dos pedidos no limite. Os piores passaram:
+  página inicial 304 ms, busca 685 ms.
+- [x] 15 redirecionamentos com status e destino certos.
+- [x] Nenhum identificador pessoal nas respostas e no HTML.
+- [x] Destaques e total do ano iguais aos do banco.
 
 ### T6 — Produção
 Nível: alto. Depende de aprovação própria.
 Caminhos: `deploy/k8s/overlays/production/kustomization.yaml`.
 Aceite:
-- [ ] Site conferido página por página depois da troca da tag.
+- [x] Site conferido página por página depois da troca da tag: imagem `ef74fe2`, 2
+  réplicas sem reinício, 15 redirecionamentos e números iguais aos do banco.
