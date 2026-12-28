@@ -2,7 +2,8 @@
 
 Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
 
-A fase 1, a T5 e a T6 estão prontas, com os empenhos e os pagamentos. A T7 foi liberada.
+T1 a T8 prontas: empenhado e pago estão em produção desde 28/12/2026. Falta a T9, o subcomando de
+download (fase 4).
 
 ### T1 — Prova: arquivos de empenho dos Dados Abertos
 Nível: baixo (só leitura, arquivos fora do repositório).
@@ -75,15 +76,15 @@ Aceite:
 - [x] Telas conferidas em 390 e 1.280 pixels, nos temas claro e escuro.
 - [x] 10 fichas da tela e os 11 anos iguais a uma consulta à parte no banco.
 - [x] As somas do site continuam iguais, por teste.
-- [ ] **Ponto de parada:** as telas foram revisadas e aprovadas.
+- [x] **Ponto de parada:** as telas foram revisadas e aprovadas.
 
 ### T8 — Publicação
 Nível: alto (produção).
 Caminhos: `deploy/`.
 Aceite:
-- [ ] Aprovação registrada no PR, backup, `dbt run` e `dbt test` sem falha.
-- [ ] O `dbt run` com os modelos novos termina antes de a API subir: ela lê tabelas que ainda não existem em produção.
-- [ ] Empenhado e pago vão ao ar juntos, conferidos no endereço público.
+- [x] Aprovação registrada, backup restaurado na estação, `dbt run` e `dbt test` sem falha.
+- [x] O `dbt run` com os modelos novos terminou antes de a API subir: ela lê tabelas que não existiam em produção.
+- [x] Empenhado e pago foram ao ar juntos, conferidos no endereço público.
 
 ### T9 — Subcomando de download (fase 4)
 Não bloqueia T5 a T7.
