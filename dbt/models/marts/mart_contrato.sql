@@ -25,6 +25,7 @@
 -- origem em origem_valor (ver int_contratos_valor):
 --   original   quase todos
 --   final      encerrado que passou o saldo para outro registro do contrato
+--              ou, conferido um a um, com o original publicado que não serve
 --   empenhado  aberto que passou o contrato adiante, conferido um a um
 --   assinatura o original publicado já inclui alterações; conferido um a um
 -- Ata de registro de preços é limite de compra, não gasto: seu valor fica só em
@@ -34,6 +35,11 @@
 -- vl_diferenca compara o valor na assinatura (o original, salvo o conferido) e o
 -- atual do mesmo registro. É nula em quem
 -- passou o contrato adiante: ali a diferença é saldo, não redução.
+-- fl_valor_suspeito aqui é o valor que segue em conferência: quem foi conferido e
+-- conta, ou passou o saldo adiante, sai dela. Quando o atual publicado não serve
+-- (original_sem_final, assinatura_sem_final), ele também não prova que o contrato ficou sem execução.
+-- Registro ainda em edição, ou encerrado com o atual zerado, sai por esse motivo: ali o
+-- valor não chegou a valer, e não há o que conferir.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 with contratos as (
@@ -50,6 +56,12 @@ with contratos as (
         coalesce(conferencia.tipo = 'em_dobro', false) as fl_em_dobro,
         case when conferencia.tipo = 'em_dobro' then conferencia.nu_contrato_relacionado end as nu_contrato_principal,
         coalesce(conferencia.tipo = 'alteracao_unica', false) as fl_alteracao_unica,
+        coalesce(conferencia.tipo in ('original_sem_final', 'assinatura_sem_final'), false) as fl_sem_final,
+        coalesce(stg.fl_valor_suspeito, false)
+        and not coalesce(conferencia.tipo in ('original', 'original_sem_final', 'final', 'assinatura_sem_final'), false)
+        and coalesce(valor.origem_valor, '') <> 'final'
+        and not coalesce(stg.fl_em_edicao, false)
+        and not (coalesce(stg.fl_sem_execucao, false) and stg.vl_atual = 0) as fl_em_conferencia,
         lista.nu_contrato is not null and conferencia.nu_contrato is null as fl_conferencia_vencida
     from {{ ref('stg_contratos') }} as stg
     left join {{ ref('int_contratos_repetidos') }} as repetidos
@@ -89,7 +101,8 @@ com_valores as (
                 contratos.tipo_instrumento = 'ata'
                 or contratos.fl_em_dobro
                 or contratos.origem_valor not in ('original', 'assinatura')
-                or coalesce(contratos.fl_valor_suspeito, false)
+                or contratos.fl_em_conferencia
+                or contratos.fl_sem_final
                 then null
             else contratos.vl_atual - coalesce(contratos.vl_conta_conferido, contratos.vl_original)
         end as vl_diferenca,
@@ -98,10 +111,10 @@ com_valores as (
             when contratos.fl_inativo then 'inativo'
             when contratos.fl_repetido_outro_sistema then 'repetido'
             when contratos.fl_em_dobro then 'em_dobro'
-            when contratos.fl_valor_suspeito then 'em_conferencia'
+            when contratos.fl_em_conferencia then 'em_conferencia'
             when contratos.fl_teste then 'teste'
             when contratos.fl_em_edicao then 'em_edicao'
-            when contratos.fl_sem_execucao then 'sem_execucao'
+            when contratos.fl_sem_execucao and not contratos.fl_sem_final then 'sem_execucao'
         end as motivo_fora,
         {{ slug('contratos.nu_contrato') }} as slug_numero
     from contratos
@@ -186,10 +199,10 @@ select
     contratos.nu_contrato_sicop as nu_contrato_outro_sistema,
     contratos.fl_em_dobro,
     contratos.fl_alteracao_unica,
-    coalesce(contratos.fl_valor_suspeito, false) as fl_valor_suspeito,
+    contratos.fl_em_conferencia as fl_valor_suspeito,
     coalesce(contratos.fl_reconferir, false) or contratos.fl_conferencia_vencida as fl_reconferir,
     coalesce(contratos.fl_em_edicao, false) as fl_em_edicao,
-    coalesce(contratos.fl_sem_execucao, false) as fl_sem_execucao,
+    coalesce(contratos.fl_sem_execucao, false) and not contratos.fl_sem_final as fl_sem_execucao,
     contratos.fl_aditivo_inconsistente,
 
     contratos.texto_busca,

@@ -53,7 +53,7 @@ models:
             combination_of_columns: [cod_unidade_gestora, nu_contrato]
     columns:
       - name: tipo
-        description: "empenhado, em_dobro, original, alteracao_unica, assinatura ou original_alterado"
+        description: "empenhado, em_dobro, original, original_sem_final, final, alteracao_unica, assinatura, assinatura_sem_final ou original_alterado"
         tests: [not_null]
 
   - name: int_contratos_grupo
@@ -104,11 +104,11 @@ models:
       - name: sinal
         description: "Por que o saldo é repetido: posterior, refeito, saldo ou conferido"
       - name: nu_contrato_seguinte
-        description: "Primeiro registro em que o contrato continuou. Nulo quando conta o valor na assinatura"
+        description: "Primeiro registro em que o contrato continuou. Nulo quando conta o valor na assinatura ou o final conferido um a um"
         tests:
           - not_null:
               config:
-                where: "origem_valor <> 'assinatura'"
+                where: "origem_valor = 'empenhado' or sinal <> 'conferido'"
 
   - name: int_orgaos
     description: "Um nome, uma sigla e um endereço por unidade gestora (spec 051)."
@@ -154,6 +154,9 @@ unit_tests:
       ano, outra empresa, outra unidade gestora e outra gestão ficam fora.
     model: int_contratos_grupo
     given:
+      - input: ref('int_conferencia_registro')
+        rows:
+          - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000019", tipo: "original_sem_final"}
       - input: ref('int_contratos_repetidos')
         rows: []
       - input: ref('stg_contratos')
@@ -190,6 +193,12 @@ unit_tests:
           - {cod_unidade_gestora: "9", cod_gestao: "1", nu_contrato: "2021CT000012", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "9/2020", nu_edital: "1/2020", dt_assinatura: "2021-01-01", ano_assinatura: 2021, vl_original: 300, ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: true, fl_teste: false}
           - {cod_unidade_gestora: "10", cod_gestao: "1", nu_contrato: "2026CT000013", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "PE 0000/2026", nu_edital: "PE 0000/2026", dt_assinatura: "2026-04-10", ano_assinatura: 2026, vl_original: 300, ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
           - {cod_unidade_gestora: "10", cod_gestao: "1", nu_contrato: "2026CT000014", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "PE 0000/2026", nu_edital: "PE 0000/2026", dt_assinatura: "2026-07-27", ano_assinatura: 2026, vl_original: 300, ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+          - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2020CT000015", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "9/2020", nu_edital: "1/2020", dt_assinatura: "2020-01-01", ano_assinatura: 2020, vl_original: 100000, vl_atual: 500, ds_situacao: "Encerrado", ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: true, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+          - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000015", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "9/2020", nu_edital: "1/2020", dt_assinatura: "2021-01-01", ano_assinatura: 2021, vl_original: 90000, vl_atual: 90000, ds_situacao: "Encerrado", ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+          - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000016", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "9/2020", nu_edital: "1/2020", dt_assinatura: "2021-01-01", ano_assinatura: 2021, vl_original: 90000, vl_atual: 500, ds_situacao: "Vencido", ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: true, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+          - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000017", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "9/2020", nu_edital: "1/2020", dt_assinatura: "2021-01-01", ano_assinatura: 2021, vl_original: 200000000, vl_atual: 500, ds_situacao: "Encerrado", ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: true, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+          - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000018", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "9/2020", nu_edital: "1/2020", dt_assinatura: "2021-01-01", ano_assinatura: 2021, vl_original: 90000, vl_atual: -5, ds_situacao: "Encerrado", ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: true, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
+          - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000019", raiz_cnpj: "11111111", id_contratado: "11111111000100", nu_documento_legal: "9/2020", nu_edital: "1/2020", dt_assinatura: "2021-01-01", ano_assinatura: 2021, vl_original: 90000, vl_atual: -5, ds_situacao: "Encerrado", ds_objeto: null, sistema_origem: "SIGEF", tipo_instrumento: "contrato", fl_inativo: false, fl_valor_suspeito: true, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false}
     expect:
       rows:
         - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000001", cod_grupo: "1|1|2023CT000001", qt_registros: 3}
@@ -210,6 +219,9 @@ unit_tests:
         - {cod_unidade_gestora: "8", cod_gestao: "1", nu_contrato: "2020CT000010", cod_grupo: "8|1|2020CT000010", qt_registros: 3}
         - {cod_unidade_gestora: "8", cod_gestao: "1", nu_contrato: "2021CT000010", cod_grupo: "8|1|2020CT000010", qt_registros: 3}
         - {cod_unidade_gestora: "8", cod_gestao: "1", nu_contrato: "2022CT000010", cod_grupo: "8|1|2020CT000010", qt_registros: 3}
+        - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2020CT000015", cod_grupo: "11|1|2020CT000015", qt_registros: 3}
+        - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000015", cod_grupo: "11|1|2020CT000015", qt_registros: 3}
+        - {cod_unidade_gestora: "11", cod_gestao: "1", nu_contrato: "2021CT000019", cod_grupo: "11|1|2020CT000015", qt_registros: 3}
 
   - name: int_contratos_valor_teste_do_saldo
     description: >
@@ -259,6 +271,9 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000027", cod_grupo: "P", exercicio: 2024}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000028", cod_grupo: "Q", exercicio: 2023}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000029", cod_grupo: "Q", exercicio: 2023}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2022CT000031", cod_grupo: "R", exercicio: 2022}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000031", cod_grupo: "R", exercicio: 2023}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000032", cod_grupo: "R", exercicio: 2023}
       - input: ref('stg_contratos')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000001", vl_original: 115000, vl_atual: 62000, ds_situacao: "Encerrado"}
@@ -299,6 +314,9 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000027", vl_original: 200, vl_atual: 200, ds_situacao: "Em Execução Especial"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000028", vl_original: 500, vl_atual: 200, ds_situacao: "Encerrado"}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000029", vl_original: 600, vl_atual: 600, ds_situacao: "Em Execução Especial"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2022CT000031", vl_original: 1000, vl_atual: 5, ds_situacao: "Encerrado"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000031", vl_original: 900000, vl_atual: 100, ds_situacao: "Encerrado"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000032", vl_original: 100, vl_atual: -5, ds_situacao: "Encerrado"}
       - input: ref('int_conferencia_registro')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2024CT000020", tipo: "original"}
@@ -307,7 +325,9 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000025", tipo: "assinatura", vl_conta: 700}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000027", tipo: "assinatura", vl_conta: 700}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000029", tipo: "assinatura", vl_conta: 300}
-          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000030", tipo: "assinatura", vl_conta: 50}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000030", tipo: "assinatura_sem_final", vl_conta: 50}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000031", tipo: "final", vl_conta: 100}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000032", tipo: "original_sem_final"}
     expect:
       rows:
         - {nu_contrato: "2023CT000001", vl_conta: "62000.00", origem_valor: "final", sinal: "posterior", nu_contrato_seguinte: "2025CT000001"}
@@ -324,6 +344,7 @@ unit_tests:
         - {nu_contrato: "2023CT000028", vl_conta: "200.00", origem_valor: "final", sinal: "saldo", nu_contrato_seguinte: "2023CT000029"}
         - {nu_contrato: "2023CT000029", vl_conta: "300.00", origem_valor: "assinatura", sinal: "conferido", nu_contrato_seguinte: null}
         - {nu_contrato: "2023CT000030", vl_conta: "50.00", origem_valor: "assinatura", sinal: "conferido", nu_contrato_seguinte: null}
+        - {nu_contrato: "2023CT000031", vl_conta: "100.00", origem_valor: "final", sinal: "conferido", nu_contrato_seguinte: null}
 
   - name: int_conferencia_registro_acompanha_a_fonte
     description: >

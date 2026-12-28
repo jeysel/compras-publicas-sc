@@ -133,6 +133,8 @@ const NOTA_DA_SOMA: Partial<Record<Ficha["origem_valor"], string>> = {
   assinatura: "É o valor na assinatura, conferido na ficha oficial.",
 };
 
+const EM_CONFERENCIA = "Valor publicado, em conferência";
+
 /** Obra lançada nos dois sistemas tem os pagamentos no registro que conta. */
 function numeroPago(d: Ficha & { execucao: Execucao }): Filho {
   const outra = d.fora_das_somas;
@@ -170,10 +172,13 @@ export function contrato(): void {
     const exato = (v: number | null): string => (v === null ? "Não informado" : reaisExatos(v));
     // Aqui não dá para dizer quanto era na assinatura.
     const incluiAlteracoes = d.leitura?.tipo === "original_alterado";
-    const nota = conferencia ? "Valor publicado, em conferência" : undefined;
+    // O original ou o atual publicado não combina com o contrato, e a soma usa o outro.
+    const semOriginal = d.leitura?.tipo === "final";
+    const semAtual = d.leitura?.tipo === "original_sem_final" || d.leitura?.tipo === "assinatura_sem_final";
+    const nota = conferencia ? EM_CONFERENCIA : undefined;
     trocar(corpo,
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
-      d.origem_valor === "final" && naSoma(d) !== null && h("p", { class: "observacao" },
+      d.origem_valor === "final" && !semOriginal && naSoma(d) !== null && h("p", { class: "observacao" },
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
       d.leitura && h("p", { class: "observacao" }, `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `, h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`)),
       somaVariosAnos({ ...d, valor_original: naAssinatura(d) }) && h("p", { class: "observacao" },
@@ -183,8 +188,8 @@ export function contrato(): void {
           ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas."),
             comExecucao(d) && numeroPago(d)]
           : [
-            numeroGrande(incluiAlteracoes ? "Valor original publicado" : "Valor na assinatura", exato(naAssinatura(d)), nota ?? false),
-            numeroGrande("Valor atual", exato(d.valor_atual), nota ?? false),
+            numeroGrande(incluiAlteracoes || semOriginal ? "Valor original publicado" : "Valor na assinatura", exato(naAssinatura(d)), nota ?? (semOriginal && EM_CONFERENCIA)),
+            numeroGrande("Valor atual", exato(d.valor_atual), nota ?? (semAtual && EM_CONFERENCIA)),
             d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
               d.origem_valor === "assinatura" && "Do valor na assinatura até o atual. ",
               notaDaDiferenca(d)),
