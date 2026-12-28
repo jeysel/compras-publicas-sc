@@ -10,6 +10,14 @@
 --                    está mais longe do que foi pago
 --   alteracao_unica  uma alteração responde por quase todo o aumento, com o pago
 --                    muito abaixo do atual: não vira destaque da página inicial
+--   assinatura       a ficha mostra alterações posteriores já somadas no original
+--                    publicado: conta o valor na assinatura (exceção da spec 021).
+--                    Duas contas fecham no centavo: assinatura + todas as alterações
+--                    = atual, e assinatura + alterações até uma data = original
+--   original_alterado  o original publicado também já inclui alterações, mas não dá
+--                    para trocar: parte delas pode ser parcela já prevista, a conta
+--                    não fecha em uma data ou o registro já conta pelo final. A
+--                    ficha só avisa
 -- Valores e situação são os que a fonte publicava na conferência. Se um deles
 -- mudar, a linha deixa de valer (int_conferencia_registro) e o registro aparece no
 -- relatório da carga como "reconferir".
@@ -259,6 +267,156 @@ from (
         '470022', '1', '2021CT002334', 'alteracao_unica', 1650594.60, 64122465.84, 'Vencido',
         null, null,
         'Uma alteração de 2024 acrescentou R$ 58,1 mi. Pago até 28/12/2026: R$ 6,5 mi'
+    ),
+    (
+        '480091', '48091', '2018CT015481', 'assinatura', 390250209.42, 112498300.42, 'Encerrado',
+        259071074.98, null,
+        'O valor original publicado já inclui R$ 131.179.134,44 em alterações de 22/12/2022 a 17/10/2024'
+    ),
+    (
+        '480091', '48091', '2019CT006066', 'assinatura', 161679850.56, 47867843.39, 'Encerrado',
+        105354000.06, null,
+        'O valor original publicado já inclui R$ 56.325.850,50 em alterações de 19/12/2022 a 20/02/2025'
+    ),
+    (
+        '480091', '48091', '2025CT008542', 'assinatura', 149976930.03, 149976930.03, 'Em Execução Especial',
+        136439799.84, null,
+        'O valor original publicado já inclui R$ 13.537.130,19 em alterações de 25/06/2026 a 26/08/2026'
+    ),
+    (
+        '480091', '48091', '2018CT015466', 'assinatura', 149401770.35, 53293532.15, 'Encerrado',
+        96024221.61, null,
+        'O valor original publicado já inclui R$ 53.377.548,74 em alterações de 22/12/2022 a 09/10/2024'
+    ),
+    (
+        '450001', '1', '2024CT000790', 'original_alterado', 119249892.79, 45589293.51, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '480091', '48091', '2020CT005380', 'assinatura', 98451017.83, 98765240.48, 'Vencido',
+        32090119.42, null,
+        'O valor original publicado já inclui R$ 66.360.898,41 em alterações de 14/11/2022 a 28/04/2026'
+    ),
+    (
+        '480091', '48091', '2020CT005391', 'assinatura', 79311107.69, 32716564.90, 'Encerrado',
+        33840951.14, null,
+        'O valor original publicado já inclui R$ 45.470.156,55 em alterações de 30/11/2022 a 01/01/2025'
+    ),
+    (
+        '540096', '54096', '2024CT000953', 'assinatura', 77445702.71, 80069432.63, 'Em Execução Especial',
+        67167085.48, null,
+        'O valor original publicado já inclui R$ 10.278.617,23 em alterações de 18/10/2024 a 22/09/2025'
+    ),
+    (
+        '520002', '1', '2022CT006345', 'original_alterado', 76104389.13, 77085526.98, 'Em Execução Especial',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '450001', '1', '2026CT001318', 'assinatura', 71882341.15, 78243848.83, 'Em Execução Especial',
+        68899977.92, null,
+        'O valor original publicado já inclui uma alteração de 15/09/2026, de R$ 2.982.363,23'
+    ),
+    (
+        '480091', '48091', '2021CT005682', 'assinatura', 66946073.62, 66881235.58, 'Em Execução Especial',
+        19217751.60, null,
+        'O valor original publicado já inclui R$ 47.728.322,02 em alterações de 27/07/2023 a 29/06/2026'
+    ),
+    (
+        '520001', '1', '2022CT006325', 'assinatura', 60164465.72, 85633332.58, 'Em Execução Especial',
+        20776813.68, null,
+        'O valor original publicado já inclui R$ 39.387.652,04 em alterações de 24/01/2023 a 13/08/2025'
+    ),
+    (
+        '450001', '1', '2024CT000757', 'original_alterado', 58037718.38, 54557275.65, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '480091', '48091', '2022CT006758', 'assinatura', 57867062.13, 74486619.04, 'Em Execução Especial',
+        12100056.00, null,
+        'O valor original publicado já inclui R$ 45.767.006,13 em alterações de 16/05/2023 a 19/08/2025'
+    ),
+    (
+        '480091', '48091', '2020CT005379', 'assinatura', 52723714.74, 18964352.66, 'Encerrado',
+        18311250.00, null,
+        'O valor original publicado já inclui R$ 34.412.464,74 em alterações de 14/11/2022 a 21/08/2025'
+    ),
+    (
+        '450001', '1', '2023CT000536', 'assinatura', 51592684.94, 53505669.40, 'Encerrado',
+        34719959.90, null,
+        'O valor original publicado já inclui R$ 16.872.725,04 em alterações de 14/02/2023 a 06/10/2023'
+    ),
+    (
+        '470092', '47092', '2016CT007368', 'original_alterado', 457631004.20, 457631004.20, 'Vencido',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '160020', '1', '2022CT000693', 'original_alterado', 208197507.64, 275486850.40, 'A Empenhar',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '450001', '1', '2023CT005393', 'original_alterado', 115123923.29, 61924299.61, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '450001', '1', '2025CT000928', 'original_alterado', 101542845.43, 116545292.99, 'Em Execução Especial',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '450001', '1', '2023CT005313', 'original_alterado', 97597698.22, 53383672.22, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '540096', '54096', '2021CT000526', 'original_alterado', 78418090.17, 78418090.17, 'Em Execução Especial',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '480091', '48091', '2019CT006082', 'original_alterado', 76873601.76, 25727038.91, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '440023', '1', '2017CT010091', 'original_alterado', 76427716.35, 73043198.59, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '450001', '1', '2023CT000533', 'original_alterado', 70063663.91, 48426109.97, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '520001', '1', '2021CT004627', 'original_alterado', 65536111.50, 87218308.72, 'Vencido',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '520001', '1', '2024CT000746', 'original_alterado', 61441827.92, 61441827.92, 'Em Execução Especial',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '450001', '1', '2024CT000745', 'original_alterado', 55266827.29, 53548309.86, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '540096', '54096', '2024CT000964', 'original_alterado', 54415198.15, 62019946.08, 'Em Execução Especial',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
+    ),
+    (
+        '520001', '1', '2020CT002666', 'original_alterado', 51486760.86, 37342409.53, 'Encerrado',
+        null, null,
+        'O valor original publicado já inclui alterações posteriores à assinatura'
     )
 ) as conferidos (
     cod_unidade_gestora, cod_gestao, nu_contrato, tipo, vl_original, vl_atual, ds_situacao, vl_conta,

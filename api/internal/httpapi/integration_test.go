@@ -751,3 +751,37 @@ func TestIntegrationDatasDosDados(t *testing.T) {
 		})
 	}
 }
+
+// O valor na assinatura conferido entra na soma e na diferença; a ficha mantém o
+// original publicado e diz a fonte. O aviso sem troca não muda valor nenhum.
+func TestIntegrationValorNaAssinatura(t *testing.T) {
+	h, _ := servidor(t,
+		contratoTeste("X-1", "vl_original, vl_atual, vl_conta, vl_diferenca, origem_valor", "1000, 1100, 600, 500, 'assinatura'"),
+		contratoTeste("X-2", "vl_original, vl_atual, vl_diferenca", "700, 750, 50"),
+		`insert into marts.mart_conferencia (tipo, chave, texto, fonte, dt_conferencia) values
+('assinatura', 'X1|X-1', 'O valor original publicado já inclui R$ 400,00', 'Fonte X', '2026-12-28'),
+('original_alterado', 'X1|X-2', 'O valor original publicado já inclui alterações', 'Fonte X', '2026-12-28')`)
+	type item struct {
+		Numero    string
+		Original  float64 `json:"valor_original"`
+		Soma      float64 `json:"valor_na_soma"`
+		Diferenca float64
+		Origem    string                        `json:"origem_valor"`
+		Leitura   *struct{ Tipo, Fonte string } `json:"leitura"`
+	}
+	l := ler[struct {
+		Total struct{ Valor, Diferenca float64 }
+		Itens []item
+	}](t, h, "/api/v1/contratos?orgao=orgao-x&aba=aumentos")
+	if l.Total.Valor != 1300 || l.Total.Diferenca != 550 || len(l.Itens) != 2 || l.Itens[0].Numero != "X-1" {
+		t.Errorf("aumentos = %+v, quero soma 1300, diferença 550 e X-1 primeiro", l)
+	}
+	f := ler[item](t, h, "/api/v1/contratos/orgao-x/x-1")
+	if f.Original != 1000 || f.Soma != 600 || f.Diferenca != 500 || f.Origem != "assinatura" || f.Leitura == nil || f.Leitura.Tipo != "assinatura" {
+		t.Errorf("ficha = %+v", f)
+	}
+	f = ler[item](t, h, "/api/v1/contratos/orgao-x/x-2")
+	if f.Original != 700 || f.Soma != 700 || f.Leitura == nil || f.Leitura.Tipo != "original_alterado" {
+		t.Errorf("ficha com aviso = %+v", f)
+	}
+}

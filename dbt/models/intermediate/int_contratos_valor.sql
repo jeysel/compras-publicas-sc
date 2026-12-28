@@ -16,6 +16,9 @@
 --                           entre 80% e 125% do saldo
 --              No mesmo exercício, cada sucessor serve a um encerrado só.
 --   empenhado  registro aberto que passou o contrato adiante, conferido um a um
+--   assinatura o original publicado já inclui alterações: conta o valor na
+--              assinatura, conferido um a um. Ele também entra no lugar do original
+--              no cálculo do saldo. Se o saldo seguiu adiante, vale o final
 -- Quem tem o mesmo original só pode ser "refeito": em lotes paralelos, o valor de
 -- um fica perto do saldo do outro sem que o dinheiro seja o mesmo.
 -- tests/assert_saldo_sem_sucessor_livre.sql avisa se faltar rodada.
@@ -23,7 +26,7 @@
 
 {% set rodadas = 6 %}
 
-with registros as materialized (
+with conferidos as (
 
     select
         grupo.cod_unidade_gestora,
@@ -31,14 +34,10 @@ with registros as materialized (
         grupo.nu_contrato,
         grupo.cod_grupo,
         grupo.exercicio,
-        stg.vl_original,
+        case when conferencia.tipo = 'assinatura' then conferencia.vl_conta else stg.vl_original end as vl_original,
         stg.vl_atual,
         stg.ds_situacao,
-        stg.vl_original - stg.vl_atual as vl_saldo,
-        right(grupo.nu_contrato, 6)::integer as sequencia,
-        stg.ds_situacao = 'Encerrado'
-        and stg.vl_atual < stg.vl_original
-        and coalesce(conferencia.tipo <> 'original', true) as fl_encerrado_com_saldo
+        coalesce(conferencia.tipo, '') as tipo
     from {{ ref('int_contratos_grupo') }} as grupo
     inner join {{ ref('stg_contratos') }} as stg
         on grupo.cod_unidade_gestora = stg.cod_unidade_gestora
@@ -48,7 +47,20 @@ with registros as materialized (
         on grupo.cod_unidade_gestora = conferencia.cod_unidade_gestora
         and grupo.cod_gestao is not distinct from conferencia.cod_gestao
         and grupo.nu_contrato = conferencia.nu_contrato
-    where coalesce(conferencia.tipo <> 'em_dobro', true)
+
+),
+
+registros as materialized (
+
+    select
+        conferidos.*,
+        conferidos.vl_original - conferidos.vl_atual as vl_saldo,
+        right(conferidos.nu_contrato, 6)::integer as sequencia,
+        conferidos.ds_situacao = 'Encerrado'
+        and conferidos.vl_atual < conferidos.vl_original
+        and conferidos.tipo <> 'original' as fl_encerrado_com_saldo
+    from conferidos
+    where conferidos.tipo <> 'em_dobro'
 
 ),
 
@@ -227,3 +239,20 @@ select
     nu_contrato_relacionado
 from {{ ref('int_conferencia_registro') }}
 where tipo = 'empenhado'
+
+union all
+
+select
+    conferencia.cod_unidade_gestora,
+    conferencia.cod_gestao,
+    conferencia.nu_contrato,
+    conferencia.vl_conta,
+    'assinatura',
+    'conferido',
+    null
+from {{ ref('int_conferencia_registro') }} as conferencia
+left join finais
+    on conferencia.cod_unidade_gestora = finais.cod_unidade_gestora
+    and conferencia.cod_gestao is not distinct from finais.cod_gestao
+    and conferencia.nu_contrato = finais.nu_contrato
+where conferencia.tipo = 'assinatura' and finais.nu_contrato is null

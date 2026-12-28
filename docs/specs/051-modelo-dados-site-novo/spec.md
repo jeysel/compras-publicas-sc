@@ -58,7 +58,7 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 
 ### Valores
 - R7: THE SYSTEM SHALL somar `vl_conta`, que é o `vl_original` salvo em R8, R23 e
-  R24, e deixar o valor da ata só em `vl_limite_ata`.
+  R28, e deixar o valor da ata só em `vl_limite_ata`.
   — `unit:mart_contrato_valores_e_total`, `unit:mart_ano_respeita_o_corte`
 - R8: WHEN um registro encerrado terminar abaixo do original e o saldo aparecer em
   outro registro do grupo, THE SYSTEM SHALL contar o valor final. O saldo aparece
@@ -74,6 +74,12 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
   ligação para o que conta. WHEN um deles mudar, THE SYSTEM SHALL voltar às regras
   automáticas e marcar `fl_reconferir`.
   — `unit:int_conferencia_registro_acompanha_a_fonte`
+- R28: WHERE a ficha oficial mostrar alterações já somadas no original publicado e as
+  duas contas da exceção da spec 021 fecharem no centavo, THE SYSTEM SHALL usar o valor
+  na assinatura conferido no lugar do original na soma, no saldo (R8) e na diferença
+  (R24), sem alterar `vl_original`. Se o saldo seguiu adiante, vale o valor final.
+  — `unit:int_contratos_valor_teste_do_saldo`, `unit:mart_contrato_valores_e_total`,
+  int: `ValorNaAssinatura`
 - R24: THE SYSTEM SHALL medir aumento e redução entre o original e o atual do mesmo
   registro e deixá-los nulos em quem passou o saldo adiante.
   — `unit:mart_contrato_valores_e_total`
@@ -150,6 +156,7 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
 | Classificador novo ao lado do antigo | Trocar o antigo | O site atual não muda até o novo entrar |
 | Omitir o texto inteiro do contrato de uma pessoa atendida | Apagar só nome e processo | O resto do texto (doença, idade, cidade) ainda identifica |
 | Encerrado conta pelo final só se o saldo reaparece | Pelo final sempre que há registro posterior | Um registro pequeno assinado depois não recebe um saldo grande; o original some da soma sem motivo |
+| Valor na assinatura só em contrato lido na ficha | Estimar pela diferença entre original, aditado e atual | A base não diz quais alterações já estão no original; na ficha, a conta fecha no centavo |
 | Ano da assinatura também na renovação | Exercício do número | Regra de negócio: o contrato passa a valer na assinatura |
 | `int_conferencia_registro` como tabela, sem laço aninhado | View | A leitura repetida da base levava 7 minutos no `dbt run` |
 | `cod_fornecedor` = raiz do CNPJ ou código da fonte | Só raiz | Fornecedor estrangeiro não tem CNPJ |
@@ -177,6 +184,8 @@ Cada item termina com o teste que o cobre. `unit:` é teste unitário do dbt.
   coproprietário) continua lá.
 - O grupo é uma aproximação: sem documento ou edital comparável, o registro fica
   sozinho e o saldo dele pode ser contado duas vezes.
+- Só foram lidas fichas de contratos do SIGEF de R$ 50 milhões ou mais. Nos menores, o
+  original publicado também pode já incluir alterações.
 - Renovação que repete a data de assinatura original conta no ano dessa assinatura.
 - A amostra do ramo foi rotulada por um agente de IA, sem ver a resposta da regra, e
   ninguém a revisou. As regras foram ajustadas com ela. A primeira medida, antes do ajuste, foi de 84,2% no geral.

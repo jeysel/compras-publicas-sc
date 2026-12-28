@@ -648,7 +648,10 @@ export interface components {
         };
         Contrato: {
             assinatura: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Valor atual menos o valor na assinatura
+             */
             diferenca: number | null;
             fora_das_somas?: components["schemas"]["Motivo"];
             fornecedor: string;
@@ -664,7 +667,7 @@ export interface components {
              * @description De onde vem valor_na_soma
              * @enum {string}
              */
-            origem_valor: "original" | "final" | "empenhado";
+            origem_valor: "original" | "final" | "empenhado" | "assinatura";
             raiz_cnpj?: string;
             ramo: string;
             ramo_slug: string;
@@ -676,7 +679,7 @@ export interface components {
             valor_atual: number | null;
             /**
              * Format: double
-             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número
+             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número ou quando o original publicado já inclui alterações
              */
             valor_na_soma: number | null;
             /**
@@ -874,7 +877,10 @@ export interface components {
             corte: components["schemas"]["Corte"];
             /** @description Falso quando o link leva à consulta geral do portal */
             detalhe_oficial: boolean;
-            /** Format: double */
+            /**
+             * Format: double
+             * @description Valor atual menos o valor na assinatura
+             */
             diferenca: number | null;
             edital: string;
             fim: string;
@@ -898,7 +904,7 @@ export interface components {
              * @description De onde vem valor_na_soma
              * @enum {string}
              */
-            origem_valor: "original" | "final" | "empenhado";
+            origem_valor: "original" | "final" | "empenhado" | "assinatura";
             /** @description Outros números do mesmo contrato */
             outros_registros: components["schemas"]["RegistroDoContrato"][];
             pessoa_fisica: boolean;
@@ -918,7 +924,7 @@ export interface components {
             valor_atual: number | null;
             /**
              * Format: double
-             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número
+             * @description O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número ou quando o original publicado já inclui alterações
              */
             valor_na_soma: number | null;
             /**
@@ -1047,7 +1053,7 @@ export interface components {
             fonte: string;
             texto: string;
             /** @enum {string} */
-            tipo: "empenhado" | "em_dobro" | "original" | "alteracao_unica";
+            tipo: "empenhado" | "em_dobro" | "original" | "alteracao_unica" | "assinatura" | "original_alterado";
         };
         ListaContratos: {
             corte: components["schemas"]["Corte"];

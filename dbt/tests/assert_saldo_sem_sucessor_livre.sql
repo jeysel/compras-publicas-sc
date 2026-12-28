@@ -10,7 +10,7 @@ with registros as (
         grupo.nu_contrato,
         grupo.cod_grupo,
         grupo.exercicio,
-        stg.vl_original,
+        case when conferencia.tipo = 'assinatura' then conferencia.vl_conta else stg.vl_original end as vl_original,
         stg.vl_atual,
         stg.ds_situacao,
         coalesce(conferencia.tipo, '') as tipo,
@@ -58,7 +58,7 @@ left join usados
 where
     encerrado.ds_situacao = 'Encerrado'
     and encerrado.vl_atual < encerrado.vl_original
-    and encerrado.sinal is null
+    and coalesce(encerrado.sinal, 'conferido') = 'conferido'
     and encerrado.tipo not in ('original', 'em_dobro')
     and sucessor.tipo <> 'em_dobro'
     and usados.nu_contrato_seguinte is null

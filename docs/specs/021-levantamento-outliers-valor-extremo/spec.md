@@ -366,11 +366,21 @@ Status atualizado em 2026-08-21 — 5 resolvidos por decisão de Design nesta sp
 
 ## Fora do escopo
 
-- Corrigir o valor de `vl_original`/`vl_atual` das linhas sinalizadas (caso de borda 3).
+- Corrigir o valor de `vl_original`/`vl_atual` das linhas sinalizadas (caso de borda 3). Há uma exceção, abaixo.
 - Determinar a causa raiz exata de cada padrão (A/B/C) no sistema de origem (caso de borda 6).
 - Varredura sistemática abaixo dos limiares usados (caso de borda 5).
 - ~~Tratamento de `mart_concentracao_fornecedor` — pendência registrada, não resolvida (caso de borda 7).~~ Implementado em 2026-08-21 (REQ-11/REQ-12) — deixa de ser "fora do escopo", ver Design e Caso de borda 7.
 - Qualquer alteração em `fl_aditivo_inconsistente` ou no tratamento que ele já recebe (permanece como estava).
+
+## Exceção à decisão "Sinalizar, não corrigir o valor" (2026-12-28)
+
+A decisão continua valendo para valor implausível: não há como saber qual seria o certo. A exceção é só para o contrato lido na ficha oficial em que alterações posteriores já aparecem somadas no valor original publicado:
+
+- **Quando vale:** duas contas fecham no centavo. Valor na assinatura + todas as alterações = valor atual; valor na assinatura + alterações até uma data = original publicado.
+- **O que muda:** o contrato conta pelo valor na assinatura (`origem_valor = 'assinatura'`, em `stg_conferencia_registro`), na soma, no cálculo do saldo e na diferença. O original publicado continua na ficha do site, com a fonte e a data da conferência. `raw.contratos` e `vl_original` não mudam.
+- **O que não entra:** registro que já conta pelo valor final ou pelo empenhado; contrato em que a conta não fecha em uma data; contrato em que parte relevante das alterações é do tipo "Ajuste", que pode ser parcela já prevista na assinatura. A ficha desses só avisa que o original já inclui alterações posteriores (`original_alterado`).
+- **Até quando:** se a fonte mudar o original, o atual ou a situação, a troca deixa de valer e o contrato volta para a fila de conferência (spec 051, R23).
+- **Alcance:** só foram lidos contratos do SIGEF de R$ 50 milhões ou mais. Em 28/12/2026, 13 contratos trocados e 17 com aviso.
 
 ## Referências de código
 

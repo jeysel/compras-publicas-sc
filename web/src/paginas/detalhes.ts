@@ -4,7 +4,7 @@ import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
 import { comparacao, rumo, somaVariosAnos } from "../frases.ts";
 import { completarAnos, graficoAnual } from "../partes/anual.ts";
-import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
+import { dinheiro, foraDaSoma, motivo, naAssinatura, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { lista } from "../partes/tabela.ts";
 import type { Ano, Corte, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
@@ -123,6 +123,12 @@ function outrosRegistros(d: Ficha): Filho {
     n <= 12 ? tabela : h("details", { class: "dados" }, h("summary", {}, "Ver todos"), tabela));
 }
 
+const NOTA_DA_SOMA: Partial<Record<Ficha["origem_valor"], string>> = {
+  final: "É o valor final deste registro.",
+  empenhado: "É o empenhado, lido na ficha oficial.",
+  assinatura: "É o valor na assinatura, conferido na ficha oficial.",
+};
+
 export function contrato(): void {
   abrirDados<Ficha>((d, corpo) => {
     const ata = d.tipo === "ata";
@@ -151,8 +157,8 @@ export function contrato(): void {
       d.origem_valor === "final" && naSoma(d) !== null && h("p", { class: "observacao" },
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
       d.leitura && h("p", { class: "observacao" }, `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `, h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`)),
-      somaVariosAnos(d) && h("p", { class: "observacao" },
-        `O valor original é o da vigência de ${data(d.inicio)} a ${data(d.fim)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atual soma todo o período.`),
+      somaVariosAnos({ ...d, valor_original: naAssinatura(d) }) && h("p", { class: "observacao" },
+        `O valor ${d.origem_valor === "assinatura" ? "na assinatura" : "original"} é o da vigência de ${data(d.inicio)} a ${data(d.fim)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atual soma todo o período.`),
       h("dl", { class: "numeros" },
         ...(ata
           ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas.")]
@@ -160,8 +166,9 @@ export function contrato(): void {
             numeroGrande("Valor original publicado", d.valor_original === null ? "Não informado" : reaisExatos(d.valor_original), nota ?? false),
             numeroGrande("Valor atual", d.valor_atual === null ? "Não informado" : reaisExatos(d.valor_atual), nota ?? false),
             naSoma(d) !== null && numeroGrande("Valor que entrou na soma", reaisExatos(naSoma(d) ?? 0),
-              d.origem_valor === "empenhado" ? "É o empenhado, lido na ficha oficial." : "É o valor final deste registro."),
+              NOTA_DA_SOMA[d.origem_valor]),
             d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
+              d.origem_valor === "assinatura" && "Do valor na assinatura até o atual. ",
               d.diferenca > 0 && "Reúne prorrogações, reajustes e acréscimos.",
               d.diferenca < 0 && "Na maioria dos casos é saldo não usado no encerramento."),
           ])),

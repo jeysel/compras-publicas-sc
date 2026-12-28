@@ -128,9 +128,9 @@ Fica fora:
 | Encerrado sem execução | "Encerrado" ou "Rescindido" com valor atual de até `valor_sem_execucao_max` | Aba, lista e ficha |
 
 - As somas usam `vl_conta`: o `vl_original`, salvo no encerrado que passou o saldo
-  para outro registro do grupo (valor final) e no aberto conferido (empenhado).
-  `origem_valor` diz qual. O ano é sempre o da assinatura. `vl_diferenca` diz quanto
-  o valor do próprio registro mudou.
+  para outro registro do grupo (valor final), no aberto conferido (empenhado) e no que publica o original já com
+  alterações (valor na assinatura, conferido na ficha). `origem_valor` diz qual. O ano é sempre o da assinatura. `vl_diferenca` diz quanto
+  o valor do próprio registro mudou desde a assinatura.
 - O ano corrente para em `mart_corte.dt_corte`, a menor data de carga entre SIGEF
   e SICOP, e é comparado com o mesmo período do ano anterior. O contrato assinado
   depois dela está na lista (`fl_depois_do_corte`) e não nas somas.
