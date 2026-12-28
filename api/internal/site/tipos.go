@@ -97,12 +97,13 @@ type AnoGrupo struct {
 }
 
 type AnoResumo struct {
-	Corte           Corte      `json:"corte"`
-	Ano             int        `json:"ano"`
-	Anos            []int      `json:"anos" nullable:"false"`
-	PagoAte         string     `json:"pago_ate,omitempty" doc:"Vazio enquanto não houver pagamentos carregados para o ano"`
-	ObrasForaDaBase bool       `json:"obras_fora_da_base" doc:"Há pagamentos de obras que ainda não estão na base de contratos"`
-	Grupos          []AnoGrupo `json:"grupos" nullable:"false"`
+	Corte           Corte          `json:"corte"`
+	Ano             int            `json:"ano"`
+	Anos            []int          `json:"anos" nullable:"false"`
+	PagoAte         string         `json:"pago_ate,omitempty" doc:"Vazio enquanto não houver pagamentos carregados para o ano"`
+	ObrasForaDaBase bool           `json:"obras_fora_da_base" doc:"Há pagamentos de obras que ainda não estão na base de contratos"`
+	Grupos          []AnoGrupo     `json:"grupos" nullable:"false"`
+	Comparacao      *ComparacaoAno `json:"comparacao,omitempty"`
 }
 
 type OrgaoHome struct {
@@ -117,15 +118,16 @@ type OrgaoHome struct {
 }
 
 type Home struct {
-	Corte     Corte       `json:"corte"`
-	Total     Periodo     `json:"total"`
-	Mediana   float64     `json:"mediana"`
-	Obras     Periodo     `json:"obras"`
-	Faixas    []Faixa     `json:"faixas" nullable:"false"`
-	Grandes   []Bloco     `json:"grandes" nullable:"false"`
-	Destaques []Destaque  `json:"destaques" nullable:"false"`
-	Anos      []Ano       `json:"anos" nullable:"false"`
-	Orgaos    []OrgaoHome `json:"orgaos" nullable:"false"`
+	Corte      Corte       `json:"corte"`
+	Total      Periodo     `json:"total"`
+	Mediana    float64     `json:"mediana"`
+	Obras      Periodo     `json:"obras"`
+	Faixas     []Faixa     `json:"faixas" nullable:"false"`
+	Grandes    []Bloco     `json:"grandes" nullable:"false"`
+	Destaques  []Destaque  `json:"destaques" nullable:"false"`
+	Anos       []Ano       `json:"anos" nullable:"false"`
+	Orgaos     []OrgaoHome `json:"orgaos" nullable:"false"`
+	PrazoLongo float64     `json:"valor_prazo_longo" doc:"Parte do total que vem de bens e serviços assinados por mais de 13 meses, com prazo confirmado"`
 }
 
 // Motivo explica, em uma frase, por que um registro não entra nas somas.
@@ -150,14 +152,16 @@ type Contrato struct {
 	Tipo          string   `json:"tipo" enum:"contrato,autorizacao,obra,ata"`
 	Assinatura    string   `json:"assinatura"`
 	ValorOriginal *float64 `json:"valor_original" doc:"Como a fonte publica"`
-	ValorAtual    *float64 `json:"valor_atual"`
+	ValorAtual    *float64 `json:"valor_atual" doc:"Valor atualizado: depois de prorrogações, reajustes, acréscimos e reduções"`
 	ValorNaSoma   *float64 `json:"valor_na_soma" doc:"O que o registro soma quando conta. Difere do original quando o contrato continuou em outro número, quando o original publicado já inclui alterações ou quando ele não serve"`
 	OrigemValor   string   `json:"origem_valor" enum:"original,final,empenhado,assinatura" doc:"De onde vem valor_na_soma"`
-	Diferenca     *float64 `json:"diferenca" doc:"Valor atual menos o valor na assinatura"`
+	Diferenca     *float64 `json:"diferenca" doc:"Valor atualizado menos o valor na assinatura"`
 	LimiteAta     *float64 `json:"limite_ata"`
 	Fora          *Motivo  `json:"fora_das_somas,omitempty"`
 	LinkOficial   string   `json:"link_oficial"`
 	TextoOmitido  bool     `json:"texto_omitido" doc:"O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado"`
+	Assinado      *float64 `json:"valor_na_assinatura" doc:"O conferido na ficha oficial ou, sem conferência, o original publicado"`
+	Prorrogado    bool     `json:"prorrogado"`
 }
 
 // RegistroDoContrato é outro número do mesmo contrato: renovação, aditivo, lote ou unidade.
@@ -170,6 +174,7 @@ type RegistroDoContrato struct {
 	ValorOriginal *float64 `json:"valor_original"`
 	ValorAtual    *float64 `json:"valor_atual"`
 	ValorNaSoma   *float64 `json:"valor_na_soma" doc:"Nulo quando o registro não conta"`
+	Assinado      *float64 `json:"valor_na_assinatura"`
 }
 
 // Leitura é o que alguém leu na ficha oficial do contrato, com fonte e data.
@@ -225,6 +230,10 @@ type Ficha struct {
 	Leitura        *Leitura             `json:"leitura,omitempty"`
 	DetalheOficial bool                 `json:"detalhe_oficial" doc:"Falso quando o link leva à consulta geral do portal"`
 	Corte          Corte                `json:"corte"`
+	FimAssinatura  string               `json:"fim_na_assinatura" doc:"Fim da vigência na assinatura. Vazio quando não foi confirmado: o fim publicado pode já incluir prorrogações"`
+	Equivalente    *float64             `json:"equivalente_12_meses,omitempty" doc:"Conta do site, só em bens e serviços com prazo confirmado acima de 13 meses: valor na assinatura ÷ meses × 12"`
+	NovaLei        bool                 `json:"nova_lei" doc:"Bens e serviços pela Lei 14.133, com mais de 13 meses na assinatura"`
+	Conta          *ContaAssinatura     `json:"conta_da_assinatura,omitempty" doc:"Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha"`
 }
 
 type TotalLista struct {
@@ -315,6 +324,8 @@ type OrgaoResumo struct {
 	Maior        *Contrato         `json:"maior_contrato,omitempty"`
 	Fornecedores []FornecedorValor `json:"fornecedores" nullable:"false"`
 	Recentes     []Contrato        `json:"recentes" nullable:"false"`
+	BensNoAno    BensServicos      `json:"bens_e_servicos_no_ano"`
+	Pago         *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
 }
 
 type Fornecedor struct {
@@ -365,6 +376,8 @@ type FornecedorResumo struct {
 	Orgaos           []OrgaoValor `json:"orgaos" nullable:"false"`
 	Anos             []Ano        `json:"anos" nullable:"false"`
 	Recentes         []Contrato   `json:"recentes" nullable:"false"`
+	BensNoAno        BensServicos `json:"bens_e_servicos_no_ano"`
+	Pago             *Pago        `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
 }
 
 type ItemBusca struct {

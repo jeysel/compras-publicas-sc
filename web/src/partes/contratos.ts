@@ -39,13 +39,9 @@ export function motivo(c: Contrato): Filho {
   return h("span", { class: "fora" }, ...frase);
 }
 
-/** O valor que entrou na soma, quando não é o original publicado. */
+/** O valor que entrou na soma, quando não é o da assinatura. */
 export const naSoma = (c: Contrato): number | null =>
-  c.fora_das_somas === undefined && c.valor_na_soma !== c.valor_original ? c.valor_na_soma : null;
-
-/** O original publicado, salvo quando a ficha oficial mostrou outro valor na assinatura. */
-export const naAssinatura = (c: Pick<Contrato, "origem_valor" | "valor_na_soma" | "valor_original">): number | null =>
-  c.origem_valor === "assinatura" ? c.valor_na_soma : c.valor_original;
+  c.fora_das_somas === undefined && c.valor_na_soma !== c.valor_na_assinatura ? c.valor_na_soma : null;
 
 export function nomeFornecedor(nome: string, raiz: string | undefined): Filho {
   return raiz ? link(`/fornecedores/${raiz}`, nome) : nome;
@@ -67,21 +63,22 @@ export function tabelaContratos(legenda: string, itens: readonly Contrato[], vis
         link(c.href, c.objeto || c.numero),
         h("span", { class: "sub" }, comOrgao ? `${c.numero}, ` : c.numero, comOrgao && link(`/orgaos/${c.orgao_slug}`, c.orgao)),
         h("span", { class: "sub so-estreito" }, [comFornecedor ? c.fornecedor : "", data(c.assinatura)].filter(Boolean).join(", ")),
+        mudou && c.prorrogado && h("span", { class: "sub" }, "Contrato prorrogado"),
         motivo(c),
       ],
     },
     comFornecedor && { titulo: "Fornecedor", celula: (c) => nomeFornecedor(c.fornecedor, c.raiz_cnpj) },
     { titulo: "Assinatura", celula: (c) => data(c.assinatura) },
-    mudou && { titulo: "Na assinatura", papel: "valor-apoio", celula: (c) => dinheiro(naAssinatura(c)) },
-    mudou && { titulo: "Valor atual", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_atual) },
+    mudou && { titulo: "Na assinatura", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_na_assinatura) },
+    mudou && { titulo: "Valor atualizado", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_atual) },
     {
       titulo: mudou ? "Diferença" : TITULO_DO_VALOR[visao] ?? "Valor na assinatura",
       papel: "valor",
       celula: (c) => mudou
         ? [h("strong", {}, c.diferenca === null ? "" : comSinal(c.diferenca)),
-          h("span", { class: "sub so-estreito" }, `de ${dinheiro(naAssinatura(c))}`),
+          h("span", { class: "sub so-estreito" }, `de ${dinheiro(c.valor_na_assinatura)}`),
           h("span", { class: "sub so-estreito" }, `para ${dinheiro(c.valor_atual)}`)]
-        : [dinheiro(c.tipo === "ata" ? c.limite_ata : c.valor_original),
+        : [dinheiro(c.tipo === "ata" ? c.limite_ata : visao === "fora-da-soma" ? c.valor_original : c.valor_na_assinatura),
           naSoma(c) !== null && h("span", { class: "sub" }, `na soma, ${reais(naSoma(c) ?? 0)}`)],
     },
   ];

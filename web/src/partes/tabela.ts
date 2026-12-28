@@ -27,5 +27,5 @@ export function quadro(legenda: string, titulos: string[], linhas: Filho[][]): H
       h("tbody", {}, ...linhas.map((l) => h("tr", {}, ...l.map((c, i) => h("td", { class: i > 0 ? "valor" : undefined }, c)))))));
 }
 
-export const dadosEmTabela = (tabela: HTMLElement): HTMLElement =>
-  h("details", { class: "dados" }, h("summary", {}, "Ver os dados em tabela"), tabela);
+export const dadosEmTabela = (tabela: HTMLElement, titulo = "Ver os dados em tabela"): HTMLElement =>
+  h("details", { class: "dados" }, h("summary", {}, titulo), tabela);

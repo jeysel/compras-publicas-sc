@@ -28,7 +28,7 @@ test("só no SIGEF a ficha oficial deixa de somar o que outra unidade pagou", ()
   assert.equal(semNbsp(pagoDaFicha({ tipo: "obra", execucao: e }).nota), "Inclui R$ 200,00 pagos por outra unidade gestora.");
 });
 
-test("saldo não usado não é dito quando o pago passa do valor atual", () => {
+test("saldo não usado não é dito quando o pago passa do valor atualizado", () => {
   const saldo = "Na maioria dos casos é saldo não usado no encerramento.";
   const nota = (pago: number | null): string => notaDaDiferenca({ diferenca: -500, valor_atual: 1000, execucao: execucao({ pago }) });
   assert.equal(nota(1000.01), "");

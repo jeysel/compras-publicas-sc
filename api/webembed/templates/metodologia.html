@@ -42,23 +42,38 @@
 <section id="valores">
   <h2>2. Qual valor usamos</h2>
   <dl>
-    <dt>Valor original</dt><dd>O valor na assinatura. É o que entra nas somas, médias e listas dos maiores, porque é o que menos muda com o tempo e permite comparar um ano com outro. Há três exceções: o <a href="#renovacoes">saldo que passa de um número para outro</a>, o <a href="#assinatura">original que a fonte já publica com alterações</a> e o <a href="#fora-da-conta">original que não combina com o contrato</a>.</dd>
-    <dt>Valor atual</dt><dd>O valor depois de prorrogações, reajustes, acréscimos e reduções. Aparece na ficha do contrato e nas abas Aumentos e Reduções.</dd>
+    <dt>Valor na assinatura</dt><dd>O valor do contrato no dia em que foi assinado. É o que entra nas somas, médias e listas dos maiores, no ano da assinatura, porque não muda com o tempo e permite comparar um ano com outro. Em geral é o valor original que a fonte publica. Há três exceções: o <a href="#renovacoes">saldo que passa de um número para outro</a>, o <a href="#assinatura">original que a fonte já publica com alterações</a> e o <a href="#fora-da-conta">original que não combina com o contrato</a>.</dd>
+    <dt>Valor atualizado</dt><dd>O valor depois de prorrogações, reajustes, acréscimos e reduções. Aparece na ficha do contrato e nas abas Aumentos e Reduções.</dd>
     <dt>Limite da ata</dt><dd>O máximo que pode ser comprado com uma ata de registro de preço. Não é gasto nem compromisso, por isso nunca entra nas somas.</dd>
     <dt>Empenhado</dt><dd>O dinheiro reservado no orçamento de cada ano. Aparece ano a ano na ficha do contrato e <a href="#pago">nunca é somado entre anos</a>.</dd>
     <dt>Pago</dt><dd>O que já foi enviado ao fornecedor, até a data mostrada. Aparece na ficha e na página de cada ano, e não muda as somas do site.</dd>
   </dl>
   <h3 id="assinatura">Quando o original publicado já inclui alterações</h3>
-  <p>Em alguns contratos, a fonte soma no valor original os aditivos e reajustes feitos depois da assinatura. Quando a ficha oficial lista cada alteração e a conta fecha no centavo, usamos o valor na assinatura na soma e no cálculo dos aumentos. A ficha do contrato no site mostra o valor publicado, o valor na assinatura, a fonte e a data da conferência.</p>
-  <p>Quando não dá para separar o que já estava previsto na assinatura, mantemos o original publicado, e a ficha avisa que ele inclui alterações posteriores. Se a fonte mudar o contrato, a troca deixa de valer até uma nova conferência.</p>
-  <p>Só conferimos contratos do SIGEF de R$ 50 milhões ou mais. Os menores podem ter o mesmo problema.</p>
-  <p>Em alguns desses contratos, uma alteração está muito acima do que foi pago, e o valor atual também não serve. A soma usa o valor na assinatura, e a ficha não mostra diferença.</p>
+  <p>O valor original de um contrato não muda: aditivo, reajuste e prorrogação mudam só o valor atualizado. Em alguns contratos, porém, o Portal da Transparência publica como original um número que já inclui alterações feitas depois da assinatura. Nesses casos, lemos a ficha oficial, que lista cada alteração, e fazemos a conta:</p>
+  <p><strong>valor atualizado − alterações = valor na assinatura</strong></p>
+  <p>Exemplo, o contrato 2021CT000206: R$ 42.276.352,78 de valor atualizado, menos R$ 35.436.352,78 de alterações, dá R$ 6.840.000,00 na assinatura. O portal publica R$ 45.580.756,01 como valor original.</p>
+  <p>Só trocamos o valor quando a conta fecha no centavo também com o original publicado. Às vezes não fica claro se uma alteração é renovação ou uma parcela que já estava prevista. Aí vale o contrato assinado, quando está no portal, ou a descrição da ficha. Se a dúvida continua, mantemos o original publicado, e a página do contrato avisa que ele inclui alterações.</p>
+  <p>A troca vale até uma nova conferência. Se a fonte muda o contrato depois, o valor na assinatura fica, o valor atualizado novo aparece, e o contrato entra na lista para conferir de novo.</p>
+  <p>Lemos as fichas de contratos do SIGEF de R$ 1 milhão ou mais que tinham algum destes sinais: prazo publicado acima de 18 meses, cadastro incluído mais de um ano depois da assinatura ou valor original que mudou entre duas cargas. Os outros contratos podem ter o mesmo problema.</p>
+  <p>Em alguns desses contratos o valor atualizado também não serve: uma alteração está muito acima do que foi pago, ou o contrato é de vários anos e a fonte só lançou parte deles. A soma usa o valor na assinatura, e a ficha não mostra diferença.</p>
+  <h3 id="equivalente">Equivalente a 12 meses</h3>
+  <p>Um contrato assinado por 5 anos tem valor para 5 anos, e não só para o ano da assinatura. Para comparar contratos de prazos diferentes, calculamos quanto o valor na assinatura representa em 12 meses:</p>
+  <p><strong>valor na assinatura ÷ meses do prazo × 12</strong></p>
+  <ul>
+    <li><strong>É uma conta do site</strong>, não um dado oficial. Também não é o valor gasto nem o previsto para um ano: o pagamento pode não ser igual em todos os meses.</li>
+    <li><strong>Só dividimos prazos acima de 13 meses.</strong> Contrato mais curto entra com o próprio valor. Os meses são os dias entre o início e o fim da vigência na assinatura, divididos por 30,4375.</li>
+    <li><strong>Prazo não confirmado</strong> entra com o valor inteiro, e a página do ano diz quantos são. Acontece quando a data de fim falta, não é válida ou pode já incluir prorrogações.</li>
+    <li><strong>Contrato que conta pelo valor final ou empenhado</strong> entra com esse valor, sem dividir.</li>
+    <li><strong>Obras e atas ficam fora.</strong> O valor de uma obra é o da obra inteira, e o prazo é o da construção. Isso vale também para as obras registradas no SIGEF, do ramo "Obras e construção". A ata é só limite de compra.</li>
+  </ul>
+  <h3 id="varios-anos">Contratos de vários anos</h3>
+  <p>A nova Lei de Licitações (14.133/2021) permite prazo inicial de até 5 anos e prorrogação até 10 em serviços e fornecimentos contínuos. Pela lei anterior, era comum assinar por 12 meses e renovar a cada ano. Por isso, um contrato recente pode ter um valor maior na assinatura do que um antigo com o mesmo serviço. O valor inteiro conta no ano da assinatura, e o equivalente a 12 meses ajuda a comparar.</p>
   <h3 id="renovacoes">Renovações e aditivos com número próprio</h3>
   <p>Um contrato pode receber um número novo a cada renovação, aditivo, lote ou unidade. Cada número é um registro na fonte.</p>
   <ul>
     <li><strong>A renovação e o aditivo com número próprio entram na soma</strong> pelo valor original, porque são dinheiro novo.</li>
     <li><strong>O registro encerrado que continua em outro número entra pelo valor final.</strong> O saldo que sobrou nele reaparece no registro seguinte, e somar os dois inteiros repetiria o dinheiro. Só fazemos isso quando o saldo aparece em outro registro do mesmo contrato. Se não aparece, conta o valor original.</li>
-    <li><strong>O aditivo comum</strong>, sem número próprio, não muda a soma: ele aparece no valor atual do contrato.</li>
+    <li><strong>O aditivo comum</strong>, sem número próprio, não muda a soma: ele aparece no valor atualizado do contrato.</li>
     <li><strong>Alguns registros ainda abertos entram pelo valor empenhado.</strong> São contratos que já continuaram em outro número, lidos um a um na ficha oficial. A ficha de cada um diz a fonte e a data.</li>
   </ul>
   <p>Reunimos os registros de um contrato pelo órgão, pela empresa, pelo número e ano do documento legal e pelo edital. É uma aproximação, que depende do que a fonte preenche: sem documento ou edital comparável, um registro pode ficar separado do seu contrato e somar um saldo repetido.</p>
@@ -79,9 +94,11 @@
   <h3>Pago por outra unidade gestora</h3>
   <p>Parte dos contratos é paga por uma unidade diferente da que contratou, o que é mais comum em obras. O site soma essa parte e diz quanto é. Nos contratos de bens e serviços, a ficha oficial não a soma.</p>
   <h3>Quando o pago é maior que o valor do contrato</h3>
-  <p>O valor publicado pode não acompanhar prorrogações e aditivos. Nesses casos, o pago pode passar do valor na assinatura ou do valor atual. O site mostra os números como a fonte publica.</p>
+  <p>O valor publicado pode não acompanhar prorrogações e aditivos. Nesses casos, o pago pode passar do valor na assinatura ou do valor atualizado. O site mostra os números como a fonte publica.</p>
   <h3>Contratado e pago por ano</h3>
   <p>A página de cada ano mostra o contratado e o pago dos mesmos contratos: os assinados naquele ano que entram nas somas. O pago vai da assinatura até a data dos dados, em qualquer ano. Contratos recentes ainda têm pagamentos por vir, então a parte já paga de um ano não se compara com a de outro.</p>
+  <h3>Pago por empresa e por órgão</h3>
+  <p>A página de uma empresa ou de um órgão mostra o pago por ano nos mesmos contratos que entram na soma dela, de qualquer ano de assinatura. Não é tudo o que a empresa recebeu ou o órgão pagou: ficam de fora os contratos assinados antes de 2016, os que não entram na soma e os pagamentos sem número de contrato.</p>
   <h3>Como conferimos</h3>
   <p>O pago vem dos documentos de pagamento publicados pelo Estado. Cada carga passa por testes que confirmam que tudo o que foi lido chegou ao site, sem falta nem repetição. Também comparamos uma amostra de contratos com a ficha oficial, e os valores pagos pela unidade do contrato foram iguais. A amostra de obras é menor.</p>
   <p>O empenhado de um ano pode ser maior que o da ficha oficial, porque os arquivos usados não trazem o cancelamento feito em anos seguintes.</p>
@@ -108,11 +125,11 @@
   <ul>
     <li><strong>Atas de registro de preço</strong> são limite de compra.</li>
     <li><strong>Registros inativos</strong> foram desativados pelo próprio sistema de origem.</li>
-    <li><strong>Repetidos entre sistemas</strong>: a mesma obra aparece no SIGEF e no SICOP. Contamos a do SICOP quando órgão, empresa e valor são iguais, com assinaturas a até 30 dias uma da outra. Entre 31 e 365 dias, exigimos mais um sinal: o número do documento legal é o da obra no SICOP, ou a fonte zerou o valor atual no SIGEF. Quando os órgãos são diferentes, só vale o número do documento.</li>
+    <li><strong>Repetidos entre sistemas</strong>: a mesma obra aparece no SIGEF e no SICOP. Contamos a do SICOP quando órgão, empresa e valor são iguais, com assinaturas a até 30 dias uma da outra. Entre 31 e 365 dias, exigimos mais um sinal: o número do documento legal é o da obra no SICOP, ou a fonte zerou o valor atualizado no SIGEF. Quando os órgãos são diferentes, só vale o número do documento.</li>
     <li><strong>Mesmo contrato registrado duas vezes</strong>: dois registros com o mesmo documento e o mesmo valor, em que a ficha oficial mostra um contrato só. Foram lidos um a um, e conta o que tem pagamento. Renovação não entra aqui: ela <a href="#renovacoes">conta na soma</a>.</li>
-    <li><strong>Valores em conferência</strong>: o valor publicado não combina com o próprio contrato. Uma parte cai em regras automáticas; outra foi lida uma a uma. Se a fonte muda o valor ou a situação de um contrato já lido, ele volta para as regras automáticas e para a fila de conferência. Quando a conferência mostra que só o original ou só o final serve, o contrato volta para a soma por esse valor, e a ficha diz qual foi usado.</li>
+    <li><strong>Valores em conferência</strong>: o valor publicado não combina com o próprio contrato. Uma parte cai em regras automáticas; outra foi lida uma a uma. Se a fonte muda o valor ou a situação de um contrato já lido, a conferência continua valendo, e ele entra na lista para conferir de novo. Quando a conferência mostra que só o original ou só o final serve, o contrato volta para a soma por esse valor, e a ficha diz qual foi usado.</li>
     <li><strong>Ainda em edição na fonte</strong>: o órgão abriu o registro e não terminou o cadastro, por mais alto que seja o valor. Quando termina, o contrato entra na soma.</li>
-    <li><strong>Encerrados sem execução</strong>: contratos encerrados ou rescindidos em que a fonte deixou o valor atual em até R$ 1.</li>
+    <li><strong>Encerrados sem execução</strong>: contratos encerrados ou rescindidos em que a fonte deixou o valor atualizado em até R$ 1.</li>
     <li><strong>Cadastros de teste</strong>: o resumo e o objeto trazem só a palavra "teste".</li>
   </ul>
   <h3>Regras dos valores em conferência</h3>
@@ -173,6 +190,7 @@
     <li><strong>Obras contadas duas vezes.</strong> Outros 64 registros do SIGEF repetiam obras do SICOP (R$ 268,5 milhões) com assinaturas a mais de 30 dias uma da outra ou em outro órgão. Com as duas mudanças, o total desde 2016 passou de R$ 44,1 bilhões para R$ 41,5 bilhões na carga de 27 de dezembro.</li>
     <li><strong>Renovações fora da soma.</strong> O site tirava da soma 399 registros que repetiam o documento de um contrato anterior (R$ 1,53 bilhão), como se fossem recadastros. Em geral são renovações, com dinheiro novo. Voltaram 260; os outros têm mais um motivo para ficar fora, como estar em edição ou sem execução. Ao mesmo tempo, o contrato encerrado que continua em outro número contava inteiro, e o saldo se repetia no registro seguinte. Agora ele conta pelo valor final. Com as duas mudanças, o total desde 2016 passou de R$ 41,5 bilhões para R$ 40,8 bilhões na mesma carga.</li>
     <li><strong>Aditivos dentro do valor original.</strong> Em 13 contratos grandes, o original publicado já trazia alterações feitas depois da assinatura (R$ 563,7 milhões). Agora eles contam pelo <a href="#assinatura">valor na assinatura</a>. O total desde 2016 passou de R$ 40,8 bilhões para R$ 40,2 bilhões na mesma carga.</li>
+    <li><strong>Mais valores originais com alterações.</strong> Em 28 de dezembro de 2026, conferimos as fichas de mais contratos antigos e grandes. Os que tinham o original alterado passaram a contar pelo <a href="#assinatura">valor na assinatura</a>. O total desde 2016 passou de R$ 40,4 bilhões para R$ 37,7 bilhões na mesma carga, com o mesmo número de contratos.</li>
   </ul>
 </section>
 </div>

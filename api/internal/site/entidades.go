@@ -12,6 +12,10 @@ import (
 // nomeSemAcento é a mesma normalização de texto_busca, para o nome da empresa.
 const nomeSemAcento = `translate(lower(r.nm_fornecedor), 'áàâãäéèêëíìîïóòôõöúùûüçñºª', 'aaaaaeeeeiiiiooooouuuucnoa')`
 
+// semTeste tira os cadastros de teste dos contratos recentes. Eles continuam na busca e
+// na aba "Fora da soma".
+const semTeste = "c.tipo_instrumento <> 'ata' and c.motivo_fora is distinct from 'teste' and "
+
 var raizValida = regexp.MustCompile(`^\d{8}$`)
 
 func (s *Store) orgaosDoAno(ctx context.Context, ano int) ([]OrgaoLinha, error) {
@@ -154,6 +158,12 @@ from marts.mart_orgao as o where slug_orgao = $1`, slug).
 	if out.NoAno, out.Mediana, err = s.periodo(ctx, "marts.mart_orgao_ano", "cod_unidade_gestora", corte.Ano, cod); err != nil {
 		return out, err
 	}
+	if out.BensNoAno, err = s.bensNoAno(ctx, "mart_orgao_ano", "cod_unidade_gestora", corte.Ano, cod); err != nil {
+		return out, err
+	}
+	if out.Pago, err = s.pagoPorAno(ctx, "mart_orgao_pagamento_ano", "cod_unidade_gestora", cod); err != nil {
+		return out, err
+	}
 	const doOrgao = "c.cod_unidade_gestora = $1"
 	if out.Anos, err = s.anosDe(ctx, doOrgao, cod); err != nil {
 		return out, err
@@ -168,7 +178,7 @@ from marts.mart_orgao as o where slug_orgao = $1`, slug).
 	if out.Fornecedores, err = s.maioresFornecedores(ctx, naSoma+" and "+doOrgao, 10, cod); err != nil {
 		return out, err
 	}
-	out.Recentes, err = s.contratos(ctx, "c.tipo_instrumento <> 'ata' and "+doOrgao, ordens["recentes"], 10, 0, cod)
+	out.Recentes, err = s.contratos(ctx, semTeste+doOrgao, ordens["recentes"], 10, 0, cod)
 	return out, err
 }
 
@@ -285,6 +295,12 @@ from marts.mart_fornecedor where raiz_cnpj = $1 and cod_fornecedor = $1`, raiz).
 	if out.NoAno, _, err = s.periodo(ctx, "marts.mart_fornecedor_ano", "cod_fornecedor", corte.Ano, raiz); err != nil {
 		return out, err
 	}
+	if out.BensNoAno, err = s.bensNoAno(ctx, "mart_fornecedor_ano", "cod_fornecedor", corte.Ano, raiz); err != nil {
+		return out, err
+	}
+	if out.Pago, err = s.pagoPorAno(ctx, "mart_fornecedor_pagamento_ano", "cod_fornecedor", raiz); err != nil {
+		return out, err
+	}
 	const dele = "c.cod_fornecedor = $1"
 	if out.Anos, err = s.anosDe(ctx, dele, raiz); err != nil {
 		return out, err
@@ -302,7 +318,7 @@ limit 10`, raiz)
 	if out.Orgaos, err = pgx.CollectRows(rows, pgx.RowToStructByPos[OrgaoValor]); err != nil {
 		return out, err
 	}
-	out.Recentes, err = s.contratos(ctx, "c.tipo_instrumento <> 'ata' and "+dele, ordens["recentes"], 10, 0, raiz)
+	out.Recentes, err = s.contratos(ctx, semTeste+dele, ordens["recentes"], 10, 0, raiz)
 	return out, err
 }
 

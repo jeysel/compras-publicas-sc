@@ -1,8 +1,8 @@
 // Títulos que afirmam algo, gerados dos dados. Cada função devolve um texto
 // neutro quando a afirmação não vale. Funções puras, cobertas em tests/.
 
-import { data, diaMes, numero, porcento, reaisPorExtenso } from "./formato.ts";
-import type { Ano, AnoResumo, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
+import { contar, data, diaMes, numero, porcento, reaisExatos, reaisPorExtenso } from "./formato.ts";
+import type { Ano, AnoResumo, BensServicos, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
 
 const ESTAVEL = 0.02;
 
@@ -77,6 +77,12 @@ export function apoio(h: Home): string {
   return frases.filter((f) => f !== "").join(" ");
 }
 
+/** Parte do ano que vem de contratos longos de bens e serviços (spec 058). */
+export function prazoLongo(h: Pick<Home, "valor_prazo_longo">): string {
+  return h.valor_prazo_longo <= 0 ? ""
+    : `Desse valor, ${reaisPorExtenso(h.valor_prazo_longo)} vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.`;
+}
+
 export function tituloMapa(h: Home): string {
   const g = h.faixas.find((f) => f.chave === "a-partir-de-10-milhoes");
   if (!g || g.contratos === 0) return `Os contratos de ${h.corte.ano}, por tamanho`;
@@ -131,7 +137,7 @@ export function avisoDasObras(d: Pick<AnoResumo, "ano" | "pago_ate" | "obras_for
 const dias = (de: string, ate: string): number => (Date.parse(ate) - Date.parse(de)) / 86_400_000;
 
 /**
- * O valor atual soma mais de uma vigência? Só quando as datas mostram a
+ * O valor atualizado soma mais de uma vigência? Só quando as datas mostram a
  * prorrogação e o valor cresceu junto com o prazo. Em obra o prazo maior não
  * repete o serviço, então a frase não vale.
  */
@@ -142,6 +148,52 @@ export function somaVariosAnos(d: Pick<Ficha, "tipo" | "inicio" | "fim" | "fim_a
   const agora = dias(d.inicio, d.fim_atual);
   if (antes <= 0 || agora - antes < 180 || agora < 700) return false;
   return d.valor_atual / d.valor_original - 1 >= (agora / antes - 1) / 2;
+}
+
+const DIA = 86_400_000;
+
+/** "5 anos", "1 ano e 3 meses", "45 dias": o tempo entre duas datas, contando as duas. */
+export function duracao(inicio: string, fim: string): string {
+  const de = new Date(`${inicio}T00:00:00Z`);
+  const ultimo = Date.parse(`${fim}T00:00:00Z`);
+  if (Number.isNaN(de.getTime()) || Number.isNaN(ultimo) || ultimo < de.getTime()) return "";
+  const medir = (ate: Date): [meses: number, dias: number] => {
+    let meses = (ate.getUTCFullYear() - de.getUTCFullYear()) * 12 + ate.getUTCMonth() - de.getUTCMonth();
+    if (ate.getUTCDate() < de.getUTCDate()) meses -= 1;
+    const inteiro = new Date(de);
+    inteiro.setUTCMonth(inteiro.getUTCMonth() + meses);
+    return [meses, Math.round((ate.getTime() - inteiro.getTime()) / DIA)];
+  };
+  // De 06/05 a 06/05 do ano seguinte é um ano, e não um ano e um dia.
+  const exato = medir(new Date(ultimo));
+  const [meses, sobra] = exato[0] > 0 && exato[1] === 0 ? exato : medir(new Date(ultimo + DIA));
+  if (meses === 0) return contar(sobra, "dia", "dias");
+  const partes = [
+    meses >= 12 && contar(Math.floor(meses / 12), "ano", "anos"),
+    meses % 12 > 0 && contar(meses % 12, "mês", "meses"),
+    sobra > 0 && contar(sobra, "dia", "dias"),
+  ].filter((p) => p !== false);
+  return new Intl.ListFormat("pt-BR").format(partes);
+}
+
+/** "5 anos, de 01/02/2026 a 31/01/2031"; vazio quando o prazo não foi confirmado. */
+export function vigencia(d: Pick<Ficha, "inicio" | "fim_na_assinatura">): string {
+  const tempo = d.inicio && d.fim_na_assinatura ? duracao(d.inicio, d.fim_na_assinatura) : "";
+  return tempo === "" ? "" : `${tempo}, de ${data(d.inicio)} a ${data(d.fim_na_assinatura)}`;
+}
+
+export const CONTA_DO_SITE = "É uma conta do site, não um dado oficial nem o gasto de um ano.";
+
+/** Contratos que entram inteiros no equivalente a 12 meses. */
+export function semPrazo(b: Pick<BensServicos, "prazo_nao_confirmado">): string {
+  const n = b.prazo_nao_confirmado;
+  return n === 0 ? "" : `${contar(n, "contrato está", "contratos estão")} com prazo não confirmado e ${n === 1 ? "entra" : "entram"} com o valor inteiro.`;
+}
+
+/** O original publicado só aparece nesta frase, para não ser lido como o valor do contrato. */
+export function publicadoComAlteracoes(d: Pick<Ficha, "leitura" | "valor_original">): string {
+  if (d.leitura?.tipo !== "assinatura" || d.valor_original === null) return "";
+  return `O Portal da Transparência publica ${reaisExatos(d.valor_original)} como valor original, mas esse número já inclui alterações feitas depois da assinatura.`;
 }
 
 /** De onde veio o ramo de um contrato (spec 056). */

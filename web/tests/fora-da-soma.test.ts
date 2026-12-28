@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Contrato } from "../src/tipos.ts";
-import { foraDaSoma, MOTIVOS, naAssinatura, naSoma } from "../src/partes/contratos.ts";
+import { foraDaSoma, MOTIVOS, naSoma } from "../src/partes/contratos.ts";
 
 test("o endereço da aba leva só os filtros preenchidos", () => {
   assert.equal(foraDaSoma(), "/contratos?aba=fora-da-soma");
@@ -13,11 +13,9 @@ test("nenhum motivo usa palavra que sugira irregularidade", () => {
   assert.doesNotMatch(Object.values(MOTIVOS).join(" "), /anomalia|quarentena|suspeit/i);
 });
 
-test("o valor na soma só aparece quando conta e difere do publicado", () => {
-  const c = { valor_original: 100, valor_na_soma: 60 } as Contrato;
+test("o valor na soma só aparece quando conta e difere do valor na assinatura", () => {
+  const c = { valor_original: 900, valor_na_assinatura: 100, valor_na_soma: 60 } as Contrato;
   assert.equal(naSoma(c), 60);
   assert.equal(naSoma({ ...c, valor_na_soma: 100 }), null);
-  assert.equal(naAssinatura({ ...c, origem_valor: "final" }), 100);
-  assert.equal(naAssinatura({ ...c, origem_valor: "assinatura" }), 60);
   assert.equal(naSoma({ ...c, fora_das_somas: { codigo: "em_dobro", texto: "" } }), null);
 });
