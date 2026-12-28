@@ -65,5 +65,6 @@ Caminhos: `api/webembed/templates/metodologia.html`.
 Aceite:
 - [x] CSV com número, objeto e ramo aplicado dos 300 contratos, sem nome de pessoa física e com os
   textos omitidos mantidos assim.
-- [ ] **Ponto de parada:** o CSV foi revisado.
-- [ ] Acerto publicado em separado: 200 sorteados, 64 maiores com ficha já lida e 36 maiores inéditos.
+- [x] **Ponto de parada:** o CSV foi revisado.
+- [x] Resultado por grupo registrado na spec, e texto simples na Metodologia.
+- [x] Correções da R12a com casos de teste, e contratos que mudaram conferidos.

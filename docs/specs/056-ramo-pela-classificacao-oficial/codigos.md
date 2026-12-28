@@ -10,12 +10,13 @@ Tabela revisada e aprovada em 28/12/2026, com os 157 códigos lidos. O modelo
 - **Não mudam:** contratos que ficam no mesmo ramo com a regra nova.
 
 Contratos e valor são os que contam na soma. Os dois percentuais deixam de fora os 200 contratos
-sorteados e os 36 inéditos da medição. Os nomes estão como na fonte. O asterisco marca os 8 códigos que
+sorteados e os 36 inéditos da medição. Os nomes estão como na fonte. Os percentuais do 161 são de antes da
+segunda revisão, que também criou as correções de texto descritas na spec (R12a). O asterisco marca os 8 códigos que
 mudaram em relação ao rascunho. Os percentuais do 940 são de antes de ele passar a amplo.
 
 | Código | Nome na fonte | Tipo | Ramo da tabela | Ramos que o texto pode escolher | Contratos | R$ milhões | No ramo hoje | Não mudam |
 |---|---|---|---|---|---:|---:|---:|---:|
-| 161* | Prestação de Serviços Terceirizados | Amplo | Serviços terceirizados | Limpeza e higiene, Segurança pública, Saúde e medicamentos, Alimentação, Transporte e logística, Veículos e manutenção, Combustíveis e energia | 3.690 | 6.190,59 | 0% | 64% |
+| 161* | Prestação de Serviços Terceirizados | Amplo | Serviços terceirizados | Limpeza e higiene, Segurança pública, Saúde e medicamentos, Alimentação, Transporte e logística, Veículos e manutenção, Combustíveis e energia, Manutenção e suporte de software, Desenvolvimento de software, Meio ambiente e recursos hídricos, Agropecuária | 3.690 | 6.190,59 | 0% | 64% |
 | 187 | Gêneros Alimentícios | Específico | Alimentação | — | 4.877 | 3.302,29 | 91% | 91% |
 | 164 | Serviços de Refeições | Específico | Alimentação | — | 1.797 | 1.733,96 | 99% | 99% |
 | 184* | Serviços de Desenvolvimento e Manutenção de Software | Amplo | Desenvolvimento de software | Manutenção e suporte de software, Licenças de software, Equipamentos e outros serviços de TI, Saúde e medicamentos | 605 | 1.471,95 | 23% | 84% |

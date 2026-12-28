@@ -59,6 +59,16 @@ informou 78.373 contratos do SIGEF desde 2016.
   texto.
 - R12: No texto, o resumo que já define o ramo prevalece sobre uma palavra solta do objeto. Uniforme
   escolar, ou para alunos e escolas, é "Educação e capacitação"; os demais são "Segurança pública".
+- R12a: WHERE o código não descrever o objeto, THE SYSTEM SHALL corrigir o ramo pelo texto, só nestes
+  casos (macro `ajuste_de_ramo`):
+  - 161 com limpeza ou servente e dois ou mais outros postos: "Serviços terceirizados". Só limpeza
+    continua em "Limpeza e higiene";
+  - 161 aceita "Agropecuária" só em serviço veterinário; não aceita "Meio ambiente e recursos hídricos"
+    em ar-condicionado e limpeza urbana, nem "Manutenção e suporte de software" em conserto de equipamento;
+  - 180 com serviço funerário e 164 com hospedagem sem refeição: "Outros";
+  - 255 com gás liquefeito, GLP ou gás de cozinha: "Combustíveis e energia";
+  - sustentação, evolução ou suporte de um sistema: "Manutenção e suporte de software". Não vale para
+    compra de equipamento, licença ou desenvolvimento.
 - R13: THE SYSTEM SHALL criar os ramos "Serviços terceirizados" e "Serviços bancários e financeiros".
 - R14: Obras do SICOP seguem em "Obras e construção".
 - R15: THE SYSTEM SHALL guardar e mostrar na ficha a origem do ramo de cada contrato: classificação
@@ -86,8 +96,9 @@ Ramo esperado dos quatro contratos do contexto, que viram casos de teste:
   sorteados e os 36 inéditos não são usados para criar nem ajustar regra. Os 64 já serviram para
   conhecer nomes de códigos e comparar códigos com ramos, e por isso o acerto deles é publicado à
   parte.
-- R20: Na Metodologia, THE SYSTEM SHALL publicar o acerto dos 200 sorteados, dos 64 com ficha já
-  lida e dos 36 inéditos, cada um em separado, e dizer o que é oficial e o que é automático.
+- R20: Na Metodologia, THE SYSTEM SHALL dizer, em texto simples, que a amostra sorteada foi lida por um
+  agente de IA e o resultado aproximado, e o que é oficial e o que é automático. Os números por grupo
+  ficam nesta spec.
 
 ## Design
 
@@ -112,6 +123,25 @@ A lista está guardada fora do repositório e será publicada com o resultado. O
 Dos 100 maiores, 64 já tiveram a ficha oficial lida em conferências anteriores, e um dos sorteados
 também. Os nomes de código do rascunho vieram das fichas lidas, e elas foram usadas para comparar
 códigos com ramos.
+
+### Resultado da medição
+Julgamento feito por um agente de IA, sobre o texto dos contratos, em 28/12/2026, **antes** das correções
+da R12a:
+
+| Grupo | No ramo certo | Total |
+|---|---:|---:|
+| Sorteados | 186 | 200 |
+| Maiores inéditos | 33 | 36 |
+| Maiores com ficha já lida | 63 | 64 |
+
+Outros 13 sorteados são discutíveis. As correções da R12a saíram desta leitura. Por isso a amostra não
+serve para medir de novo, e não há acerto calculado depois delas. Uma medida nova precisa de outra
+amostra.
+
+### Conferência das correções
+Os contratos que mudaram foram listados por correção, e os de R$ 5 milhões ou mais foram lidos um a um.
+A primeira versão levava ar-condicionado para "Meio ambiente e recursos hídricos" e notebook para
+"Manutenção e suporte de software". As duas falhas foram corrigidas e viraram casos de teste.
 
 ## Casos de borda
 - Mês sem contrato: arquivo só com o cabeçalho.

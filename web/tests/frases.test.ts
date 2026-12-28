@@ -85,7 +85,7 @@ test("a ficha diz de onde veio o ramo", () => {
   const classificacao = { codigo: "161", nome: "Prestação de Serviços Terceirizados" };
   assert.equal(origemDoRamo({ ramo_origem: "oficial", classificacao }), "Classificação do Estado: Prestação de Serviços Terceirizados");
   assert.equal(origemDoRamo({ ramo_origem: "oficial_e_texto", classificacao }),
-    "Classificação do Estado: Prestação de Serviços Terceirizados. Ela é ampla, e o texto do contrato definiu o ramo");
+    "Classificação do Estado: Prestação de Serviços Terceirizados. O texto do contrato também foi usado para definir o ramo");
   assert.equal(origemDoRamo({ ramo_origem: "texto" }), "Classificação automática pelo texto do contrato");
   assert.equal(origemDoRamo({ ramo_origem: "obra" }), "Registro do sistema de obras do Estado");
 });

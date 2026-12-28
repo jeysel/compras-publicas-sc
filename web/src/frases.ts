@@ -149,7 +149,7 @@ export function origemDoRamo(d: Pick<Ficha, "ramo_origem" | "classificacao">): s
   const oficial = `Classificação do Estado: ${d.classificacao?.nome ?? ""}`;
   switch (d.ramo_origem) {
     case "oficial": return oficial;
-    case "oficial_e_texto": return `${oficial}. Ela é ampla, e o texto do contrato definiu o ramo`;
+    case "oficial_e_texto": return `${oficial}. O texto do contrato também foi usado para definir o ramo`;
     case "obra": return "Registro do sistema de obras do Estado";
     case "texto": return "Classificação automática pelo texto do contrato";
   }

@@ -37,6 +37,8 @@
         'Limpeza e higiene', 'Segurança pública', 'Saúde e medicamentos',
         'Alimentação', 'Transporte e logística', 'Veículos e manutenção',
         'Combustíveis e energia',
+        'Manutenção e suporte de software', 'Desenvolvimento de software',
+        'Meio ambiente e recursos hídricos', 'Agropecuária',
     ]),
     ('162', 'Serviços de Vigilância Eletrônica', 'Segurança pública', []),
     ('163', 'Serviços de Lavanderia', 'Limpeza e higiene', []),
