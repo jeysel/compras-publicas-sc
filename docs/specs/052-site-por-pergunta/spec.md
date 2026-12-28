@@ -4,7 +4,7 @@
 [x] Nova feature  [x] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 As 7 páginas viram 4 páginas de dados, mais Metodologia e Como foi feito, sobre as
