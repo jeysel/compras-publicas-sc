@@ -793,6 +793,10 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 	if strings.TrimSpace(*destinoDB) != "" {
 		cfg.DBName = strings.TrimSpace(*destinoDB)
 	}
+	if !*producao && !mensal.EhHostLocal(cfg.Host) {
+		fmt.Fprintf(stderr, "ERRO: o destino não é local (host: %q), mas --producao não foi informado. Informe --producao e --site-url para aplicar em destino remoto.\n", cfg.Host)
+		return 1
+	}
 
 	alvoLabel := fmt.Sprintf("DESTINO: cópia local (banco %s)", cfg.DBName)
 	if *producao {

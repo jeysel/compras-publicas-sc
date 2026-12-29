@@ -81,3 +81,31 @@ func TestInicializarAcervoELimparExecucoes(t *testing.T) {
 		t.Fatal("2026-12-01 deveria permanecer")
 	}
 }
+
+func TestAplicarRecusaDestinoNaoLocalSemProducao(t *testing.T) {
+	base := t.TempDir()
+	raiz := filepath.Join(base, "raiz")
+	pasta := filepath.Join(raiz, "2026-12-29")
+	if err := os.MkdirAll(pasta, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(raiz, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := mensal.SalvarEstado(pasta, mensal.EstadoExecucao{ID: "2026-12-29", Etapa: "preparado"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := mensal.SalvarManifestoPreparar(pasta, mensal.ManifestoPreparar{ExecucaoID: "2026-12-29"}); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("POSTGRES_HOST", "db.remoto.exemplo")
+	var out, errBuf bytes.Buffer
+	code := run([]string{"aplicar", "--raiz", raiz, "--pasta", pasta}, strings.NewReader(""), &out, &errBuf)
+	if code == 0 {
+		t.Fatal("esperava recusa para destino não local sem --producao")
+	}
+	if !strings.Contains(errBuf.String(), "--producao") {
+		t.Fatalf("esperava mensagem mencionando --producao, obteve: %s", errBuf.String())
+	}
+}
