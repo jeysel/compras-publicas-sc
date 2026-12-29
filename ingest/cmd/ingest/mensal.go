@@ -1285,6 +1285,72 @@ func runDecidirUnidade(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+func runInicializarAcervo(args []string, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("inicializar-acervo", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
+	origemFlag := fs.String("origem", "", "Pasta de origem cujos arquivos serão copiados para o acervo")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	if strings.TrimSpace(*origemFlag) == "" {
+		fmt.Fprintln(stderr, "ERRO: informe --origem <pasta>")
+		return 1
+	}
+	raiz, err := mensal.ValidarRaiz(*raizFlag)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	acervoDir := filepath.Join(raiz, "acervo")
+	n, err := mensal.InicializarAcervo(*origemFlag, acervoDir)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao inicializar acervo: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Acervo inicializado em %s: %d arquivo(s) copiado(s) com SHA-256 conferido.\n", acervoDir, n)
+	return 0
+}
+
+func runLimparExecucoes(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
+	fs := flag.NewFlagSet("limpar-execucoes", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+	raiz, err := mensal.ValidarRaiz(*raizFlag)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	antigas, err := mensal.ListarExecucoesAntigas(raiz)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao listar execuções antigas: %v\n", err)
+		return 1
+	}
+	if len(antigas) == 0 {
+		fmt.Fprintln(stdout, "Nenhuma execução antiga para limpar (as duas últimas concluídas ficam).")
+		return 0
+	}
+	fmt.Fprintln(stdout, "Execuções antigas candidatas à remoção (as duas últimas concluídas ficam):")
+	for _, nome := range antigas {
+		fmt.Fprintf(stdout, "  - %s\n", nome)
+	}
+	fmt.Fprint(stdout, `Digite "sim" para apagar estas execuções antigas: `)
+	if !lerConfirmacaoSim(stdin) {
+		fmt.Fprintln(stdout, "Limpeza cancelada. Nada foi apagado.")
+		return 0
+	}
+	removidas, err := mensal.LimparExecucoesAntigas(raiz, true)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao apagar execuções antigas: %v\n", err)
+		return 1
+	}
+	fmt.Fprintf(stdout, "Removida(s) %d execução(ões) antiga(s): %s\n", len(removidas), strings.Join(removidas, ", "))
+	return 0
+}
+
 // --- Helpers internos ---
 
 func lerConfirmacaoSim(r io.Reader) bool {

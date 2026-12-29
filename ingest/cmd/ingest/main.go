@@ -55,6 +55,10 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runRegistrarConferencia(args[1:], stdout, stderr)
 	case "decidir-unidade":
 		return runDecidirUnidade(args[1:], stdout, stderr)
+	case "inicializar-acervo":
+		return runInicializarAcervo(args[1:], stdout, stderr)
+	case "limpar-execucoes":
+		return runLimparExecucoes(args[1:], stdin, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "subcomando desconhecido: %q\n\n", args[0])
 		printUsage(stderr)
@@ -104,6 +108,12 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  decidir-unidade --origem <ug> --destino <ug> --decisao sim|nao|depois [--contratos N] [--periodo <p>] [--prova <txt>]")
 	fmt.Fprintln(w, "      Guarda a decisão sobre um par candidato de unidades sucessoras (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  inicializar-acervo --raiz <pasta> --origem <pasta>")
+	fmt.Fprintln(w, "      Copia os arquivos iniciais para <raiz>/acervo conferindo SHA-256 e mantendo os originais (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  limpar-execucoes --raiz <pasta>")
+	fmt.Fprintln(w, "      Lista execuções concluídas além das duas últimas e apaga somente após confirmação \"sim\" (spec 057).")
 }
 
 func runGenSeed(args []string, stdout, stderr io.Writer, logger *slog.Logger) int {
