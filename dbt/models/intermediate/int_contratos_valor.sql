@@ -227,9 +227,35 @@ finais as (
     from pares_{{ rodada }}
     {%- endfor %}
 
+),
+
+cadeias_valor as (
+
+    select distinct on (mudanca.cod_unidade_destino_final, mudanca.nu_contrato_destino_final)
+        mudanca.cod_unidade_destino_final as cod_unidade_gestora,
+        mudanca.cod_gestao_destino as cod_gestao,
+        mudanca.nu_contrato_destino_final as nu_contrato,
+        mudanca.vl_cadeia as vl_conta,
+        'assinatura'::text as origem_valor,
+        mudanca.origem_valor_cadeia as sinal,
+        mudanca.nu_contrato_primeiro as nu_contrato_seguinte
+    from {{ ref('int_contratos_mudanca_unidade') }} as mudanca
+    where
+        mudanca.caso = 'cadeia_mesma_data'
+        and mudanca.cod_unidade_destino = mudanca.cod_unidade_destino_final
+        and mudanca.nu_contrato_destino = mudanca.nu_contrato_destino_final
+    order by
+        mudanca.cod_unidade_destino_final asc,
+        mudanca.nu_contrato_destino_final asc
+
 )
 
-select * from finais
+select finais.*
+from finais
+left join cadeias_valor as cv
+    on finais.cod_unidade_gestora = cv.cod_unidade_gestora
+    and finais.nu_contrato = cv.nu_contrato
+where cv.nu_contrato is null
 
 union all
 
@@ -254,6 +280,10 @@ where
     mudanca.caso = 'saldo_transferido'
     and finais.nu_contrato is null
     and conf.nu_contrato is null
+
+union all
+
+select * from cadeias_valor
 
 union all
 
@@ -296,7 +326,14 @@ left join finais
     on conferencia.cod_unidade_gestora = finais.cod_unidade_gestora
     and conferencia.cod_gestao is not distinct from finais.cod_gestao
     and conferencia.nu_contrato = finais.nu_contrato
-where conferencia.tipo in ('assinatura', 'assinatura_sem_final') and finais.nu_contrato is null
+left join {{ ref('int_contratos_mudanca_unidade') }} as cadeia
+    on conferencia.cod_unidade_gestora = cadeia.cod_unidade_destino_final
+    and conferencia.nu_contrato = cadeia.nu_contrato_destino_final
+    and cadeia.caso = 'cadeia_mesma_data'
+where
+    conferencia.tipo in ('assinatura', 'assinatura_sem_final')
+    and finais.nu_contrato is null
+    and cadeia.nu_contrato_destino_final is null
 
 union all
 
@@ -313,7 +350,12 @@ left join finais
     on conferencia.cod_unidade_gestora = finais.cod_unidade_gestora
     and conferencia.cod_gestao is not distinct from finais.cod_gestao
     and conferencia.nu_contrato = finais.nu_contrato
+left join {{ ref('int_contratos_mudanca_unidade') }} as cadeia
+    on conferencia.cod_unidade_gestora = cadeia.cod_unidade_destino_final
+    and conferencia.nu_contrato = cadeia.nu_contrato_destino_final
+    and cadeia.caso = 'cadeia_mesma_data'
 where
     conferencia.tipo in ('original', 'original_sem_final', 'original_alterado', 'alteracao_unica')
     and conferencia.fl_mudou_original
     and finais.nu_contrato is null
+    and cadeia.nu_contrato_destino_final is null

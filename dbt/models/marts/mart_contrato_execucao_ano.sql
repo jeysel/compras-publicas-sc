@@ -30,7 +30,7 @@ with documentos as (
     left join {{ ref('int_contratos_mudanca_unidade') }} as mudanca
         on coalesce(repetidos.cod_unidade_gestora_sicop, ligacao.cod_ug_contrato) = mudanca.cod_unidade_origem
         and coalesce(repetidos.nu_contrato_sicop, ligacao.nu_contrato) = mudanca.nu_contrato_origem
-        and mudanca.caso = 'repetido'
+        and mudanca.caso in ('repetido', 'cadeia_mesma_data')
     where ligacao.fl_ligado
 
 )

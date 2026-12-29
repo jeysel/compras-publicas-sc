@@ -72,9 +72,12 @@ case
     when
         {{ codigo }} = '184'
         and {{ texto }} !~ '\m{{ bloqueio_184 }}\M'
-        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
         and {{ texto }} ~ '\m{{ sistema }}\M'
-        and {{ texto }} ~ '\m(?:manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva)|sustentacao|suporte tecnico|operacao assistida|evolucao)\M'
+        and {{ texto }} ~ '\m(?:manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva)|sustentacao|suporte(?: tecnico| aos? usuarios?| e manutencao| continuado)|operacao assistida|evolucao)\M'
+        and (
+            {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+            or {{ texto }} ~ '\msistema de atendimento multicanal para suporte aos? usuarios?\M'
+        )
         then 'Manutenção e suporte de software'
     when
         {{ codigo }} = '184'

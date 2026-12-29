@@ -245,6 +245,7 @@ type Ficha struct {
 	OrigemUnidade       *OrigemUnidade       `json:"origem_unidade,omitempty" doc:"Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão"`
 	AvisoPagamento      string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
 	AvisoCadastroTardio string               `json:"aviso_cadastro_tardio,omitempty" doc:"Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original"`
+	OrigemValorCadeia   string               `json:"origem_valor_cadeia,omitempty" enum:"primeiro_cadastro,maior_cadastro" doc:"Quando o contrato veio de outra unidade com a mesma data de assinatura e o mesmo documento, indica se o valor vem do primeiro cadastro ou do maior"`
 }
 
 type TotalLista struct {

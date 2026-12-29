@@ -34,6 +34,17 @@ EXCLUIR_CHAVES = {
     ("520002", "2017CT014356"),
     # Fora da soma (saldo transferido de 520001/2024CT000746)
     ("520087", "2026CT001965"),
+    # Cadeias com mesma data e mesmo documento: fora da soma, exceção 25% (frase própria)
+    # ou valor vindo do primeiro cadastro que não está na lista do aviso
+    ("160020", "2022CT000544"),
+    ("160020", "2022CT000712"),
+    ("160020", "2022CT000743"),
+    ("270021", "2023CT001028"),
+    ("270033", "2022CT000336"),
+    ("350091", "2024CT000214"),
+    ("410009", "2020CT000596"),
+    ("410070", "2024CT000963"),
+    ("530001", "2019CT004478"),
 }
 
 

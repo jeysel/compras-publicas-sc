@@ -37,6 +37,7 @@ where
     fichas.tipo = 'assinatura'
     and fichas.alteracoes is not null
     and fichas.conta is distinct from 'documento'
+    and contratos.origem_valor_cadeia is null
     and conferencia.tipo = 'assinatura'
     and conferencia.vl_conta = fichas.vl_assinatura
 
@@ -68,6 +69,7 @@ where
     fichas.tipo in ('prazo', 'alteracoes')
     and fichas.alteracoes is not null
     and fichas.conta is distinct from 'documento'
+    and contratos.origem_valor_cadeia is null
     and contratos.tipo_instrumento <> 'ata'
     and contratos.origem_valor <> 'empenhado'
     and coalesce(conferencia.tipo, '') not in (

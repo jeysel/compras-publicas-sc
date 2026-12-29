@@ -436,7 +436,8 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(to_char(c.dt_fim_assinatura, 'YYYY-MM-DD'), ''),
     case when c.vl_equivalente < c.vl_conta and not c.fl_valor_suspeito then c.vl_equivalente end::float8, `+novaLei+`,
     c.cod_unidade_gestora, c.ano_assinatura,
-    coalesce(orig_ug.nu_contrato, ''), coalesce(orig_ug.nm_orgao, ''), coalesce(orig_ug.slug_orgao, ''), coalesce(orig_ug.slug_contrato, '')
+    coalesce(orig_ug.cod_unidade_gestora, ''), coalesce(orig_ug.nu_contrato, ''), coalesce(orig_ug.nm_orgao, ''), coalesce(orig_ug.slug_orgao, ''), coalesce(orig_ug.slug_contrato, ''),
+    coalesce(c.origem_valor_cadeia, '')
 from marts.mart_contrato as c`+juntasContrato+`
 left join marts.mart_contrato as orig_ug
     on orig_ug.cod_unidade_gestora = c.cod_unidade_gestora_origem
@@ -453,13 +454,13 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		f := Ficha{Corte: corte}
 		var lido Leitura
 		var oficial Classificacao
-		var codUG, origNum, origOrgao, origSlugOrgao, origSlugContrato string
+		var codUG, origUG, origNum, origOrgao, origSlugOrgao, origSlugContrato string
 		var anoAss int
 		c, detalhe, err := lerContratoCom(row,
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
 			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data,
 			&f.FimAssinatura, &f.Equivalente, &f.NovaLei,
-			&codUG, &anoAss, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato)
+			&codUG, &anoAss, &origUG, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato, &f.OrigemValorCadeia)
 		if err != nil {
 			return f, err
 		}
@@ -482,7 +483,14 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		}
 		f.AvisoPagamento = avisoPagamentoContrato(codUG, anoAss)
 		if f.Fora == nil {
-			f.AvisoCadastroTardio = avisoCadastroTardio(codUG, f.Numero)
+			switch f.OrigemValorCadeia {
+			case "maior_cadastro":
+				f.AvisoCadastroTardio = ""
+			case "primeiro_cadastro":
+				f.AvisoCadastroTardio = avisoCadastroTardio(origUG, origNum)
+			default:
+				f.AvisoCadastroTardio = avisoCadastroTardio(codUG, f.Numero)
+			}
 		}
 		return f, nil
 	})

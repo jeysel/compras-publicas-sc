@@ -27,7 +27,7 @@
 
 {% set rodadas = 4 %}
 
-with sucessoras_diretas as (
+with recursive sucessoras_diretas as (
 
     select
         cod_unidade_origem,
@@ -140,6 +140,23 @@ candidatos as materialized (
         orig.dt_fim as dt_fim_origem,
         dest.vl_assinatura as vl_assinatura_destino,
         dest.dt_inicio as dt_inicio_destino,
+        orig.dt_assinatura = dest.dt_assinatura as fl_mesma_data,
+        (
+            (
+                orig.sistema_origem = 'SICOP'
+                and dest.sistema_origem = 'SICOP'
+                and orig.nu_contrato = dest.nu_contrato
+            )
+            or (
+                orig.numero_documento is not null
+                and orig.numero_documento = dest.numero_documento
+                and (
+                    orig.ano_documento = dest.ano_documento
+                    or orig.ano_documento is null
+                    or dest.ano_documento is null
+                )
+            )
+        ) as fl_mesmo_doc,
         case
             when orig.vl_assinatura > 0 and dest.vl_assinatura > 0
                 then abs(dest.vl_assinatura - orig.vl_assinatura) / greatest(dest.vl_assinatura, orig.vl_assinatura)
@@ -256,6 +273,8 @@ classificados as (
         vl_assinatura_origem,
         vl_atual_origem,
         vl_assinatura_destino,
+        fl_mesma_data,
+        fl_mesmo_doc,
         case
             when ano_origem <> ano_destino then 'anos_diferentes'
             when dif_relativa <= 0.01 then 'repetido'
@@ -276,24 +295,115 @@ classificados as (
 
 ),
 
--- Resolve cadeias de 3+ unidades (A -> B -> C): se B também é repetido em C,
--- o destino final de A para soma de pagamentos e link é C.
-cadeia_1 as (
+-- Arestas que podem formar cadeia: repetido, saldo_transferido e pares
+-- renovacao/duvida com mesma data de assinatura e mesmo documento.
+arestas_cadeia as (
 
     select
-        c.*,
-        coalesce(p2.cod_unidade_destino, c.cod_unidade_destino) as cod_unidade_destino_final,
-        coalesce(p2.nu_contrato_destino, c.nu_contrato_destino) as nu_contrato_destino_final
-    from classificados as c
-    left join classificados as p2
-        on c.caso = 'repetido'
-        and p2.caso = 'repetido'
-        and c.cod_unidade_destino = p2.cod_unidade_origem
-        and c.nu_contrato_destino = p2.nu_contrato_origem
+        *,
+        caso in ('renovacao', 'duvida') and fl_mesma_data and fl_mesmo_doc as fl_regra_mesma_data
+    from classificados
+    where
+        caso in ('repetido', 'saldo_transferido')
+        or (caso in ('renovacao', 'duvida') and fl_mesma_data and fl_mesmo_doc)
 
 ),
 
-cadeia_2 as (
+-- Resolve cada cadeia da origem (sem entrada) até o destino final (sem saída).
+trilha as (
+
+    select
+        a.cod_unidade_origem as cod_unidade_primeiro,
+        a.nu_contrato_origem as nu_contrato_primeiro,
+        a.vl_assinatura_origem as vl_primeiro,
+        a.cod_unidade_origem as cod_unidade_no,
+        a.nu_contrato_origem as nu_contrato_no,
+        a.vl_assinatura_origem as vl_no,
+        0 as passo,
+        false as fl_tem_regra_mesma_data
+    from arestas_cadeia as a
+    where not exists (
+        select 1
+        from arestas_cadeia as prev
+        where
+            prev.cod_unidade_destino = a.cod_unidade_origem
+            and prev.nu_contrato_destino = a.nu_contrato_origem
+    )
+
+    union all
+
+    select
+        t.cod_unidade_primeiro,
+        t.nu_contrato_primeiro,
+        t.vl_primeiro,
+        a.cod_unidade_destino as cod_unidade_no,
+        a.nu_contrato_destino as nu_contrato_no,
+        a.vl_assinatura_destino as vl_no,
+        t.passo + 1 as passo,
+        t.fl_tem_regra_mesma_data or a.fl_regra_mesma_data as fl_tem_regra_mesma_data
+    from trilha as t
+    inner join arestas_cadeia as a
+        on t.cod_unidade_no = a.cod_unidade_origem
+        and t.nu_contrato_no = a.nu_contrato_origem
+    where t.passo < 10
+
+),
+
+resumo_cadeia as (
+
+    select
+        t.cod_unidade_primeiro,
+        t.nu_contrato_primeiro,
+        t.vl_primeiro,
+        bool_or(t.fl_tem_regra_mesma_data) as fl_cadeia_mesma_data,
+        max(t.vl_no) as vl_maior_cadeia,
+        (array_agg(t.cod_unidade_no order by t.passo desc))[1] as cod_unidade_fim,
+        (array_agg(t.nu_contrato_no order by t.passo desc))[1] as nu_contrato_fim,
+        (array_agg(t.cod_unidade_no order by t.vl_no desc, t.passo asc))[1] as cod_unidade_maior,
+        (array_agg(t.nu_contrato_no order by t.vl_no desc, t.passo asc))[1] as nu_contrato_maior
+    from trilha as t
+    group by t.cod_unidade_primeiro, t.nu_contrato_primeiro, t.vl_primeiro
+
+),
+
+no_para_cadeia as (
+
+    select
+        t.cod_unidade_no,
+        t.nu_contrato_no,
+        r.cod_unidade_primeiro,
+        r.nu_contrato_primeiro,
+        r.cod_unidade_fim,
+        r.nu_contrato_fim,
+        r.fl_cadeia_mesma_data,
+        case
+            when not r.fl_cadeia_mesma_data then null
+            when r.vl_primeiro < 0.25 * r.vl_maior_cadeia then r.cod_unidade_maior
+            else r.cod_unidade_primeiro
+        end as cod_unidade_valor,
+        case
+            when not r.fl_cadeia_mesma_data then null
+            when r.vl_primeiro < 0.25 * r.vl_maior_cadeia then r.nu_contrato_maior
+            else r.nu_contrato_primeiro
+        end as nu_contrato_valor,
+        case
+            when not r.fl_cadeia_mesma_data then null
+            when r.vl_primeiro < 0.25 * r.vl_maior_cadeia then r.vl_maior_cadeia
+            else r.vl_primeiro
+        end as vl_cadeia,
+        case
+            when not r.fl_cadeia_mesma_data then null
+            when r.vl_primeiro < 0.25 * r.vl_maior_cadeia then 'maior_cadastro'
+            else 'primeiro_cadastro'
+        end as origem_valor_cadeia
+    from trilha as t
+    inner join resumo_cadeia as r
+        on t.cod_unidade_primeiro = r.cod_unidade_primeiro
+        and t.nu_contrato_primeiro = r.nu_contrato_primeiro
+
+),
+
+final_cadeia as (
 
     select
         c.cod_unidade_origem,
@@ -302,21 +412,46 @@ cadeia_2 as (
         c.cod_unidade_destino,
         c.cod_gestao_destino,
         c.nu_contrato_destino,
-        coalesce(p3.cod_unidade_destino, c.cod_unidade_destino_final) as cod_unidade_destino_final,
-        coalesce(p3.nu_contrato_destino, c.nu_contrato_destino_final) as nu_contrato_destino_final,
+        case
+            when nc.fl_cadeia_mesma_data then nc.cod_unidade_fim
+            when c.caso = 'repetido' then coalesce(nc.cod_unidade_fim, c.cod_unidade_destino)
+            else c.cod_unidade_destino
+        end as cod_unidade_destino_final,
+        case
+            when nc.fl_cadeia_mesma_data then nc.nu_contrato_fim
+            when c.caso = 'repetido' then coalesce(nc.nu_contrato_fim, c.nu_contrato_destino)
+            else c.nu_contrato_destino
+        end as nu_contrato_destino_final,
         c.dias_entre_assinaturas,
         c.ano_origem,
         c.ano_destino,
         c.vl_assinatura_origem,
         c.vl_atual_origem,
         c.vl_assinatura_destino,
-        c.caso
-    from cadeia_1 as c
-    left join classificados as p3
-        on c.caso = 'repetido'
-        and p3.caso = 'repetido'
-        and c.cod_unidade_destino_final = p3.cod_unidade_origem
-        and c.nu_contrato_destino_final = p3.nu_contrato_origem
+        case
+            when nc.fl_cadeia_mesma_data then 'cadeia_mesma_data'
+            else c.caso
+        end as caso,
+        case
+            when nc.fl_cadeia_mesma_data then nc.cod_unidade_primeiro
+            else c.cod_unidade_origem
+        end as cod_unidade_primeiro,
+        case
+            when nc.fl_cadeia_mesma_data then nc.nu_contrato_primeiro
+            else c.nu_contrato_origem
+        end as nu_contrato_primeiro,
+        nc.cod_unidade_valor,
+        nc.nu_contrato_valor,
+        nc.vl_cadeia::numeric(18, 2) as vl_cadeia,
+        nc.origem_valor_cadeia
+    from classificados as c
+    left join no_para_cadeia as nc
+        on c.cod_unidade_origem = nc.cod_unidade_no
+        and c.nu_contrato_origem = nc.nu_contrato_no
+        and (
+            c.caso in ('repetido', 'saldo_transferido')
+            or (c.caso in ('renovacao', 'duvida') and c.fl_mesma_data and c.fl_mesmo_doc)
+        )
 
 ),
 
@@ -340,7 +475,13 @@ pares_conferidos as (
         novo.vl_assinatura as vl_assinatura_origem,
         novo.vl_atual as vl_atual_origem,
         antigo.vl_assinatura as vl_assinatura_destino,
-        'repetido'::text as caso
+        'repetido'::text as caso,
+        novo.cod_unidade_gestora as cod_unidade_primeiro,
+        novo.nu_contrato as nu_contrato_primeiro,
+        null::varchar as cod_unidade_valor,
+        null::varchar as nu_contrato_valor,
+        null::numeric(18, 2) as vl_cadeia,
+        null::text as origem_valor_cadeia
     from base as novo
     inner join base as antigo
         on novo.cod_unidade_gestora = '520087'
@@ -353,6 +494,6 @@ pares_conferidos as (
 
 )
 
-select * from cadeia_2
+select * from final_cadeia
 union all
 select * from pares_conferidos

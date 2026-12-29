@@ -53,13 +53,18 @@ with veio_de_unidade as (
     select distinct on (cod_unidade_destino_final, nu_contrato_destino_final)
         cod_unidade_destino_final,
         nu_contrato_destino_final,
-        cod_unidade_origem,
-        nu_contrato_origem
+        cod_unidade_primeiro as cod_unidade_origem,
+        nu_contrato_primeiro as nu_contrato_origem,
+        cod_unidade_valor,
+        nu_contrato_valor,
+        vl_cadeia,
+        origem_valor_cadeia
     from {{ ref('int_contratos_mudanca_unidade') }}
-    where caso = 'repetido'
+    where caso in ('repetido', 'cadeia_mesma_data')
     order by
         cod_unidade_destino_final asc,
         nu_contrato_destino_final asc,
+        case when caso = 'cadeia_mesma_data' then 0 else 1 end asc,
         cod_unidade_origem desc,
         nu_contrato_origem desc
 
@@ -77,6 +82,12 @@ contratos as (
         mudou_para.nu_contrato_destino_final,
         veio_de.cod_unidade_origem as cod_unidade_origem_mudanca,
         veio_de.nu_contrato_origem as nu_contrato_origem_mudanca,
+        veio_de.vl_cadeia,
+        veio_de.origem_valor_cadeia,
+        stg_valor.dt_inicio as dt_inicio_valor_cadeia,
+        stg_valor.dt_fim as dt_fim_valor_cadeia,
+        ficha_valor.nu_contrato is not null as fl_ficha_valor_cadeia,
+        ficha_valor.dt_fim_assinatura as dt_fim_lido_valor_cadeia,
         grupo.cod_grupo,
         valor.vl_conta as vl_conta_conferido,
         coalesce(valor.origem_valor, 'original') as origem_valor,
@@ -104,10 +115,18 @@ contratos as (
     left join {{ ref('int_contratos_mudanca_unidade') }} as mudou_para
         on stg.cod_unidade_gestora = mudou_para.cod_unidade_origem
         and stg.nu_contrato = mudou_para.nu_contrato_origem
-        and mudou_para.caso = 'repetido'
+        and mudou_para.caso in ('repetido', 'cadeia_mesma_data')
     left join veio_de_unidade as veio_de
         on stg.cod_unidade_gestora = veio_de.cod_unidade_destino_final
         and stg.nu_contrato = veio_de.nu_contrato_destino_final
+    left join {{ ref('stg_contratos') }} as stg_valor
+        on veio_de.cod_unidade_valor = stg_valor.cod_unidade_gestora
+        and veio_de.nu_contrato_valor = stg_valor.nu_contrato
+    left join {{ ref('stg_ficha_assinatura') }} as ficha_valor
+        on stg_valor.cod_unidade_gestora = ficha_valor.cod_unidade_gestora
+        and stg_valor.cod_gestao is not distinct from ficha_valor.cod_gestao
+        and stg_valor.nu_contrato = ficha_valor.nu_contrato
+        and ficha_valor.tipo <> 'alteracoes'
     left join {{ ref('int_contratos_grupo') }} as grupo
         on stg.cod_unidade_gestora = grupo.cod_unidade_gestora
         and stg.cod_gestao is not distinct from grupo.cod_gestao
@@ -165,7 +184,19 @@ com_valores as (
             when contratos.fl_sem_execucao and not contratos.fl_sem_final then 'sem_execucao'
         end as motivo_fora,
         {{ slug('contratos.nu_contrato') }} as slug_numero,
-        case when contratos.fl_ficha_do_prazo then contratos.dt_fim_lido else contratos.dt_fim end as dt_fim_assinatura
+        case
+            when contratos.origem_valor_cadeia is not null then contratos.dt_inicio_valor_cadeia
+            else contratos.dt_inicio
+        end as dt_inicio_prazo,
+        case
+            when contratos.origem_valor_cadeia is not null then
+                case
+                    when contratos.fl_ficha_valor_cadeia then contratos.dt_fim_lido_valor_cadeia
+                    else contratos.dt_fim_valor_cadeia
+                end
+            when contratos.fl_ficha_do_prazo then contratos.dt_fim_lido
+            else contratos.dt_fim
+        end as dt_fim_assinatura
     from contratos
 
 ),
@@ -184,9 +215,9 @@ com_prazo as (
         and ramo.ramo <> 'Obras e construção' as fl_bens_servicos,
         case
             when
-                com_valores.dt_fim_assinatura >= com_valores.dt_inicio
-                and com_valores.dt_fim_assinatura <= com_valores.dt_inicio + interval '50 years'
-                then {{ meses_do_prazo('com_valores.dt_inicio', 'com_valores.dt_fim_assinatura') }}
+                com_valores.dt_fim_assinatura >= com_valores.dt_inicio_prazo
+                and com_valores.dt_fim_assinatura <= com_valores.dt_inicio_prazo + interval '50 years'
+                then {{ meses_do_prazo('com_valores.dt_inicio_prazo', 'com_valores.dt_fim_assinatura') }}
         end as qt_meses
     from com_valores
     inner join {{ ref('int_contratos_ramo') }} as ramo
@@ -301,14 +332,15 @@ select
     contratos.fl_prorrogado,
     case
         when contratos.tipo_instrumento <> 'ata'
-            then coalesce(contratos.vl_assinatura_conferido, contratos.vl_original)
+            then coalesce(contratos.vl_cadeia, contratos.vl_assinatura_conferido, contratos.vl_original)
     end as vl_assinatura,
 
     -- Mudança de unidade gestora (spec 062)
     contratos.cod_unidade_destino_final as cod_unidade_gestora_destino,
     contratos.nu_contrato_destino_final as nu_contrato_destino,
     contratos.cod_unidade_origem_mudanca as cod_unidade_gestora_origem,
-    contratos.nu_contrato_origem_mudanca as nu_contrato_origem
+    contratos.nu_contrato_origem_mudanca as nu_contrato_origem,
+    contratos.origem_valor_cadeia
 from com_prazo as contratos
 inner join {{ ref('int_orgaos') }} as orgaos
     on contratos.cod_unidade_gestora = orgaos.cod_unidade_gestora

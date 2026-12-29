@@ -52,9 +52,16 @@ publicaram quase todos os pagamentos sem número de contrato.
   - **Repetido** (diferença de até 1%): conta só o registro da unidade nova; o antigo vai para "Fora da
     soma" com motivo `mudou_unidade` ("O mesmo contrato continuou em outra unidade") e link para o novo;
     o novo exibe link para o antigo.
-  - **Saldo transferido** (encerrado com saldo e novo entre 80% e 125% do saldo): o antigo conta pelo valor
-    final e o novo pelo próprio valor.
-  - **Renovação** ou **Dúvida** ou **Anos diferentes**: nada muda.
+  - **Cadeia com mesma data de assinatura e mesmo documento**: junta toda a cadeia (incluindo pares
+    `repetido` e `saldo_transferido` ligados a ela). Conta apenas o registro mais novo, pelo valor na
+    assinatura do primeiro cadastro da cadeia (com exceção: se o valor do primeiro cadastro for menor que
+    25% do maior valor na assinatura da cadeia, conta o maior). Os demais registros da cadeia saem da soma
+    com `mudou_unidade`, com links nos dois sentidos e execução reunida no registro que conta. O equivalente
+    a 12 meses usa o prazo do registro que deu o valor; a tabela parcial de alterações não é exibida.
+  - **Saldo transferido isolado** (encerrado com saldo e novo entre 80% e 125% do saldo): o antigo conta
+    pelo valor final e o novo pelo próprio valor.
+  - **Data ou documento diferente** (quando o valor não se repete) ou **Anos diferentes**: ambos continuam
+    contando.
 - R5: IF o registro da unidade nova já estiver fora da soma por outro motivo, THEN o antigo continua contando.
 - R6: Nos casos `repetido`, THE SYSTEM SHALL juntar os pagamentos e os empenhos (por ano) dos dois números
   no registro que conta, sem somar duas vezes.
