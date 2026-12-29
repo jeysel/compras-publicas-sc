@@ -2,38 +2,40 @@
 
 ## Quando NÃO rodar
 - **Entre 20 de dezembro e meados de janeiro:** a contabilidade do Estado está em encerramento/reabertura. A primeira carga do ano é no fim de janeiro.
-- **Com outra execução em andamento:** a trava local e a trava do banco impedem duas cargas simultâneas.
+- **Com outra execução em andamento:** a trava local (`.trava`) e a trava do banco impedem duas cargas simultâneas.
 - **Se o portal retornar 401, 403, 429, 444 ou verificação humana:** o comando para imediatamente sem nova tentativa. Não insista no mesmo dia.
-- **Nunca rode `dbt seed` em base real:** a trava `PERMITE_SEED_CONTRATOS` existe para impedir sobrescrita de `raw.contratos`.
+- **Nunca rode `dbt seed` em base real:** a trava `PERMITE_SEED_CONTRATOS` impede sobrescrita de `raw.contratos`.
 
-## Como rodar
-1. Configure a pasta raiz fora de qualquer repositório git com permissão `0700` (`export ATUALIZACAO_RAIZ=<pasta>`).
-2. Faça o ensaio e gere o resumo sem gravar em produção:
+## Como rodar (dois passos ou um comando)
+1. Configure a pasta raiz fora de qualquer repositório git com permissão `0700` (`export ATUALIZACAO_RAIZ=<pasta>`) e o comando do dbt (`export ATUALIZACAO_DBT_CMD=<script>`).
+2. **Preparar (sempre em cópia local — nunca grava na origem):** baixa/valida o CSV, lê fichas dos originais trocados (`--ler-fichas`) e classificação dos meses novos (`--classificar`), grava na cópia local, roda `dbt run` + `dbt test` e gera o resumo real + CSVs de detalhe sem PII na pasta `AAAA-MM-DD/`:
    ```bash
-   ingest atualizar-mensal --raiz "$ATUALIZACAO_RAIZ" --so-resumo
+   ingest preparar --raiz "$ATUALIZACAO_RAIZ" --origem-db <origem> --copia-db <copia_local> \
+     --dbt-cmd "$ATUALIZACAO_DBT_CMD" --base "$PORTAL_API_BASE" --classificar --ler-fichas
    ```
-   (Para usar um CSV já baixado, passe `--csv <arquivo> --data-download AAAA-MM-DD --periodo-ate AAAA-MM-DD`.)
-3. Leia o resumo inteiro na tela (e na pasta `AAAA-MM-DD/resumo.txt`).
-4. Se estiver tudo certo, execute a atualização completa e digite exatamente `sim` quando pedido (qualquer outra resposta ou Enter vazio cancela sem gravar):
+   (Para usar um CSV já baixado, passe `--csv <arquivo> --data-download AAAA-MM-DD --periodo-ate AAAA-MM-DD`; para documentos, `--docs-manifesto <manifesto.json>`.)
+3. Leia `AAAA-MM-DD/resumo.txt` inteiro e os CSVs de detalhe (`detalhes-originais.csv`, `detalhes-regras.csv`, `detalhes-reconferir.csv`, `detalhes-duvidas.csv`).
+4. **Aplicar (após revisar o resumo):** confere os hashes dos arquivos e a impressão digital do banco de destino, exibe o resumo e exige `sim` exato (qualquer outra resposta ou Enter vazio cancela sem gravar). Faz backup testado (`pg_dump` + SHA-256 + `pg_restore --list`), guarda `raw.*`/`control.*`, grava os dados, roda `dbt run`/`test` nos esquemas `*_novo`, confere os totais no centavo, faz a troca atômica e testa o site:
    ```bash
-   ingest atualizar-mensal --raiz "$ATUALIZACAO_RAIZ"
+   ingest aplicar --raiz "$ATUALIZACAO_RAIZ" --pasta "$ATUALIZACAO_RAIZ/AAAA-MM-DD" \
+     --destino-db <destino> --dbt-cmd "$ATUALIZACAO_DBT_CMD" --site-url <url>
    ```
-5. Monte e teste o dbt nos esquemas novos (`DBT_SCHEMA_SUFFIX=_novo dbt run && DBT_SCHEMA_SUFFIX=_novo dbt test`) antes de ativar a troca atômica.
+   (Para produção real, adicione `--producao`.)
+5. **Atalho em um comando:** `ingest atualizar-mensal` executa `preparar` e `aplicar` em sequência com as mesmas opções (`--so-resumo` para no `preparar`).
 
 ## O que olhar no resumo
 - **CONFIRA PRIMEIRO (topo):**
   - Sistema vazio (ex.: SICOP sem obras) — a data dele não avança e os dados anteriores ficam.
   - Ano fechado que mudou ou total do site que caiu.
   - Colunas novas no CSV (não bloqueiam, mas merecem inspeção).
-  - Contratos com valor original trocado pela fonte (o valor anterior é mantido automaticamente).
-  - Contratos de listas conferidas que mudaram na fonte (`reconferir`).
-  - Novo destaque da página inicial sem conferência (`maior_contrato`, `maior_fornecedor`, `maior_aumento`) — use `ingest registrar-conferencia` para aprovar texto e fonte sem mudar código.
-  - Pares candidatos de unidades sucessoras com 3 ou mais contratos em comum — use `ingest decidir-unidade --decisao sim|nao|depois`.
-- **Corpo:** datas de SIGEF e SICOP, contratos novos/alterados, somas por ano, contratos que entraram ou saíram da soma por regra (≥ R$ 1 milhão listados um a um), casos de renovação com valor total e casos de `duvida`.
+  - Contratos com valor original trocado pela fonte (o valor anterior é mantido automaticamente e a conta da ficha aparece logo abaixo).
+  - Contratos com outra gestão (`cdgestao`), listas conferidas que mudaram (`reconferir`) e cadastros tardios novos sem data de alteração.
+  - Novo destaque da página inicial sem conferência — use `ingest registrar-conferencia --tipo <tipo> ... --texto <txt> --fonte <fonte>` para aprovar sem mudar código.
+  - Pares candidatos de unidades sucessoras com 3+ contratos em comum — responda no `preparar` ou use `ingest decidir-unidade --origem <ug1> --destino <ug2> --decisao sim|nao|depois`.
 
 ## Como desfazer
-Um único comando reverte esquemas (`staging`, `intermediate`, `marts`), tabelas brutas (`raw.*`, `control.*`), datas dos sistemas, conferências aceitas e o acervo local:
+Um único comando inspeciona a última execução, avisa se houver conferências aceitas depois dela, exige `sim` exato e reverte em **uma única transação** esquemas (`staging`, `intermediate`, `marts`), tabelas brutas (`raw.*`, `control.*`), datas dos sistemas e o acervo local:
 ```bash
-ingest desfazer --acervo "$ATUALIZACAO_RAIZ/acervo"
+ingest desfazer --destino-db <destino> --acervo "$ATUALIZACAO_RAIZ/acervo"
 ```
-Se os esquemas `*_anterior` não existirem mais (após uma atualização seguinte), restaure a partir do backup lógico feito antes da carga.
+Se os esquemas `*_anterior` não existirem mais, restaure a partir do arquivo `backup-antes.dump` validado na pasta da execução.
