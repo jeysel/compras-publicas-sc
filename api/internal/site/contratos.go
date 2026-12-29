@@ -62,7 +62,7 @@ type Recorte struct {
 	Ano        int    `query:"ano" minimum:"0" maximum:"2100" doc:"Ano da assinatura"`
 	Tipo       string `query:"tipo" enum:"contrato,autorizacao,obra,ata" doc:"Sem este filtro, as atas de registro de preço ficam de fora"`
 	Aba        string `query:"aba" enum:"todos,aumentos,reducoes,fora-da-soma" default:"todos"`
-	Motivo     string `query:"motivo" enum:"inativo,repetido,em_dobro,em_conferencia,teste,em_edicao,sem_execucao,recadastro" doc:"Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado"`
+	Motivo     string `query:"motivo" enum:"inativo,repetido,em_dobro,mudou_unidade,em_conferencia,teste,em_edicao,sem_execucao,recadastro" doc:"Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado"`
 	Ordenar    string `query:"ordenar" enum:"recentes,antigos,maior,menor,aumento,reducao"`
 }
 
@@ -178,11 +178,13 @@ const juntasContrato = `
 left join marts.mart_contrato as outro
     on outro.cod_unidade_gestora = case
         when c.motivo_fora = 'repetido' then coalesce(c.cod_unidade_gestora_outro_sistema, c.cod_unidade_gestora)
+        when c.motivo_fora = 'mudou_unidade' then c.cod_unidade_gestora_destino
         else c.cod_unidade_gestora
     end
     and outro.nu_contrato = case c.motivo_fora
         when 'repetido' then c.nu_contrato_outro_sistema
         when 'em_dobro' then c.nu_contrato_principal
+        when 'mudou_unidade' then c.nu_contrato_destino
     end
 left join marts.mart_conferencia as conf
     on conf.tipo = 'valor_excluido'
@@ -256,6 +258,8 @@ func (m marcas) motivo() *Motivo {
 		return liga("Já contado na obra ")
 	case "em_dobro":
 		return liga("Mesmo contrato registrado duas vezes: conta o ")
+	case "mudou_unidade":
+		return liga("O mesmo contrato continuou em outra unidade: ")
 	case "em_conferencia":
 		detalhe := motivosDeValor[m.regra]
 		if m.conferencia != "" {
@@ -430,8 +434,13 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(lido.tipo, ''), coalesce(lido.texto, ''), coalesce(lido.fonte, ''),
     coalesce(to_char(lido.dt_conferencia, 'YYYY-MM-DD'), ''),
     coalesce(to_char(c.dt_fim_assinatura, 'YYYY-MM-DD'), ''),
-    case when c.vl_equivalente < c.vl_conta and not c.fl_valor_suspeito then c.vl_equivalente end::float8, `+novaLei+`
+    case when c.vl_equivalente < c.vl_conta and not c.fl_valor_suspeito then c.vl_equivalente end::float8, `+novaLei+`,
+    c.cod_unidade_gestora, c.ano_assinatura,
+    coalesce(orig_ug.nu_contrato, ''), coalesce(orig_ug.nm_orgao, ''), coalesce(orig_ug.slug_orgao, ''), coalesce(orig_ug.slug_contrato, '')
 from marts.mart_contrato as c`+juntasContrato+`
+left join marts.mart_contrato as orig_ug
+    on orig_ug.cod_unidade_gestora = c.cod_unidade_gestora_origem
+    and orig_ug.nu_contrato = c.nu_contrato_origem
 left join marts.mart_conferencia as lido
     on lido.tipo in ('empenhado', 'em_dobro', 'original', 'original_sem_final', 'final', 'alteracao_unica', 'assinatura', 'assinatura_sem_final', 'original_alterado')
     and lido.chave = c.cod_unidade_gestora || '|' || c.nu_contrato
@@ -444,10 +453,13 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		f := Ficha{Corte: corte}
 		var lido Leitura
 		var oficial Classificacao
+		var codUG, origNum, origOrgao, origSlugOrgao, origSlugContrato string
+		var anoAss int
 		c, detalhe, err := lerContratoCom(row,
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
 			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data,
-			&f.FimAssinatura, &f.Equivalente, &f.NovaLei)
+			&f.FimAssinatura, &f.Equivalente, &f.NovaLei,
+			&codUG, &anoAss, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato)
 		if err != nil {
 			return f, err
 		}
@@ -461,6 +473,14 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		if lido.Tipo != "" {
 			f.Leitura = &lido
 		}
+		if origNum != "" && origSlugOrgao != "" && origSlugContrato != "" {
+			f.OrigemUnidade = &OrigemUnidade{
+				Numero: origNum,
+				Orgao:  origOrgao,
+				Href:   hrefContrato(origSlugOrgao, origSlugContrato),
+			}
+		}
+		f.AvisoPagamento = avisoPagamentoContrato(codUG, anoAss)
 		return f, nil
 	})
 	if err != nil {

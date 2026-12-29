@@ -3,9 +3,32 @@ package site
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 )
+
+// Unidades gestoras que publicaram quase todos os pagamentos sem número de contrato até determinado ano (spec 062).
+var orgaosPagamentoSemContrato = map[string]int{
+	"480091": 2022, // Fundo Estadual de Saúde: 0,2% a 0,9% do valor com número de contrato até 2022
+	"150001": 2019, // Defensoria Pública do Estado de SC: 0% a 1,4% do valor com número de contrato até 2019
+}
+
+func avisoPagamentoOrgao(codUG string) string {
+	ate, ok := orgaosPagamentoSemContrato[codUG]
+	if !ok {
+		return ""
+	}
+	return fmt.Sprintf("Até %d, quase todos os pagamentos deste órgão foram publicados sem o número do contrato e não aparecem aqui.", ate)
+}
+
+func avisoPagamentoContrato(codUG string, anoAssinatura int) string {
+	ate, ok := orgaosPagamentoSemContrato[codUG]
+	if !ok || anoAssinatura == 0 || anoAssinatura > ate {
+		return ""
+	}
+	return fmt.Sprintf("Pagamentos até %d foram publicados sem o número do contrato e podem não estar nesta conta.", ate)
+}
 
 // O pago nunca entra nas somas do site, e o empenhado só sai com o ano (spec 055).
 
@@ -19,7 +42,7 @@ const (
 left join marts.mart_contrato_pagamento as pago
     on pago.cod_unidade_gestora = c.cod_unidade_gestora and pago.nu_contrato = c.nu_contrato
 left join marts.mart_documentos_corte as periodo
-    on periodo.mes_pago_inicio <= date_trunc('month', c.dt_assinatura) and c.motivo_fora is distinct from 'repetido'`
+    on periodo.mes_pago_inicio <= date_trunc('month', c.dt_assinatura) and coalesce(c.motivo_fora, '') not in ('repetido', 'mudou_unidade')`
 )
 
 // execucao devolve nulo enquanto não houver pagamentos carregados.

@@ -132,11 +132,18 @@ type Home struct {
 
 // Motivo explica, em uma frase, por que um registro não entra nas somas.
 type Motivo struct {
-	Codigo  string `json:"codigo" enum:"inativo,repetido,em_dobro,em_conferencia,teste,em_edicao,sem_execucao,ata,depois_do_corte"`
+	Codigo  string `json:"codigo" enum:"inativo,repetido,em_dobro,mudou_unidade,em_conferencia,teste,em_edicao,sem_execucao,ata,depois_do_corte"`
 	Texto   string `json:"texto"`
 	Detalhe string `json:"detalhe,omitempty"`
 	Numero  string `json:"numero,omitempty" doc:"Outro registro do mesmo contrato"`
 	Href    string `json:"href,omitempty"`
+}
+
+// OrigemUnidade aponta o registro da unidade gestora anterior quando o contrato mudou de unidade (spec 062).
+type OrigemUnidade struct {
+	Numero string `json:"numero"`
+	Orgao  string `json:"orgao"`
+	Href   string `json:"href"`
 }
 
 type Contrato struct {
@@ -235,6 +242,8 @@ type Ficha struct {
 	NovaLei        bool                 `json:"nova_lei" doc:"Bens e serviços pela Lei 14.133, com mais de 13 meses na assinatura"`
 	Conta          *ContaAssinatura     `json:"conta_da_assinatura,omitempty" doc:"Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha"`
 	Alteracoes     *AlteracoesFicha     `json:"alteracoes_da_ficha,omitempty" doc:"Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha"`
+	OrigemUnidade  *OrigemUnidade       `json:"origem_unidade,omitempty" doc:"Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão"`
+	AvisoPagamento string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
 }
 
 type TotalLista struct {
@@ -326,8 +335,9 @@ type OrgaoResumo struct {
 	Fornecedores []FornecedorValor `json:"fornecedores" nullable:"false"`
 	Recentes     []Contrato        `json:"recentes" nullable:"false"`
 	BensNoAno    BensServicos      `json:"bens_e_servicos_no_ano"`
-	Pago         *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
-	PorAno       []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
+	Pago           *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
+	PorAno         []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
+	AvisoPagamento string            `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
 }
 
 type Fornecedor struct {

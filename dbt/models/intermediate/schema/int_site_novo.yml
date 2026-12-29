@@ -113,6 +113,20 @@ models:
                 values: [true]
                 quote: false
 
+  - name: int_contratos_mudanca_unidade
+    description: "Pares de registros do mesmo contrato entre unidades gestoras sucessoras (spec 062)."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_origem, nu_contrato_origem]
+    columns:
+      - name: caso
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [repetido, saldo_transferido, renovacao, anos_diferentes, duvida]
+
   - name: int_contratos_valor
     description: >
       Registros que não contam pelo valor original (spec 051): o encerrado que
@@ -272,6 +286,8 @@ unit_tests:
       assinatura conferido substitui o original no saldo, dos dois lados.
     model: int_contratos_valor
     given:
+      - input: ref('int_contratos_mudanca_unidade')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000001", cod_grupo: "A", exercicio: 2023}
@@ -675,3 +691,51 @@ unit_tests:
         - {nu_contrato: "sem fim atual", ano: 2021}
         - {nu_contrato: "sem fim atual", ano: 2022}
         - {nu_contrato: "em curso", ano: 2024}
+
+  - name: int_contratos_mudanca_unidade_regras
+    description: >
+      Testa todos os casos de mudança de unidade (spec 062): repetido, saldo transferido,
+      renovação, dúvida, cadeia de três unidades, registro novo fora da soma e anos diferentes.
+    model: int_contratos_mudanca_unidade
+    given:
+      - input: ref('stg_unidades_sucessoras')
+        rows:
+          - {cod_unidade_origem: "U1", cod_unidade_destino: "U2", periodo: "2020", prova: "teste"}
+          - {cod_unidade_origem: "U2", cod_unidade_destino: "U3", periodo: "2022", prova: "teste"}
+      - input: ref('int_contratos_repetidos')
+        rows: []
+      - input: ref('int_conferencia_registro')
+        rows: []
+      - input: ref('stg_contratos')
+        rows:
+          # 1. Repetido (mesmo valor)
+          - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2021CT000001", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "11111111", dt_assinatura: "2021-05-01", ano_assinatura: 2021, dt_inicio: "2021-05-01", dt_fim: "2022-04-30", ds_situacao: "Vencido", vl_original: 1000, vl_atual: 1000, nu_documento_legal: "001/2021", nu_processo: "P1", nu_edital: "E1", ds_resumo: "Serviço A", ds_objeto: "Serviço A"}
+          - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2022CT000001", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "11111111", dt_assinatura: "2021-05-01", ano_assinatura: 2021, dt_inicio: "2022-01-01", dt_fim: "2023-04-30", ds_situacao: "Em Execução", vl_original: 1005, vl_atual: 1005, nu_documento_legal: "001/2021", nu_processo: "P1", nu_edital: "E1", ds_resumo: "Serviço A", ds_objeto: "Serviço A"}
+          # 2. Saldo transferido (orig encerrado 1000->400, saldo 600, dest 600)
+          - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2021CT000002", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "22222222", dt_assinatura: "2021-06-01", ano_assinatura: 2021, dt_inicio: "2021-06-01", dt_fim: "2022-05-31", ds_situacao: "Encerrado", vl_original: 1000, vl_atual: 400, nu_documento_legal: "002/2021", nu_processo: "P2", nu_edital: "E2", ds_resumo: "Serviço B", ds_objeto: "Serviço B"}
+          - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2022CT000002", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "22222222", dt_assinatura: "2021-06-01", ano_assinatura: 2021, dt_inicio: "2022-01-01", dt_fim: "2022-05-31", ds_situacao: "Em Execução", vl_original: 600, vl_atual: 600, nu_documento_legal: "002/2021", nu_processo: "P2", nu_edital: "E2", ds_resumo: "Serviço B", ds_objeto: "Serviço B"}
+          # 3. Renovação (dest começa após fim do orig, valor diferente)
+          - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2021CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "33333333", dt_assinatura: "2021-03-01", ano_assinatura: 2021, dt_inicio: "2021-03-01", dt_fim: "2022-02-28", ds_situacao: "Vencido", vl_original: 500, vl_atual: 500, nu_documento_legal: "003/2021", nu_processo: "P3", nu_edital: "E3", ds_resumo: "Serviço C", ds_objeto: "Serviço C"}
+          - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2022CT000003", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "33333333", dt_assinatura: "2021-03-01", ano_assinatura: 2021, dt_inicio: "2022-03-01", dt_fim: "2023-02-28", ds_situacao: "Em Execução", vl_original: 800, vl_atual: 800, nu_documento_legal: "003/2021", nu_processo: "P3", nu_edital: "E3", ds_resumo: "Serviço C", ds_objeto: "Serviço C"}
+          # 4. Dúvida (valores diferentes, não é saldo nem renovação)
+          - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2021CT000004", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "44444444", dt_assinatura: "2021-04-01", ano_assinatura: 2021, dt_inicio: "2021-04-01", dt_fim: "2023-03-31", ds_situacao: "Vencido", vl_original: 500, vl_atual: 500, nu_documento_legal: "004/2021", nu_processo: "P4", nu_edital: "E4", ds_resumo: "Serviço D", ds_objeto: "Serviço D"}
+          - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2022CT000004", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "44444444", dt_assinatura: "2021-04-01", ano_assinatura: 2021, dt_inicio: "2022-01-01", dt_fim: "2023-03-31", ds_situacao: "Em Execução", vl_original: 900, vl_atual: 900, nu_documento_legal: "004/2021", nu_processo: "P4", nu_edital: "E4", ds_resumo: "Serviço D", ds_objeto: "Serviço D"}
+          # 5. Cadeia de 3 unidades (U1 -> U2 -> U3, mesmo valor)
+          - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2020CT000005", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "55555555", dt_assinatura: "2020-07-01", ano_assinatura: 2020, dt_inicio: "2020-07-01", dt_fim: "2023-06-30", ds_situacao: "Vencido", vl_original: 2000, vl_atual: 2000, nu_documento_legal: "005/2020", nu_processo: "P5", nu_edital: "E5", ds_resumo: "Serviço E", ds_objeto: "Serviço E"}
+          - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2021CT000005", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "55555555", dt_assinatura: "2020-07-01", ano_assinatura: 2020, dt_inicio: "2021-01-01", dt_fim: "2023-06-30", ds_situacao: "Vencido", vl_original: 2000, vl_atual: 2000, nu_documento_legal: "005/2020", nu_processo: "P5", nu_edital: "E5", ds_resumo: "Serviço E", ds_objeto: "Serviço E"}
+          - {cod_unidade_gestora: "U3", cod_gestao: "1", nu_contrato: "2022CT000005", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "55555555", dt_assinatura: "2020-07-01", ano_assinatura: 2020, dt_inicio: "2022-01-01", dt_fim: "2023-06-30", ds_situacao: "Em Execução", vl_original: 2000, vl_atual: 2000, nu_documento_legal: "005/2020", nu_processo: "P5", nu_edital: "E5", ds_resumo: "Serviço E", ds_objeto: "Serviço E"}
+          # 6. Registro novo fora da soma (fl_em_edicao = true) -> não forma par
+          - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2021CT000006", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "66666666", dt_assinatura: "2021-08-01", ano_assinatura: 2021, dt_inicio: "2021-08-01", dt_fim: "2022-07-31", ds_situacao: "Vencido", vl_original: 1000, vl_atual: 1000, nu_documento_legal: "006/2021", nu_processo: "P6", nu_edital: "E6", ds_resumo: "Serviço F", ds_objeto: "Serviço F"}
+          - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2022CT000006", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "66666666", dt_assinatura: "2021-08-01", ano_assinatura: 2021, dt_inicio: "2022-01-01", dt_fim: "2022-07-31", ds_situacao: "Em Edição", fl_em_edicao: true, vl_original: 1000, vl_atual: 1000, nu_documento_legal: "006/2021", nu_processo: "P6", nu_edital: "E6", ds_resumo: "Serviço F", ds_objeto: "Serviço F"}
+          # 7. Anos diferentes (2021-12-28 vs 2022-01-05)
+          - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2021CT000007", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "77777777", dt_assinatura: "2021-12-28", ano_assinatura: 2021, dt_inicio: "2021-12-28", dt_fim: "2022-12-27", ds_situacao: "Vencido", vl_original: 1000, vl_atual: 1000, nu_documento_legal: "007/2021", nu_processo: "P7", nu_edital: "E7", ds_resumo: "Serviço G", ds_objeto: "Serviço G"}
+          - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2022CT000007", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "77777777", dt_assinatura: "2022-01-05", ano_assinatura: 2022, dt_inicio: "2022-01-05", dt_fim: "2023-01-04", ds_situacao: "Em Execução", vl_original: 1000, vl_atual: 1000, nu_documento_legal: "007/2021", nu_processo: "P7", nu_edital: "E7", ds_resumo: "Serviço G", ds_objeto: "Serviço G"}
+    expect:
+      rows:
+        - {cod_unidade_origem: "U1", nu_contrato_origem: "2021CT000001", cod_unidade_destino_final: "U2", nu_contrato_destino_final: "2022CT000001", caso: "repetido"}
+        - {cod_unidade_origem: "U1", nu_contrato_origem: "2021CT000002", cod_unidade_destino_final: "U2", nu_contrato_destino_final: "2022CT000002", caso: "saldo_transferido"}
+        - {cod_unidade_origem: "U1", nu_contrato_origem: "2021CT000003", cod_unidade_destino_final: "U2", nu_contrato_destino_final: "2022CT000003", caso: "renovacao"}
+        - {cod_unidade_origem: "U1", nu_contrato_origem: "2021CT000004", cod_unidade_destino_final: "U2", nu_contrato_destino_final: "2022CT000004", caso: "duvida"}
+        - {cod_unidade_origem: "U1", nu_contrato_origem: "2020CT000005", cod_unidade_destino_final: "U3", nu_contrato_destino_final: "2022CT000005", caso: "repetido"}
+        - {cod_unidade_origem: "U2", nu_contrato_origem: "2021CT000005", cod_unidade_destino_final: "U3", nu_contrato_destino_final: "2022CT000005", caso: "repetido"}
+        - {cod_unidade_origem: "U1", nu_contrato_origem: "2021CT000007", cod_unidade_destino_final: "U2", nu_contrato_destino_final: "2022CT000007", caso: "anos_diferentes"}

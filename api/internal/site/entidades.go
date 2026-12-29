@@ -167,6 +167,7 @@ from marts.mart_orgao as o where slug_orgao = $1`, slug).
 	if out.PorAno, err = s.assinadoPagoPorAno(ctx, "mart_orgao_assinado_pago_ano", "cod_unidade_gestora", cod); err != nil {
 		return out, err
 	}
+	out.AvisoPagamento = avisoPagamentoOrgao(cod)
 	const doOrgao = "c.cod_unidade_gestora = $1"
 	if out.Anos, err = s.anosDe(ctx, doOrgao, cod); err != nil {
 		return out, err

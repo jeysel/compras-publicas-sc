@@ -76,7 +76,7 @@ export function orgao(): void {
         equivalenteNoAno(d.bens_e_servicos_no_ano, d.corte)),
       h("p", { class: "nota", style: "margin-top:14px" }, d.primeiro_contrato !== "" && `O contrato mais antigo na base é de ${data(d.primeiro_contrato)}. `, AVISO_2016),
       notaFora(d.fora_da_soma, { orgao: d.slug }),
-      secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou."),
+      secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou.", d.aviso_pagamento),
       d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
       d.recentes.length > 0 && secao("Contratos recentes",
         tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false, corte: d.corte }),
@@ -142,14 +142,18 @@ const NOVA_LEI = "Assinado pela nova Lei de Licitações (14.133/2021), que perm
 
 const EM_CONFERENCIA = "Valor publicado, em conferência";
 
-/** Obra lançada nos dois sistemas tem os pagamentos no registro que conta. */
+/** Obra lançada nos dois sistemas ou contrato que mudou de unidade tem os pagamentos no registro que conta. */
 function numeroPago(d: Ficha & { execucao: Execucao }): Filho {
   const outra = d.fora_das_somas;
   const p = pagoDaFicha(d);
-  if (d.execucao.pago === null && outra?.codigo === "repetido" && outra.href && outra.numero) {
-    return numeroTexto(p.rotulo, link(outra.href, `Na obra ${outra.numero}`));
+  if (d.execucao.pago === null && outra?.href && outra.numero) {
+    if (outra.codigo === "repetido") return numeroTexto(p.rotulo, link(outra.href, `Na obra ${outra.numero}`));
+    if (outra.codigo === "mudou_unidade") return numeroTexto(p.rotulo, link(outra.href, `No registro ${outra.numero}`));
   }
-  return d.execucao.pago === null ? numeroTexto(p.rotulo, p.valor) : numeroGrande(p.rotulo, p.valor, p.nota);
+  const notas = [p.nota, d.aviso_pagamento].filter(Boolean).join(" ");
+  return d.execucao.pago === null
+    ? (notas ? numeroGrande(p.rotulo, p.valor, notas) : numeroTexto(p.rotulo, p.valor))
+    : numeroGrande(p.rotulo, p.valor, notas);
 }
 
 const comExecucao = (d: Ficha): d is Ficha & { execucao: Execucao } => d.execucao !== undefined;
@@ -187,6 +191,9 @@ export function contrato(): void {
     const nota = conferencia ? EM_CONFERENCIA : undefined;
     trocar(corpo,
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
+      d.origem_unidade && h("p", { class: "observacao" },
+        `Este contrato continuou de outra unidade gestora (${d.origem_unidade.orgao}, registro `,
+        link(d.origem_unidade.href, d.origem_unidade.numero), ")."),
       d.origem_valor === "final" && !semOriginal && naSoma(d) !== null && h("p", { class: "observacao" },
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
       d.leitura && !d.conta_da_assinatura && h("p", { class: "observacao" }, d.leitura.tipo === "assinatura" ? `${publicadoComAlteracoes(d)} ` : `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `,

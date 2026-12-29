@@ -1070,6 +1070,10 @@ export interface components {
             /** @description Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha */
             alteracoes_da_ficha?: components["schemas"]["AlteracoesFicha"];
             assinatura: string;
+            /** @description Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato */
+            aviso_pagamento?: string;
+            /** @description Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão */
+            origem_unidade?: components["schemas"]["OrigemUnidade"];
             /** @description Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida */
             classificacao?: components["schemas"]["Classificacao"];
             /** @description Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha */
@@ -1396,12 +1400,17 @@ export interface components {
         };
         Motivo: {
             /** @enum {string} */
-            codigo: "inativo" | "repetido" | "em_dobro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "ata" | "depois_do_corte";
+            codigo: "inativo" | "repetido" | "em_dobro" | "mudou_unidade" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "ata" | "depois_do_corte";
             detalhe?: string;
             href?: string;
             /** @description Outro registro do mesmo contrato */
             numero?: string;
             texto: string;
+        };
+        OrigemUnidade: {
+            href: string;
+            numero: string;
+            orgao: string;
         };
         Opcao: {
             nome: string;
@@ -1473,6 +1482,8 @@ export interface components {
             /** @description Do primeiro ano com contrato ao ano em curso, sem pular nenhum */
             assinado_e_pago_por_ano: components["schemas"]["AssinadoPagoAno"][];
             ativo: boolean;
+            /** @description Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato */
+            aviso_pagamento?: string;
             bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
             /** Format: int64 */
             contratos: number;

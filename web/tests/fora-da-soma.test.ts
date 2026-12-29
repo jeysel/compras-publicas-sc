@@ -9,7 +9,7 @@ test("o endereço da aba leva só os filtros preenchidos", () => {
 });
 
 test("nenhum motivo usa palavra que sugira irregularidade", () => {
-  assert.equal(Object.keys(MOTIVOS).length, 7);
+  assert.equal(Object.keys(MOTIVOS).length, 8);
   assert.doesNotMatch(Object.values(MOTIVOS).join(" "), /anomalia|quarentena|suspeit/i);
 });
 

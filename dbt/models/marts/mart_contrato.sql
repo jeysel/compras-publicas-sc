@@ -48,13 +48,35 @@
 -- valor não chegou a valer, e não há o que conferir.
 -- ─────────────────────────────────────────────────────────────────────────────
 
-with contratos as (
+with veio_de_unidade as (
+
+    select distinct on (cod_unidade_destino_final, nu_contrato_destino_final)
+        cod_unidade_destino_final,
+        nu_contrato_destino_final,
+        cod_unidade_origem,
+        nu_contrato_origem
+    from {{ ref('int_contratos_mudanca_unidade') }}
+    where caso = 'repetido'
+    order by
+        cod_unidade_destino_final,
+        nu_contrato_destino_final,
+        cod_unidade_origem desc,
+        nu_contrato_origem desc
+
+),
+
+contratos as (
 
     select
         stg.*,
         repetidos.nu_contrato is not null as fl_repetido_outro_sistema,
         repetidos.cod_unidade_gestora_sicop,
         repetidos.nu_contrato_sicop,
+        mudou_para.nu_contrato_destino_final is not null as fl_mudou_unidade,
+        mudou_para.cod_unidade_destino_final,
+        mudou_para.nu_contrato_destino_final,
+        veio_de.cod_unidade_origem as cod_unidade_origem_mudanca,
+        veio_de.nu_contrato_origem as nu_contrato_origem_mudanca,
         grupo.cod_grupo,
         valor.vl_conta as vl_conta_conferido,
         coalesce(valor.origem_valor, 'original') as origem_valor,
@@ -79,6 +101,13 @@ with contratos as (
     left join {{ ref('int_contratos_repetidos') }} as repetidos
         on stg.cod_unidade_gestora = repetidos.cod_unidade_gestora
         and stg.nu_contrato = repetidos.nu_contrato
+    left join {{ ref('int_contratos_mudanca_unidade') }} as mudou_para
+        on stg.cod_unidade_gestora = mudou_para.cod_unidade_origem
+        and stg.nu_contrato = mudou_para.nu_contrato_origem
+        and mudou_para.caso = 'repetido'
+    left join veio_de_unidade as veio_de
+        on stg.cod_unidade_gestora = veio_de.cod_unidade_destino_final
+        and stg.nu_contrato = veio_de.nu_contrato_destino_final
     left join {{ ref('int_contratos_grupo') }} as grupo
         on stg.cod_unidade_gestora = grupo.cod_unidade_gestora
         and stg.cod_gestao is not distinct from grupo.cod_gestao
@@ -117,6 +146,7 @@ com_valores as (
             when
                 contratos.tipo_instrumento = 'ata'
                 or contratos.fl_em_dobro
+                or contratos.fl_mudou_unidade
                 or contratos.origem_valor not in ('original', 'assinatura')
                 or contratos.fl_em_conferencia
                 or contratos.fl_sem_final
@@ -128,6 +158,7 @@ com_valores as (
             when contratos.fl_inativo then 'inativo'
             when contratos.fl_repetido_outro_sistema then 'repetido'
             when contratos.fl_em_dobro then 'em_dobro'
+            when contratos.fl_mudou_unidade then 'mudou_unidade'
             when contratos.fl_em_conferencia then 'em_conferencia'
             when contratos.fl_teste then 'teste'
             when contratos.fl_em_edicao then 'em_edicao'
@@ -271,7 +302,13 @@ select
     case
         when contratos.tipo_instrumento <> 'ata'
             then coalesce(contratos.vl_assinatura_conferido, contratos.vl_original)
-    end as vl_assinatura
+    end as vl_assinatura,
+
+    -- Mudança de unidade gestora (spec 062)
+    contratos.cod_unidade_destino_final as cod_unidade_gestora_destino,
+    contratos.nu_contrato_destino_final as nu_contrato_destino,
+    contratos.cod_unidade_origem_mudanca as cod_unidade_gestora_origem,
+    contratos.nu_contrato_origem_mudanca as nu_contrato_origem
 from com_prazo as contratos
 inner join {{ ref('int_orgaos') }} as orgaos
     on contratos.cod_unidade_gestora = orgaos.cod_unidade_gestora

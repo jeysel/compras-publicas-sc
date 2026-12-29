@@ -88,7 +88,7 @@ models:
         tests:
           - accepted_values:
               arguments:
-                values: [inativo, repetido, em_dobro, em_conferencia, teste, em_edicao, sem_execucao]
+                values: [inativo, repetido, em_dobro, mudou_unidade, em_conferencia, teste, em_edicao, sem_execucao]
       - name: ds_titulo
         description: "Título de lista e ficha: o resumo ou, se ele não diz o que foi contratado, o objeto"
       - name: cod_unidade_gestora_outro_sistema
@@ -448,6 +448,8 @@ unit_tests:
       - input: ref('int_contratos_repetidos')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", nu_contrato_sicop: "CT-1"}
+      - input: ref('int_contratos_mudanca_unidade')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000006", cod_grupo: "1|1|2020CT000006"}
@@ -537,6 +539,8 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "F", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "contrato", ds_resumo: "Contratação de empresa especializada", ds_objeto: "Vigilância", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false, fl_teste: false, fl_em_edicao: false, fl_sem_execucao: false}
       - input: ref('int_contratos_repetidos')
         rows: []
+      - input: ref('int_contratos_mudanca_unidade')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows: []
       - input: ref('int_contratos_valor')
@@ -593,6 +597,8 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "OBRA", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "obra", sistema_origem: "SICOP", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA", id_contratado: "1", nm_contratado: "X", tipo_instrumento: "ata", sistema_origem: "SIGEF", vl_original: 2400, vl_atual: 2400, dt_inicio: "2025-01-01", dt_fim: "2026-12-31", dt_assinatura: "2025-01-01", ano_assinatura: 2025, fl_pessoa_fisica: false, fl_inativo: false, fl_valor_suspeito: false}
       - input: ref('int_contratos_repetidos')
+        rows: []
+      - input: ref('int_contratos_mudanca_unidade')
         rows: []
       - input: ref('int_contratos_grupo')
         rows: []
@@ -837,3 +843,28 @@ unit_tests:
         - {cod_unidade_gestora: "1", nu_contrato: "UMANO", vl_alteracoes: "-20.00", vl_assinatura: "100.00", fl_conta_fecha: true, fl_corrigido: false}
         - {cod_unidade_gestora: "1", nu_contrato: "SOPRAZO", vl_alteracoes: "0.00", vl_assinatura: "100.00", fl_conta_fecha: true, fl_corrigido: false}
         - {cod_unidade_gestora: "1", nu_contrato: "MUDOU", vl_alteracoes: "50.00", vl_assinatura: "100.00", fl_conta_fecha: false, fl_corrigido: false}
+
+  - name: mart_contrato_execucao_ano_mudanca_unidade
+    description: "Pagamentos e empenhos do registro antigo repetido juntam no registro da unidade nova sem dobrar."
+    model: mart_contrato_execucao_ano
+    given:
+      - input: ref('int_documentos_ligacao')
+        rows:
+          - {cod_ug_contrato: "410012", nu_contrato: "2021CT001975", ano: 2021, mes: "2021-06-01", etapa: "pagamento", fl_outra_unidade: false, vl_documentos: 100, fl_ligado: true}
+          - {cod_ug_contrato: "410012", nu_contrato: "2021CT001975", ano: 2022, mes: "2022-02-01", etapa: "pagamento", fl_outra_unidade: false, vl_documentos: 50, fl_ligado: true}
+          - {cod_ug_contrato: "160020", nu_contrato: "2022CT000693", ano: 2022, mes: "2022-05-01", etapa: "pagamento", fl_outra_unidade: false, vl_documentos: 200, fl_ligado: true}
+          - {cod_ug_contrato: "410012", nu_contrato: "2021CT001975", ano: 2022, mes: "2022-01-01", etapa: "empenho", fl_outra_unidade: false, vl_documentos: 60, fl_ligado: true}
+          - {cod_ug_contrato: "160020", nu_contrato: "2022CT000693", ano: 2022, mes: "2022-04-01", etapa: "empenho", fl_outra_unidade: false, vl_documentos: 210, fl_ligado: true}
+      - input: ref('int_contratos_repetidos')
+        rows: []
+      - input: ref('int_contratos_mudanca_unidade')
+        rows:
+          - {cod_unidade_origem: "410012", nu_contrato_origem: "2021CT001975", cod_unidade_destino_final: "160020", nu_contrato_destino_final: "2022CT000693", caso: "repetido"}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "410012", nu_contrato: "2021CT001975"}
+          - {cod_unidade_gestora: "160020", nu_contrato: "2022CT000693"}
+    expect:
+      rows:
+        - {cod_unidade_gestora: "160020", nu_contrato: "2022CT000693", ano: 2021, vl_empenhado_ano: null, vl_pago: "100.00"}
+        - {cod_unidade_gestora: "160020", nu_contrato: "2022CT000693", ano: 2022, vl_empenhado_ano: "270.00", vl_pago: "250.00"}

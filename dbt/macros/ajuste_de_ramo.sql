@@ -54,7 +54,38 @@ case
         and {{ texto }} ~ '\m(?:glp ?[0-9]*|gas(?:es)? liquefeitos?|gas de cozinha|gas p ?(?:13|45))\M'
         then 'Combustíveis e energia'
     when
-        {{ codigo }} in ('1', '161', '167', '174', '184', '186', '214')
+        {{ codigo }} = '184'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m(?:plano de saude|sc saude|rede credenciada|segurados|beneficiarios)\M'
+        and {{ texto }} !~ '\m(?:sustentacao|manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva)|suporte tecnico|evolucao)\M'
+        then 'Saúde e medicamentos'
+    when
+        {{ codigo }} = '184'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m(?:conectividade|fibras? (?:otica|optica)s?|govlink)\M'
+        then 'Equipamentos e outros serviços de TI'
+    when
+        {{ codigo }} = '184'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m(?:saas|soft a service|software as a service|licencas?|licenciamentos?|subscric(?:ao|oes)|assinaturas?|cessao(?: do)? direito de uso)\M'
+        then 'Licenças de software'
+    when
+        {{ codigo }} = '184'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m(?:manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva|preventiva)|sustentacao|suporte tecnico|suporte ao usuario|operacao assistida|evolucao(?: de)? (?:sistemas?|softwares?))\M'
+        then 'Manutenção e suporte de software'
+    when
+        {{ codigo }} = '184'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m(?:fabrica de softwares?|desenvolvimento de (?:sistemas?|softwares?|aplicativos?|soluc)|criacao de (?:sistemas?|softwares?|aplicativos?|portal|site)|implantacao de (?:sistemas?|softwares?))\M'
+        then 'Desenvolvimento de software'
+    when
+        {{ codigo }} = '184'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m(?:hardwares?|notebooks?|computador(?:es)?|impressoras?|data ?center|storage|switch(?:e?s)?|cabeamento|telefonia|video ?conferencia|servidores de|virtualizacao|nobreaks?|link de dados)\M'
+        then 'Equipamentos e outros serviços de TI'
+    when
+        {{ codigo }} in ('1', '161', '167', '174', '186', '214')
         and {{ ramo_do_texto }} not in ('Licenças de software', 'Manutenção e suporte de software')
         and {{ texto }} ~ '\m(?:sustentacao|evoluc(?:ao|oes)|suporte)(?: [a-z0-9]+){0,12} {{ sistema }}\M'
         and {{ texto }} !~ '\m(?:hardwares?|equipamentos?|servidores de|storage|armazenamento|videomonitoramento|cftv|telefonia|voip|licencas?|licenciamentos?|virtualizacao|data ?center|climatizacao|radio[a-z]*|notebooks?|computador(?:es)?|nuvem|fibras)\M'

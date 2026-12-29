@@ -78,8 +78,7 @@
     ('180', 'Serviços de Transporte', 'Transporte e logística', []),
     ('181', 'Artigos de Uso Doméstico', 'Material de escritório e equipamentos', ['Limpeza e higiene', 'Alimentação', 'Educação e capacitação']),
     ('184', 'Serviços de Desenvolvimento e Manutenção de Software', 'Desenvolvimento de software', [
-        'Manutenção e suporte de software', 'Licenças de software', 'Equipamentos e outros serviços de TI',
-        'Saúde e medicamentos',
+        'Manutenção e suporte de software', 'Licenças de software',
     ]),
     ('185', 'Conservação e Limpeza', 'Limpeza e higiene', []),
     ('186', 'Serviços de Suporte à Informática', 'Equipamentos e outros serviços de TI', [

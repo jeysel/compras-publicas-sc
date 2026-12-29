@@ -24,6 +24,7 @@ export const MOTIVOS: Record<string, string> = {
   em_edicao: "Ainda em edição na fonte",
   sem_execucao: "Encerrados sem execução",
   em_dobro: "Mesmo contrato registrado duas vezes",
+  mudou_unidade: "Continuaram em outra unidade",
   repetido: "Repetidos entre SIGEF e SICOP",
   em_conferencia: "Valores em conferência",
   teste: "Cadastros de teste",

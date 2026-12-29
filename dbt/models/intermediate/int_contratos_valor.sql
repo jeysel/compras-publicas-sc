@@ -234,6 +234,30 @@ select * from finais
 union all
 
 select
+    mudanca.cod_unidade_origem as cod_unidade_gestora,
+    mudanca.cod_gestao_origem as cod_gestao,
+    mudanca.nu_contrato_origem as nu_contrato,
+    mudanca.vl_atual_origem as vl_conta,
+    'final' as origem_valor,
+    'saldo_outra_unidade' as sinal,
+    mudanca.nu_contrato_destino as nu_contrato_seguinte
+from {{ ref('int_contratos_mudanca_unidade') }} as mudanca
+left join finais
+    on mudanca.cod_unidade_origem = finais.cod_unidade_gestora
+    and mudanca.cod_gestao_origem is not distinct from finais.cod_gestao
+    and mudanca.nu_contrato_origem = finais.nu_contrato
+left join {{ ref('int_conferencia_registro') }} as conf
+    on mudanca.cod_unidade_origem = conf.cod_unidade_gestora
+    and mudanca.cod_gestao_origem is not distinct from conf.cod_gestao
+    and mudanca.nu_contrato_origem = conf.nu_contrato
+where
+    mudanca.caso = 'saldo_transferido'
+    and finais.nu_contrato is null
+    and conf.nu_contrato is null
+
+union all
+
+select
     cod_unidade_gestora,
     cod_gestao,
     nu_contrato,
