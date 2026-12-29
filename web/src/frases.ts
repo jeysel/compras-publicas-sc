@@ -35,13 +35,21 @@ export function manchete(h: Home): string {
   return `O Estado contratou ${reaisPorExtenso(h.total.valor)}${c === "" ? "" : `, ${c}`}`;
 }
 
-export function periodoPorExtenso(corte: { ano: number; data: string }): string {
+export function periodoPorExtenso(corte: { ano: number; data: string; sigef?: string; sicop?: string }): string {
+  if (corte.sigef && corte.sicop && corte.sigef !== corte.sicop) {
+    const anoSigef = Number(corte.sigef.slice(0, 4));
+    const anoSicop = Number(corte.sicop.slice(0, 4));
+    if (anoSigef === corte.ano && anoSicop === corte.ano) {
+      return `bens e serviços até ${diaMes(corte.sigef)} e obras até ${diaMes(corte.sicop)} de ${corte.ano}`;
+    }
+    return `bens e serviços até ${data(corte.sigef)} e obras até ${data(corte.sicop)}`;
+  }
   return `1º de janeiro a ${diaMes(corte.data)} de ${corte.ano}`;
 }
 
 /** Pergunta que leva à explicação do corte; vazia quando os dois sistemas têm a mesma data. */
 export function perguntaDoCorte(corte: Pick<Corte, "data" | "sigef" | "sicop">): string {
-  return corte.sigef === "" || corte.sicop === "" || corte.sigef === corte.sicop ? "" : `Por que até ${diaMes(corte.data)}?`;
+  return corte.sigef === "" || corte.sicop === "" || corte.sigef === corte.sicop ? "" : "Por que duas datas?";
 }
 
 /** Quando os destaques foram conferidos; com datas diferentes, diz a mais recente. */

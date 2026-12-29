@@ -67,6 +67,7 @@
     <li><strong>Prazo não confirmado</strong> entra com o valor inteiro, e a página do ano diz quantos são. Acontece quando a data de fim falta, não é válida ou pode já incluir prorrogações.</li>
     <li><strong>Contrato que conta pelo valor final ou empenhado</strong> entra com esse valor, sem dividir.</li>
     <li><strong>Obras e atas ficam fora.</strong> O valor de uma obra é o da obra inteira, e o prazo é o da construção. Isso vale também para as obras registradas no SIGEF, do ramo "Obras e construção". A ata é só limite de compra.</li>
+    <li><strong>Prazos acima de 10 anos e 1 mês:</strong> seguem nas somas do equivalente pelo prazo publicado, mas o cartão do equivalente não é mostrado na página do contrato.</li>
   </ul>
   <h3 id="parcelas">Valor distribuído pelos anos do prazo</h3>
   <p>Para bens e serviços na soma com prazo confirmado de até 10 anos e 1 mês, dividimos o valor na assinatura pelos dias do prazo (contando o primeiro e o último dia), com a sobra de centavos na última parcela. Obras, atas, prorrogações, contratos sem prazo confirmado, contados pelo valor final ou empenhado e prazos acima de 10 anos e 1 mês ficam fora da divisão. É uma conta do site, não um dado oficial nem previsão de gasto: o Estado não publica essa divisão e os pagamentos podem seguir outro ritmo.</p>
@@ -127,9 +128,10 @@
 
 <section id="periodo">
   <h2>4. Como o ano incompleto é comparado</h2>
-  <p>O arquivo do portal nem sempre traz os dois sistemas, e por isso eles podem ter datas diferentes. As somas param na carga mais antiga dos dois: o ano em curso vai de 1º de janeiro até essa data de corte. Sem isso, um ano teria bens e serviços de alguns dias sem as obras dos mesmos dias. A comparação usa os mesmos dias do ano anterior, nunca o ano inteiro. Nos gráficos, esse ano aparece tracejado.</p>
+  <p>O arquivo do portal nem sempre traz os dois sistemas, e por isso eles podem ter datas diferentes. Cada sistema conta até a própria data de download: bens e serviços vão até a data do SIGEF, e obras até a data do SICOP. A comparação com o ano anterior usa, para cada sistema, o mesmo período do ano anterior, sem misturar datas. Nos gráficos, o ano em curso aparece tracejado.</p>
+  <p>Na virada de ano, a página inicial muda para o ano novo quando os dois sistemas tiverem dados dele. Enquanto apenas um tiver, a página do ano novo já existe mostrando só esse sistema. Se um sistema continuar sem dados do ano novo após 31 de março, a página inicial muda para o ano novo com o outro sistema e avisa o que falta.</p>
   <p>Cada registro conta no ano da data de assinatura que a fonte informa, inclusive a renovação e o aditivo com número próprio, porque o contrato passa a valer na assinatura. Quando a renovação repete a data de assinatura original, o valor aparece no ano dessa assinatura.</p>
-  <p>Os números recentes ainda sobem: um contrato pode entrar no sistema meses depois de assinado. Contratos assinados depois da data de corte já aparecem na lista, com esse motivo escrito, mas ainda não entram na soma. Entram quando os dois sistemas tiverem carga até a data deles.</p>
+  <p>Os números recentes ainda sobem: um contrato pode entrar no sistema meses depois de assinado. Contratos assinados depois da data do seu sistema já aparecem na lista, com esse motivo escrito, mas ainda não entram na soma. Entram quando a carga daquele sistema alcançar a data deles.</p>
 </section>
 
 <section id="fora-da-conta">

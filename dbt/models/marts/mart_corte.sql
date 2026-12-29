@@ -1,9 +1,11 @@
 -- ─────────────────────────────────────────────────────────────────────────────
 -- mart_corte.sql
--- Até que dia os dados vão (spec 051). Uma linha. A data de cada sistema é a da
--- última carga que trouxe registro dele (control.pipeline_metadata); sem esse
--- registro, a da assinatura mais recente. O corte é a menor das duas, e as somas
--- do ano corrente param nele para comparar com o mesmo período do ano anterior.
+-- Até que dia os dados vão, por sistema de origem (specs 051 e 057 R48-R51).
+-- Uma linha. A data de cada sistema é a do download da última carga que trouxe
+-- registros dele (control.pipeline_metadata); sem esse registro, a assinatura
+-- mais recente. Cada sistema conta até a própria data (R49).
+-- Virada de ano (R50/R51): a página inicial muda de ano quando os dois sistemas
+-- têm dados do ano novo ou, a partir de 1º de abril, com o sistema que já tem.
 -- ─────────────────────────────────────────────────────────────────────────────
 
 {% set metadados = adapter.get_relation(
@@ -42,12 +44,32 @@ datas as (
     from cargas
     cross join assinaturas
 
+),
+
+calculado as (
+
+    select
+        dt_carga_sigef,
+        dt_carga_sicop,
+        least(dt_carga_sigef, dt_carga_sicop) as dt_corte,
+        case
+            when extract(year from dt_carga_sigef)::integer = extract(year from dt_carga_sicop)::integer
+                then extract(year from dt_carga_sigef)::integer
+            when greatest(dt_carga_sigef, dt_carga_sicop)
+                >= make_date(extract(year from greatest(dt_carga_sigef, dt_carga_sicop))::integer, 4, 1)
+                then extract(year from greatest(dt_carga_sigef, dt_carga_sicop))::integer
+            else extract(year from least(dt_carga_sigef, dt_carga_sicop))::integer
+        end as ano_corte
+    from datas
+
 )
 
 select
     dt_carga_sigef,
     dt_carga_sicop,
-    least(dt_carga_sigef, dt_carga_sicop) as dt_corte,
-    extract(year from least(dt_carga_sigef, dt_carga_sicop))::integer as ano_corte,
-    (least(dt_carga_sigef, dt_carga_sicop) - interval '1 year')::date as dt_corte_ano_anterior
-from datas
+    dt_corte,
+    ano_corte,
+    (dt_corte - interval '1 year')::date as dt_corte_ano_anterior,
+    extract(year from dt_carga_sigef)::integer < ano_corte
+    or extract(year from dt_carga_sicop)::integer < ano_corte as fl_sistema_sem_ano_corte
+from calculado

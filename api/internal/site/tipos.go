@@ -15,24 +15,12 @@ type Corte struct {
 }
 
 // texto diz até quando vão os dados. Com cargas em dias diferentes, mostra as
-// duas e onde as somas param; com cargas do mesmo dia, uma data só.
+// duas datas, já que cada sistema conta até a própria data (spec 057, R49).
 func (c Corte) texto() string {
 	if c.Sigef == "" || c.Sicop == "" || c.Sigef == c.Sicop {
 		return "Dados até " + dataBR(c.Data) + "."
 	}
-	bens, obras := "Bens e serviços até "+dataBR(c.Sigef), "Obras até "+dataBR(c.Sicop)
-	recente := c.Sigef
-	if c.Sicop < c.Sigef {
-		obras += ", última carga com obras"
-	} else {
-		bens += ", última carga com bens e serviços"
-		recente = c.Sicop
-	}
-	ate := dataBR(c.Data)
-	if c.Data[:4] == recente[:4] {
-		ate = ate[:5]
-	}
-	return bens + ". " + obras + ". As somas vão até " + ate + " para comparar os dois."
+	return "Bens e serviços até " + dataBR(c.Sigef) + ". Obras até " + dataBR(c.Sicop) + ". Cada sistema conta até a própria data."
 }
 
 // dataBR troca AAAA-MM-DD por DD/MM/AAAA.

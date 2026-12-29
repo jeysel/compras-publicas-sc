@@ -708,7 +708,7 @@ unit_tests:
     given:
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2024-12-06", ano_corte: 2024}
+          - {dt_corte: "2024-12-06", dt_carga_sigef: "2024-12-06", dt_carga_sicop: "2024-12-06", ano_corte: 2024}
       - input: ref('mart_contrato')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "um ano só", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-02-01", dt_fim: "2021-11-30", dt_fim_atual: "2021-11-30"}

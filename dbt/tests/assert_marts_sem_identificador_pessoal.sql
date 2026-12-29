@@ -16,7 +16,7 @@
     'mart_fornecedor_assinado_pago_ano', 'mart_orgao_assinado_pago_ano', 'mart_contrato_alteracao_ano',
     'mart_ramo', 'mart_ramo_ano',
     'mart_ano_forma_contratacao', 'mart_orgao_forma_contratacao', 'mart_ramo_forma_contratacao',
-    'mart_contrato_parcela_ano',
+    'mart_contrato_parcela_ano', 'mart_contrato_cadastro_tardio',
 ] %}
 
 {% if execute %}

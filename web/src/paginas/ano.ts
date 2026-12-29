@@ -21,11 +21,15 @@ function secaoComparacao(d: AnoResumo): Filho {
     const p: Periodo = { contratos: 0, contratos_anterior: 0, valor: agora, valor_anterior: antes };
     return [h("span", {}, nome, rumo(p) !== "sem-base" && h("span", { class: "sub" }, comparacao(p, d.ano))), reais(agora), ...(comAnterior ? [reais(antes)] : [])];
   };
+  const duasDatas = d.corte.sigef !== "" && d.corte.sicop !== "" && d.corte.sigef !== d.corte.sicop;
+  const legenda = parcial && comAnterior
+    ? (duasDatas ? `No mesmo período de cada sistema (${periodoPorExtenso(d.corte)})` : `De 1º de janeiro a ${diaMes(d.corte.data)} de cada ano`)
+    : "Valor na assinatura";
   return h("section", { class: "bloco-pagina" },
     h("h2", {}, comAnterior ? `Assinado em ${d.ano} e em ${d.ano - 1}` : `Assinado em ${d.ano}`),
     h("p", { class: "nota" }, `Um contrato assinado por 5 anos tem valor para 5 anos. O equivalente a 12 meses permite comparar contratos de prazos diferentes. ${CONTA_DO_SITE} `,
       link("/metodologia#equivalente", "Como calculamos")),
-    quadro(parcial && comAnterior ? `De 1º de janeiro a ${diaMes(d.corte.data)} de cada ano` : "Valor na assinatura", ["Valor", String(d.ano), ...(comAnterior ? [String(d.ano - 1)] : [])], [
+    quadro(legenda, ["Valor", String(d.ano), ...(comAnterior ? [String(d.ano - 1)] : [])], [
       linha("Total assinado", c.total, c.total_anterior),
       linha("Bens e serviços, sem o ramo de obras", b.valor_na_assinatura, c.bens_e_servicos_anterior),
       linha("Os mesmos, no equivalente a 12 meses", b.equivalente_12_meses, c.equivalente_12_meses_anterior)]),

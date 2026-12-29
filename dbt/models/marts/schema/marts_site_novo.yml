@@ -554,7 +554,7 @@ unit_tests:
           - {cod_unidade_gestora: "3", nu_contrato: "2024CT000003", ramo: "Outros", slug_ramo: "outros"}
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-27"}
+          - {dt_corte: "2026-12-27", dt_carga_sigef: "2026-12-27", dt_carga_sicop: "2026-12-27"}
     expect:
       rows:
         - {nu_contrato: "2020CT000001", vl_diferenca: null, fl_juntou_cadastros: false, motivo_fora: "mudou_unidade", forma_contratacao: "Pregão", slug_forma_contratacao: "pregao"}
@@ -654,7 +654,7 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000015", ramo: "Outros", slug_ramo: "outros"}
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-06"}
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-06", dt_carga_sicop: "2026-12-06"}
     expect:
       rows:
         - {nu_contrato: "2020CT000001", slug_contrato: "2020ct000001", cod_fornecedor: "12345678", vl_original: "100.00", vl_assinatura: "100.00", vl_conta: "100.00", vl_limite_ata: null, vl_diferenca: "50.00", ano_assinatura: 2024, fl_depois_do_corte: false, fl_reconferir: true, fl_conta_no_total: true, motivo_fora: null}
@@ -723,7 +723,7 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "F", ramo: "Outros", slug_ramo: "outros"}
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-06"}
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-06", dt_carga_sicop: "2026-12-06"}
     expect:
       rows:
         - {nu_contrato: "A", ds_titulo: "Aquisição de materiais de limpeza", motivo_fora: "em_edicao", fl_conta_no_total: false}
@@ -801,7 +801,7 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "ATA", ramo: "Outros", slug_ramo: "x"}
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-06"}
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-06", dt_carga_sicop: "2026-12-06"}
     expect:
       rows:
         - {nu_contrato: "12m", vl_equivalente: "1200.00", fl_prazo_confirmado: true, fl_prorrogado: false}
@@ -824,7 +824,7 @@ unit_tests:
     given:
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-06"}
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-06", dt_carga_sicop: "2026-12-06"}
       - input: ref('mart_orgao_ano')
         rows: []
       - input: ref('int_orgaos')
@@ -878,7 +878,7 @@ unit_tests:
     given:
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-06", ano_corte: 2026}
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-06", dt_carga_sicop: "2026-12-06", ano_corte: 2026}
       - input: ref('mart_contrato')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "A", tipo_instrumento: "contrato", ano_assinatura: 2025, dt_assinatura: "2025-03-01", vl_conta: 100, vl_limite_ata: null, fl_conta_no_total: true, fl_inativo: false, fl_valor_suspeito: false}
@@ -899,7 +899,7 @@ unit_tests:
     given:
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-06", ano_corte: 2026}
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-06", dt_carga_sicop: "2026-12-06", ano_corte: 2026}
       - input: ref('mart_contrato')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "A", ano_assinatura: 2025, dt_assinatura: "2025-03-01", vl_original: 10, vl_conta: 10, vl_diferenca: 500, fl_alteracao_unica: true, fl_conta_no_total: true}
@@ -928,7 +928,7 @@ unit_tests:
     given:
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2026-12-06", ano_corte: 2026}
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-06", dt_carga_sicop: "2026-12-06", ano_corte: 2026}
       - input: ref('mart_contrato')
         rows:
           - {cod_unidade_gestora: "540096", nu_contrato: "2021CT001332", ano_assinatura: 2020, dt_assinatura: "2020-11-23", vl_original: 500, vl_conta: 500, vl_diferenca: null, fl_alteracao_unica: false, fl_conta_no_total: true}
@@ -957,7 +957,7 @@ unit_tests:
     given:
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2024-12-06", ano_corte: 2024}
+          - {dt_corte: "2024-12-06", dt_carga_sigef: "2024-12-06", dt_carga_sicop: "2024-12-06", ano_corte: 2024}
       - input: ref('mart_contrato')
         rows:
           - {nu_contrato: "A", cod_fornecedor: "1", tipo_instrumento: "contrato", fl_conta_no_total: true, vl_conta: 100, dt_assinatura: "2020-12-15", ano_assinatura: 2020}

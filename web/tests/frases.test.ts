@@ -107,7 +107,7 @@ test("o original publicado só é citado quando já inclui alterações", () => 
 });
 
 test("a pergunta do corte só aparece com datas diferentes", () => {
-  assert.equal(perguntaDoCorte({ data: "2026-12-06", sigef: "2026-12-27", sicop: "2026-12-06" }), "Por que até 6 de dezembro?");
+  assert.equal(perguntaDoCorte({ data: "2026-12-06", sigef: "2026-12-27", sicop: "2026-12-06" }), "Por que duas datas?");
   assert.equal(perguntaDoCorte({ data: "2026-12-27", sigef: "2026-12-27", sicop: "2026-12-27" }), "");
   assert.equal(perguntaDoCorte({ data: "2026-12-27", sigef: "2026-12-27", sicop: "" }), "");
 });

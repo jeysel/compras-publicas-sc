@@ -357,7 +357,10 @@ select
     -- Marcações
     contratos.tipo_instrumento <> 'ata' and contratos.motivo_fora is null as fl_conta_no_total,
     contratos.motivo_fora,
-    contratos.dt_assinatura > corte.dt_corte as fl_depois_do_corte,
+    case
+        when contratos.sistema_origem = 'SICOP' then contratos.dt_assinatura > corte.dt_carga_sicop
+        else contratos.dt_assinatura > corte.dt_carga_sigef
+    end as fl_depois_do_corte,
     contratos.fl_inativo,
     contratos.fl_repetido_outro_sistema,
     contratos.cod_unidade_gestora_sicop as cod_unidade_gestora_outro_sistema,

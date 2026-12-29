@@ -1,16 +1,33 @@
-{#- Contratos que entram nas somas por ano (spec 051): no ano do corte, só o que
-    foi assinado até ele. fl_mesmo_periodo marca, em qualquer ano, o que foi
-    assinado de 1º de janeiro até o dia e o mês do corte. -#}
+{#- Contratos que entram nas somas por ano (specs 051 e 057 R49-R51): cada
+    sistema (SIGEF para bens e serviços, SICOP para obras) conta até a sua
+    própria data de download. fl_mesmo_periodo compara sempre o mesmo período
+    do ano anterior para cada sistema, sem misturar datas. -#}
 {% macro contratos_das_somas(filtro='contratos.fl_conta_no_total') -%}
 select
     contratos.*,
-    contratos.ano_assinatura = corte.ano_corte as fl_incompleto,
-    to_char(contratos.dt_assinatura, 'MMDD') <= to_char(corte.dt_corte, 'MMDD') as fl_mesmo_periodo
+    contratos.ano_assinatura >= corte.ano_corte as fl_incompleto,
+    case
+        when contratos.sistema_origem = 'SICOP' then
+            case
+                when extract(year from corte.dt_carga_sicop)::integer > corte.ano_corte then true
+                when extract(year from corte.dt_carga_sicop)::integer < corte.ano_corte then false
+                else to_char(contratos.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sicop, 'MMDD')
+            end
+        else
+            case
+                when extract(year from corte.dt_carga_sigef)::integer > corte.ano_corte then true
+                when extract(year from corte.dt_carga_sigef)::integer < corte.ano_corte then false
+                else to_char(contratos.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sigef, 'MMDD')
+            end
+    end as fl_mesmo_periodo
 from {{ ref('mart_contrato') }} as contratos
 cross join {{ ref('mart_corte') }} as corte
 where
     {{ filtro }}
-    and contratos.dt_assinatura <= corte.dt_corte
+    and contratos.dt_assinatura <= case
+        when contratos.sistema_origem = 'SICOP' then corte.dt_carga_sicop
+        else corte.dt_carga_sigef
+    end
 {%- endmacro %}
 
 

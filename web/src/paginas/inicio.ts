@@ -33,9 +33,13 @@ function orgaos(home: Home): HTMLElement {
   const ano = home.corte.ano;
   const teto = Math.max(...lista.flatMap((o) => [o.valor, o.valor_anterior]), 1);
   const pos = (v: number): string => ((v / teto) * 100).toFixed(2);
+  const duasDatas = home.corte.sigef !== "" && home.corte.sicop !== "" && home.corte.sigef !== home.corte.sicop;
+  const rotuloPeriodo = duasDatas
+    ? `no mesmo período de cada sistema (${periodoPorExtenso(home.corte)})`
+    : `até ${diaMes(home.corte.data)}`;
   return h("div", { class: "grafico" },
     h("h2", {}, tituloOrgaos(lista, ano)),
-    h("p", { class: "nota" }, `Em milhões de reais, até ${diaMes(home.corte.data)}: ${ano - 1} (círculo vazado) e ${ano} (círculo cheio)`),
+    h("p", { class: "nota" }, `Em milhões de reais, ${rotuloPeriodo}: ${ano - 1} (círculo vazado) e ${ano} (círculo cheio)`),
     h("ul", { class: "pares" }, ...lista.map((o) => {
       const [a, b] = [Math.min(o.valor, o.valor_anterior), Math.max(o.valor, o.valor_anterior)];
       return h("li", {},
@@ -47,7 +51,9 @@ function orgaos(home: Home): HTMLElement {
         h("strong", {}, milhoes(o.valor)));
     })),
     h("p", { class: "nota" }, link("/orgaos", "Ver todos os órgãos")),
-    dadosEmTabela(quadro(`Valor na assinatura, de 1º de janeiro a ${diaMes(home.corte.data)} de cada ano.`,
+    dadosEmTabela(quadro(duasDatas
+      ? `Valor na assinatura, no mesmo período de cada sistema (${periodoPorExtenso(home.corte)}).`
+      : `Valor na assinatura, de 1º de janeiro a ${diaMes(home.corte.data)} de cada ano.`,
       ["Órgão", String(ano - 1), String(ano)], lista.map((o) => [o.nome, reais(o.valor_anterior), reais(o.valor)]))));
 }
 
