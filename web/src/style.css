@@ -162,6 +162,13 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .anos span { flex: 1 1 0; min-width: 0; text-align: center; }
 .anos .realce { color: var(--texto); }
 .sec { display: inline; }
+.barras-anos { position: relative; display: flex; gap: 12px; margin-top: 14px; }
+.barras-anos::after { content: ""; position: absolute; left: 0; right: 0; bottom: 26px; border-bottom: 1px solid var(--texto); pointer-events: none; }
+.coluna-ano { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; text-decoration: none; color: inherit; }
+.coluna-ano .barra-ano { height: 252px; }
+.coluna-ano .ano-rotulo { font-size: 14px; line-height: 26px; text-align: center; color: var(--apoio); }
+.coluna-ano.realce .ano-rotulo { font-weight: 700; color: var(--texto); }
+.coluna-ano:hover .ano-rotulo, .coluna-ano:focus-visible .ano-rotulo { text-decoration: underline; color: var(--texto); }
 
 /* Assinado e pago lado a lado, na empresa e no órgão */
 .par-ano { flex: 1 1 0; min-width: 0; height: 100%; display: flex; justify-content: center; gap: 2px; }
@@ -239,6 +246,14 @@ main + .rodape { border-top: 1px solid var(--linha); }
 .abas { display: flex; gap: 28px; border-bottom: 1px solid var(--linha-forte); margin-bottom: 20px; }
 .abas button { border: 0; background: none; padding: 12px 0; min-height: 44px; margin-bottom: -1px; border-bottom: 3px solid transparent; cursor: pointer; }
 .abas button[aria-selected="true"] { font-weight: 700; border-color: var(--texto); }
+.escolha-mudanca { display: inline-flex; gap: 8px; margin-bottom: 16px; }
+.escolha-mudanca .botao[aria-pressed="true"] { background: var(--texto); color: var(--fundo); border-color: var(--texto); font-weight: 600; }
+.contrato-topo { display: flex; flex-direction: column; gap: 6px; max-width: 74ch; }
+.contrato-fornecedor { font-size: 20px; line-height: 1.3; font-weight: 600; }
+.contrato-orgao { font-size: 15px; color: var(--apoio); }
+.contrato-objeto { font-size: 16px; line-height: 1.45; margin-top: 4px; overflow-wrap: anywhere; }
+.botao-texto { border: 0; background: none; padding: 6px 0; color: var(--apoio); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: 15px; }
+.botao-texto:hover { color: var(--texto); }
 .depois { padding-top: 20px; }
 .paginas { display: flex; align-items: center; gap: 16px; padding-top: 20px; }
 
@@ -262,8 +277,8 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
 .artigo th.principal { width: 34%; }
 
 /* Órgão, fornecedor, contrato */
-.numeros { display: flex; flex-wrap: wrap; gap: 20px 56px; padding: 22px 0; border: solid var(--linha-forte); border-width: 1px 0; }
-.numeros > div { max-width: 340px; }
+.numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 24px 40px; padding: 22px 0; border: solid var(--linha-forte); border-width: 1px 0; }
+.numeros > div { min-width: 0; }
 .numeros dt { font-size: 15px; }
 .numeros dd { margin: 0; font-size: 34px; line-height: 1.1; font-weight: 700; font-stretch: 88%; font-variant-numeric: tabular-nums; }
 .numeros dd small { display: block; font-size: 14px; line-height: 1.45; font-weight: 400; font-stretch: 100%; color: var(--apoio); margin-top: 6px; }
@@ -332,6 +347,7 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
 /* Com duas barras por ano, os números ficam só na tabela. */
 @media (max-width: 900px) {
   .par-ano b { display: none; }
+  .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px 28px; }
 }
 
 /* Listas viram linhas de duas alturas antes de as colunas espremerem. */
@@ -375,8 +391,13 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .mapa-faixa.maior strong { font-size: 18px; }
   .destaques { grid-template-columns: minmax(0, 1fr); gap: 28px; padding: 24px 0; }
   .destaque .grande { font-size: 34px; }
-  .barras, .anos { gap: 4px; }
-  .barra-ano b, .anos { font-size: 12px; }
+  .barras, .anos, .barras-anos { gap: 4px; }
+  .barra-ano b, .anos, .coluna-ano .ano-rotulo { font-size: 12px; }
+  .numeros { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px 0; }
+  .numeros dd { font-size: 28px; }
+  .abertura { gap: 10px; }
+  .contrato-fornecedor { font-size: 18px; }
+  .contrato-objeto { font-size: 15px; }
   .par-ano { gap: 1px; }
   .par-ano .traco { font-size: 12px; }
   .tabela-por-ano :is(th, td) { font-size: 12.5px; padding: 10px 4px 10px 0; }

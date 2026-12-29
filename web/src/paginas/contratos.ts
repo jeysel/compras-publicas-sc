@@ -9,7 +9,19 @@ import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
 
 const CHAVES = ["aba", "motivo", "q", "ramo", "orgao", "ano", "tipo", "fornecedor", "ordenar", "pagina"] as const;
 const PADRAO: Estado = { aba: "todos" };
-const ABAS = ["todos", "aumentos", "reducoes", "fora-da-soma"] as const;
+const ABAS_API = ["todos", "aumentos", "reducoes", "fora-da-soma"] as const;
+const ABAS_VISIVEIS = ["todos", "mudancas", "fora-da-soma"] as const;
+
+export type AbaAPI = (typeof ABAS_API)[number];
+export type AbaVisivel = (typeof ABAS_VISIVEIS)[number];
+
+/** Mantém os endereços antigos (aba=aumentos e aba=reducoes) sob a aba "Mudanças de valor". */
+export function normalizarAba(valor: string | undefined): { aba: AbaAPI; abaVisivel: AbaVisivel } {
+  if (valor === "mudancas") return { aba: "aumentos", abaVisivel: "mudancas" };
+  if (valor === "aumentos" || valor === "reducoes") return { aba: valor, abaVisivel: "mudancas" };
+  if (valor === "fora-da-soma") return { aba: "fora-da-soma", abaVisivel: "fora-da-soma" };
+  return { aba: "todos", abaVisivel: "todos" };
+}
 
 const TEXTOS: Record<string, string> = {
   aumentos: "O aumento reúne prorrogações, reajustes e acréscimos, e não indica irregularidade. Muitos contratos foram renovados por vários anos: o valor na assinatura cobre só o primeiro período, e o valor atualizado soma todos.",
@@ -70,7 +82,7 @@ function contagem(d: ListaContratos, visao: Visao, estado: Estado): Filho[] {
     visao === "todos" && ano !== undefined && ano !== "" && h("span", { class: "nota" }, " ", link(`/anos/${ano}`, `Contratado e pago dos assinados em ${ano}`), "."),
     t.fora_da_soma > 0 && h("span", { class: "nota" }, ` A lista tem mais ${contar(t.fora_da_soma, "registro", "registros")} fora da soma, com o motivo em cada um. `,
       link(foraDaSoma({ q, ramo, orgao, ano, tipo, fornecedor }), "Por quê"), "."),
-    depois > 0 && h("span", { class: "nota" }, ` Outros ${contar(depois, "registro não entra", "registros não entram")} na soma, com o motivo em cada um. `,
+    depois > 0 && h("span", { class: "nota" }, ` ${depois === 1 ? "Outro 1 registro não entra" : `Outros ${numero(depois)} registros não entram`} na soma, com o motivo em cada um. `,
       link("/metodologia#fora-da-conta", "Entenda"), ".")];
 }
 
@@ -78,7 +90,9 @@ export function iniciar(): void {
   const form = achar<HTMLFormElement>("filtros");
   const campos = ["motivo", "ramo", "orgao", "ano", "tipo", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
   const q = achar<HTMLInputElement>("q");
-  const abas = ABAS.map((a) => achar<HTMLButtonElement>(`aba-${a}`));
+  const abas = ABAS_VISIVEIS.map((a) => achar<HTMLButtonElement>(`aba-${a}`));
+  const escolhaMudanca = achar("escolha-mudanca");
+  const subMudancas = (["aumentos", "reducoes"] as const).map((s) => achar<HTMLButtonElement>(`sub-${s}`));
   const aviso = achar("estado");
   const tabela = achar("lista");
   const sinal = umPorVez();
@@ -86,29 +100,34 @@ export function iniciar(): void {
 
   function ler(): Estado {
     const e = lerBusca(window.location.search, CHAVES, PADRAO);
-    if (!(ABAS as readonly string[]).includes(e.aba ?? "")) e.aba = "todos";
+    e.aba = normalizarAba(e.aba).aba;
     // Motivo que não existe mais, em endereço guardado, abre a aba inteira.
     if (e.aba !== "fora-da-soma" || MOTIVOS[e.motivo ?? ""] === undefined) e.motivo = "";
     return e;
   }
 
-  const aba = (): string => estado.aba ?? "todos";
+  const aba = (): AbaAPI => normalizarAba(estado.aba).aba;
 
   /** Põe o estado da URL nos campos; opção que não existe fica em branco. */
   const refletir = (): void => {
+    const { aba: atual, abaVisivel } = normalizarAba(estado.aba);
     abas.forEach((b) => {
-      const sim = b.dataset.aba === aba();
+      const sim = b.dataset.aba === abaVisivel;
       b.setAttribute("aria-selected", String(sim));
       b.tabIndex = sim ? 0 : -1;
     });
-    achar("painel").setAttribute("aria-labelledby", `aba-${aba()}`);
+    achar("painel").setAttribute("aria-labelledby", `aba-${abaVisivel}`);
+    escolhaMudanca.hidden = abaVisivel !== "mudancas";
+    subMudancas.forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.sub === atual));
+    });
     const texto = achar("texto-aba");
-    achar("campo-motivo").hidden = aba() !== "fora-da-soma";
-    texto.hidden = TEXTOS[aba()] === undefined;
-    texto.textContent = TEXTOS[aba()] ?? "";
-    achar("ordenar").replaceChildren(...(ORDENS[aba()] ?? []).map(([v, t]) => h("option", { value: v }, t)));
+    achar("campo-motivo").hidden = atual !== "fora-da-soma";
+    texto.hidden = TEXTOS[atual] === undefined;
+    texto.textContent = TEXTOS[atual] ?? "";
+    achar("ordenar").replaceChildren(...(ORDENS[atual] ?? []).map(([v, t]) => h("option", { value: v }, t)));
     const ata = achar<HTMLSelectElement>("tipo").querySelector<HTMLOptionElement>('option[value="ata"]');
-    if (ata) ata.hidden = ata.disabled = aba() !== "todos";
+    if (ata) ata.hidden = ata.disabled = atual !== "todos";
     for (const c of campos) c.value = estado[c.id] ?? "";
     if (document.activeElement !== q) q.value = estado.q ?? "";
     const ativos = ["motivo", "q", "ramo", "orgao", "ano", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
@@ -142,7 +161,7 @@ export function iniciar(): void {
         return;
       }
       const legenda = `Página ${numero(d.pagina)}, com ${numero(d.itens.length)} de ${contar(d.total.registros, "registro", "registros")}`;
-      tabela.replaceChildren(tabelaContratos(legenda, d.itens, visao));
+      tabela.replaceChildren(tabelaContratos(legenda, d.itens, visao, { corte: d.corte }));
     } catch (e) {
       if (e instanceof DOMException) return;
       tabela.replaceChildren();
@@ -160,7 +179,11 @@ export function iniciar(): void {
   };
 
   abas.forEach((b, i) => {
-    b.addEventListener("click", () => ir({ aba: b.dataset.aba ?? "todos", motivo: "", ordenar: "", ...(b.dataset.aba !== "todos" && estado.tipo === "ata" ? { tipo: "" } : {}) }));
+    b.addEventListener("click", () => {
+      const alvo = b.dataset.aba === "mudancas" ? "aumentos" : (b.dataset.aba ?? "todos");
+      if (b.dataset.aba === "mudancas" && (aba() === "aumentos" || aba() === "reducoes")) return;
+      ir({ aba: alvo, motivo: "", ordenar: "", ...(alvo !== "todos" && estado.tipo === "ata" ? { tipo: "" } : {}) });
+    });
     b.addEventListener("keydown", (e) => {
       const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
       if (passo === 0) return;
@@ -168,6 +191,13 @@ export function iniciar(): void {
       const alvo = abas[(i + passo + abas.length) % abas.length];
       alvo?.focus();
       alvo?.click();
+    });
+  });
+  subMudancas.forEach((b) => {
+    b.addEventListener("click", () => {
+      const alvo = b.dataset.sub ?? "aumentos";
+      if (aba() === alvo) return;
+      ir({ aba: alvo, ordenar: "" });
     });
   });
   for (const c of campos) c.addEventListener("change", () => ir({ [c.id]: c.value }));

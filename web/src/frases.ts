@@ -1,7 +1,7 @@
 // Títulos que afirmam algo, gerados dos dados. Cada função devolve um texto
 // neutro quando a afirmação não vale. Funções puras, cobertas em tests/.
 
-import { contar, data, diaMes, numero, porcento, reaisExatos, reaisPorExtenso } from "./formato.ts";
+import { contar, data, diaMes, numero, porcento, reaisExatos, reaisPorExtenso, valorPlural } from "./formato.ts";
 import type { Ano, AnoResumo, BensServicos, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
 
 const ESTAVEL = 0.02;
@@ -80,7 +80,7 @@ export function apoio(h: Home): string {
 /** Parte do ano que vem de contratos longos de bens e serviços (spec 058). */
 export function prazoLongo(h: Pick<Home, "valor_prazo_longo">): string {
   return h.valor_prazo_longo <= 0 ? ""
-    : `Desse valor, ${reaisPorExtenso(h.valor_prazo_longo)} vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.`;
+    : `Desse valor, ${reaisPorExtenso(h.valor_prazo_longo)} ${valorPlural(h.valor_prazo_longo) ? "vêm" : "vem"} de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.`;
 }
 
 export function tituloMapa(h: Home): string {
