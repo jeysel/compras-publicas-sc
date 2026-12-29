@@ -649,6 +649,11 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		return 1
 	}
 
+	if *producao && (*pularSite || strings.TrimSpace(*siteURL) == "") {
+		fmt.Fprintln(stderr, "ERRO: aplicar --producao exige --site-url (ou ATUALIZACAO_SITE_URL) e não permite --pular-site")
+		return 1
+	}
+
 	raiz, err := mensal.ValidarRaiz(*raizFlag)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
@@ -878,14 +883,20 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 
 	// 10. Conferência do site, acervo e fechamento (R9, R11, R45)
 	fmt.Fprintln(stdout, "[5/5] Conferindo site e atualizando acervo...")
+	if *producao && (*pularSite || strings.TrimSpace(*siteURL) == "") {
+		estado.Erro = "conferência do site obrigatória em --producao"
+		_ = mensal.SalvarEstado(pasta, estado)
+		fmt.Fprintln(stderr, "ERRO: aplicar --producao não pode concluir sem endereço do site (--site-url).")
+		return 1
+	}
 	if !*pularSite && strings.TrimSpace(*siteURL) != "" {
-		if err := mensal.ConferirSitePublico(ctx, *siteURL, 2*time.Second); err != nil {
+		if err := mensal.ConferirSitePublico(ctx, *siteURL, 2*time.Second, &manifesto); err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
 			fmt.Fprintf(stderr, "ERRO na conferência do site (%s): %v\nUse 'ingest desfazer' se precisar reverter.\n", *siteURL, err)
 			return 1
 		}
-		fmt.Fprintf(stdout, "  Conferência do site (%s): todas as rotas responderam HTTP 200.\n", *siteURL)
+		fmt.Fprintf(stdout, "  Conferência do site (%s): rotas HTTP 200, manchete, totais por ano e datas conferem.\n", *siteURL)
 	}
 
 	_, _ = conn.Exec(ctx, `UPDATE control.execucao_atualizacao SET etapa = 'concluido' WHERE execucao_id = $1`, manifesto.ExecucaoID)

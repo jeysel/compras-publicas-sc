@@ -247,17 +247,19 @@ func CompararTotaisComResumo(ctx context.Context, conn *pgx.Conn, schemaNovo str
 }
 
 // ConferirSitePublico consulta as rotas principais do site, um pedido por vez
-// com pausa de 2 segundos, exigindo HTTP 200 em todas (R45).
-func ConferirSitePublico(ctx context.Context, baseURL string, pausa time.Duration) error {
+// com pausa de 2 segundos, exigindo HTTP 200 em todas e conferindo manchete,
+// totais por ano e as duas datas em /api/v1/home/resumo contra o manifesto (R45).
+func ConferirSitePublico(ctx context.Context, baseURL string, pausa time.Duration, m *ManifestoPreparar) error {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if base == "" {
-		return nil
+		return errors.New("endereço do site não informado para conferência")
 	}
 	if pausa <= 0 {
 		pausa = 2 * time.Second
 	}
 	cli := &http.Client{Timeout: 20 * time.Second}
 	rotas := []string{"/", "/orgaos", "/ramos", "/metodologia", "/api/v1/home/resumo"}
+	var bodyHome []byte
 	for i, rota := range rotas {
 		if i > 0 {
 			select {
@@ -275,9 +277,107 @@ func ConferirSitePublico(ctx context.Context, baseURL string, pausa time.Duratio
 		if err != nil {
 			return fmt.Errorf("conferência do site falhou em %s: %w", rota, err)
 		}
+		var body []byte
+		if rota == "/api/v1/home/resumo" {
+			var buf bytes.Buffer
+			_, _ = buf.ReadFrom(resp.Body)
+			body = buf.Bytes()
+		}
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
 			return fmt.Errorf("conferência do site retornou HTTP %d em %s", resp.StatusCode, rota)
+		}
+		if rota == "/api/v1/home/resumo" {
+			bodyHome = body
+		}
+	}
+	if m == nil {
+		return nil
+	}
+	return conferirHomeResumoJSON(bodyHome, *m)
+}
+
+func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
+	var home struct {
+		Corte struct {
+			Ano   int    `json:"ano"`
+			Sigef string `json:"sigef"`
+			Sicop string `json:"sicop"`
+		} `json:"corte"`
+		Total struct {
+			Contratos     int64   `json:"contratos"`
+			Valor         float64 `json:"valor"`
+			ValorAnterior float64 `json:"valor_anterior"`
+		} `json:"total"`
+		Anos []struct {
+			Ano       int     `json:"ano"`
+			Bens      float64 `json:"bens_e_servicos"`
+			Obras     float64 `json:"obras"`
+			Contratos int64   `json:"contratos"`
+		} `json:"anos"`
+	}
+	if err := json.Unmarshal(body, &home); err != nil {
+		return fmt.Errorf("resposta inválida de /api/v1/home/resumo: %w", err)
+	}
+
+	// 1. Confere as duas datas (SIGEF e SICOP)
+	fmtData := func(iso string) string {
+		if t, err := time.Parse("2006-01-02", strings.TrimSpace(iso)); err == nil {
+			return t.Format("02/01/2006")
+		}
+		return strings.TrimSpace(iso)
+	}
+	if m.EsperadoDataSigef != "" && fmtData(home.Corte.Sigef) != m.EsperadoDataSigef {
+		return fmt.Errorf("data SIGEF no site (%s) diverge do resumo (%s)", fmtData(home.Corte.Sigef), m.EsperadoDataSigef)
+	}
+	if m.EsperadoDataSicop != "" && fmtData(home.Corte.Sicop) != m.EsperadoDataSicop {
+		return fmt.Errorf("data SICOP no site (%s) diverge do resumo (%s)", fmtData(home.Corte.Sicop), m.EsperadoDataSicop)
+	}
+
+	// 2. Confere manchete
+	if m.EsperadoManchete != "" {
+		var mancheteSite string
+		if home.Total.ValorAnterior > 0 {
+			pct := math.Round(math.Abs(home.Total.Valor/home.Total.ValorAnterior-1) * 100)
+			dir := "a mais"
+			if home.Total.Valor < home.Total.ValorAnterior {
+				dir = "a menos"
+			}
+			mancheteSite = fmt.Sprintf("%d: %d contratos, %s (%.0f%% %s que em %d)",
+				home.Corte.Ano, home.Total.Contratos, fmtReais(home.Total.Valor), pct, dir, home.Corte.Ano-1)
+		} else {
+			mancheteSite = fmt.Sprintf("%d: %d contratos, %s", home.Corte.Ano, home.Total.Contratos, fmtReais(home.Total.Valor))
+		}
+		if mancheteSite != m.EsperadoManchete {
+			return fmt.Errorf("manchete no site (%q) diverge do resumo (%q)", mancheteSite, m.EsperadoManchete)
+		}
+	}
+
+	// 3. Confere totais por ano
+	if len(m.EsperadoPorAno) > 0 {
+		obtidos := map[int]struct {
+			qt int64
+			vl float64
+		}{}
+		for _, a := range home.Anos {
+			obtidos[a.Ano] = struct {
+				qt int64
+				vl float64
+			}{qt: a.Contratos, vl: a.Bens + a.Obras}
+		}
+		for _, esp := range m.EsperadoPorAno {
+			if esp.DepoisQt == 0 && math.Abs(esp.DepoisVl) < 0.005 {
+				continue
+			}
+			obt, ok := obtidos[esp.Ano]
+			if !ok {
+				return fmt.Errorf("ano %d ausente em /api/v1/home/resumo (esperado %d contratos, %s)",
+					esp.Ano, esp.DepoisQt, fmtReais(esp.DepoisVl))
+			}
+			if obt.qt != esp.DepoisQt || math.Abs(obt.vl-esp.DepoisVl) >= 0.005 {
+				return fmt.Errorf("ano %d no site diverge do resumo: obtido %d contratos (%s), esperado %d (%s)",
+					esp.Ano, obt.qt, fmtReais(obt.vl), esp.DepoisQt, fmtReais(esp.DepoisVl))
+			}
 		}
 	}
 	return nil
