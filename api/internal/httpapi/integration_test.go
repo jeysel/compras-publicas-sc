@@ -168,7 +168,12 @@ func TestIntegrationSaudeEOpenAPI(t *testing.T) {
 }
 
 func TestIntegrationPaginas(t *testing.T) {
-	h, _ := servidor(t, valoresDaOrdem...)
+	h, _ := servidor(t, append(slices.Clone(valoresDaOrdem),
+		`insert into marts.mart_ramo (ramo, slug_ramo, dt_primeiro_contrato, dt_ultimo_contrato, qt_registros, qt_contratos, vl_original) values
+('Desenvolvimento de software', 'desenvolvimento-de-software', '2024-01-01', '2024-01-01', 0, 0, 0),
+('Alimentação', 'alimentacao', '2024-01-01', '2024-01-01', 0, 0, 0),
+('Limpeza e higiene', 'limpeza-e-higiene', '2024-01-01', '2024-01-01', 0, 0, 0)
+on conflict (slug_ramo) do nothing`)...)
 	titulos := map[string]string{}
 	paginas := []string{"/anos/2024", "/orgaos/secretaria-de-teste-a", "/fornecedores/11111111", "/contratos/orgao-x/x-a"}
 	for _, p := range webpages.Fixas {
@@ -297,7 +302,7 @@ func TestIntegrationSemHostInterno(t *testing.T) {
 	} {
 		conferir(h, c, status)
 	}
-	itens := strings.NewReplacer("/orgaos/{slug}", "/orgaos/secretaria-de-teste-a", "{raiz}", "11111111", "{ug}", "orgao-x", "{slug}", "x-a", "{ano}", "2024")
+	itens := strings.NewReplacer("/orgaos/{slug}", "/orgaos/secretaria-de-teste-a", "/ramos/{slug}", "/ramos/obras-e-construcao", "{raiz}", "11111111", "{ug}", "orgao-x", "{slug}", "x-a", "{ano}", "2024")
 	for c := range ler[struct{ Paths map[string]any }](t, h, "/openapi.json").Paths {
 		if strings.Contains(c, "{") {
 			// Subteste: a transação com os registros de teste fecha antes da próxima.
