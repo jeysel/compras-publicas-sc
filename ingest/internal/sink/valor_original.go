@@ -238,7 +238,7 @@ func calcularMudancasPreview(ctx context.Context, tx pgx.Tx, preview *UpsertPrev
 		case normalizer.TimestampColumns[col]:
 			cmpParts = append(cmpParts, fmt.Sprintf("t.%[1]s::timestamp IS DISTINCT FROM NULLIF(r.%[1]s::text, '')::timestamp", col))
 		default:
-			cmpParts = append(cmpParts, fmt.Sprintf("t.%[1]s::text IS DISTINCT FROM r.%[1]s::text", col))
+			cmpParts = append(cmpParts, fmt.Sprintf("NULLIF(btrim(t.%[1]s::text), '') IS DISTINCT FROM NULLIF(btrim(r.%[1]s::text), '')", col))
 		}
 	}
 	qAlt := fmt.Sprintf(`
