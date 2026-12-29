@@ -996,17 +996,21 @@ func TestIntegrationContaDaAssinaturaEEquivalente(t *testing.T) {
 	leitura := func(n string) string {
 		return `insert into marts.mart_conferencia (tipo, chave, texto, fonte, dt_conferencia) values ('assinatura', 'X1|` + n + `', 'T', 'Fonte X', '2026-12-28')`
 	}
-	conta := func(n, fecha string) string {
-		return `insert into marts.mart_contrato_assinatura (cod_unidade_gestora, nu_contrato, vl_original_publicado, vl_atual_conferido, vl_alteracoes, vl_assinatura, fl_conta_fecha, fonte, dt_leitura, alteracoes)
-values ('X1', '` + n + `', 900, 1000, 400, 600, ` + fecha + `, 'Fonte X', '2026-12-28', '2025-01-01;Aditivo;Prazo;400.00')`
+	conta := func(n, fecha, corrigido string) string {
+		return `insert into marts.mart_contrato_assinatura (cod_unidade_gestora, nu_contrato, vl_original_publicado, vl_atual_conferido, vl_alteracoes, vl_assinatura, fl_conta_fecha, fonte, dt_leitura, alteracoes, fl_corrigido)
+values ('X1', '` + n + `', 900, 1000, 400, 600, ` + fecha + `, 'Fonte X', '2026-12-28', '2025-01-01;Aditivo;Prazo;400.00', ` + corrigido + `)`
 	}
 	h, _ := servidor(t,
-		contratoTeste("X-1", campos, "900, 1000, 600, 'assinatura', 600, true, 300, 24, true, '2026-01-31', 'Pregão Eletrônico Lei 14.133'"), leitura("X-1"), conta("X-1", "true"),
+		contratoTeste("X-1", campos, "900, 1000, 600, 'assinatura', 600, true, 300, 24, true, '2026-01-31', 'Pregão Eletrônico Lei 14.133'"), leitura("X-1"), conta("X-1", "true", "true"),
 		`insert into marts.mart_contrato_alteracao_ano (cod_unidade_gestora, nu_contrato, ano, datas_prazo, vl_alteracoes)
 values ('X1', 'X-1', 2026, '', -100), ('X1', 'X-1', 2025, '2025-01-01;2025-12-02', 500)`,
-		contratoTeste("X-2", campos, "900, 1000, 600, 'assinatura', 600, true, 600, null, false, null, 'Pregão Eletrônico Lei 14.133'"), leitura("X-2"), conta("X-2", "false"),
+		contratoTeste("X-2", campos, "900, 1000, 600, 'assinatura', 600, true, 600, null, false, null, 'Pregão Eletrônico Lei 14.133'"), leitura("X-2"), conta("X-2", "false", "true"),
 		contratoTeste("X-3", campos, "900, 500, 500, 'final', 600, true, 500, 24, true, '2026-01-31', 'Pregão - Lei 8.666'"),
 		contratoTeste("X-4", campos, "900, 900, 900, 'original', 900, false, null, 24, true, '2026-01-31', 'Concorrência - Lei 14.133'"),
+		contratoTeste("X-5", campos, "600, 1000, 600, 'original', 600, true, 600, 12, true, '2026-01-31', 'Pregão'"), conta("X-5", "true", "false"),
+		`insert into marts.mart_contrato_alteracao_ano (cod_unidade_gestora, nu_contrato, ano, datas_prazo, vl_alteracoes)
+values ('X1', 'X-5', 2025, '2025-01-01', 400)`,
+		contratoTeste("X-6", campos, "600, 1100, 600, 'original', 600, true, 600, 12, true, '2026-01-31', 'Pregão'"), conta("X-6", "false", "false"),
 	)
 	type item struct {
 		Assinado    float64  `json:"valor_na_assinatura"`
@@ -1024,6 +1028,17 @@ values ('X1', 'X-1', 2026, '', -100), ('X1', 'X-1', 2025, '2025-01-01;2025-12-02
 				Valor float64
 			} `json:"alteracoes_por_ano"`
 		} `json:"conta_da_assinatura"`
+		Alteracoes *struct {
+			Mudancas   float64 `json:"soma_das_alteracoes"`
+			Fonte      string  `json:"fonte"`
+			Data       string  `json:"data"`
+			Alteracoes []struct{ Data, Tipo string }
+			PorAno     []struct {
+				Ano   int
+				Datas []string `json:"datas_das_alteracoes_de_prazo"`
+				Valor float64
+			} `json:"alteracoes_por_ano"`
+		} `json:"alteracoes_da_ficha"`
 	}
 	for _, k := range []struct {
 		numero      string
@@ -1031,13 +1046,14 @@ values ('X1', 'X-1', 2026, '', -100), ('X1', 'X-1', 2025, '2025-01-01;2025-12-02
 		equivalente float64
 		novaLei     bool
 		conta       bool
-	}{{"x-1", 600, 300, true, true}, {"x-2", 600, 0, false, false}, {"x-3", 600, 0, false, false}, {"x-4", 900, 0, false, false}} {
+		alteracoes  bool
+	}{{"x-1", 600, 300, true, true, false}, {"x-2", 600, 0, false, false, false}, {"x-3", 600, 0, false, false, false}, {"x-4", 900, 0, false, false, false}, {"x-5", 600, 0, false, false, true}, {"x-6", 600, 0, false, false, false}} {
 		f := ler[item](t, h, "/api/v1/contratos/orgao-x/"+k.numero)
 		eq := 0.0
 		if f.Equivalente != nil {
 			eq = *f.Equivalente
 		}
-		if f.Assinado != k.assinado || eq != k.equivalente || f.NovaLei != k.novaLei || (f.Conta != nil) != k.conta {
+		if f.Assinado != k.assinado || eq != k.equivalente || f.NovaLei != k.novaLei || (f.Conta != nil) != k.conta || (f.Alteracoes != nil) != k.alteracoes {
 			t.Errorf("%s = %+v", k.numero, f)
 		}
 		if k.conta && (f.Conta.Atualizado-f.Conta.Mudancas != f.Conta.Assinatura || len(f.Conta.Alteracoes) != 1) {
@@ -1047,6 +1063,12 @@ values ('X1', 'X-1', 2026, '', -100), ('X1', 'X-1', 2025, '2025-01-01;2025-12-02
 			a := f.Conta.PorAno
 			if len(a) != 2 || a[0].Ano != 2025 || len(a[0].Datas) != 2 || a[1].Datas == nil || len(a[1].Datas) != 0 || a[0].Valor+a[1].Valor != f.Conta.Mudancas {
 				t.Errorf("alterações por ano de %s = %+v", k.numero, a)
+			}
+		}
+		if k.alteracoes {
+			af := f.Alteracoes
+			if af.Mudancas != 400 || af.Fonte != "Fonte X" || af.Data != "2026-12-28" || len(af.Alteracoes) != 1 || len(af.PorAno) != 1 || af.PorAno[0].Ano != 2025 {
+				t.Errorf("alteracoes_da_ficha de %s = %+v", k.numero, af)
 			}
 		}
 	}

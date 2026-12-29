@@ -250,12 +250,12 @@ models:
             where: "tipo = 'assinatura'"
     columns:
       - name: tipo
-        description: "assinatura (corrige o valor), original_alterado (só avisa) ou prazo (só prazo e prorrogação)"
+        description: "assinatura (corrige o valor), original_alterado (só avisa), prazo (só prazo e prorrogação) ou alteracoes (original certo, guarda só as alterações)"
         tests:
           - not_null
           - accepted_values:
               arguments:
-                values: [assinatura, original_alterado, prazo]
+                values: [assinatura, original_alterado, prazo, alteracoes]
       - name: conta
         description: "O que explica o original publicado: todas_ate_inclusao, positivas ou documento"
         tests:

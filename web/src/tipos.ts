@@ -4,6 +4,7 @@ import type { components } from "./api-types.ts";
 type S = components["schemas"];
 
 export type AlteracoesAno = S["AlteracoesAno"];
+export type AlteracoesFicha = S["AlteracoesFicha"];
 export type Ano = S["Ano"];
 export type AnoResumo = S["AnoResumo"];
 export type AssinadoPagoAno = S["AssinadoPagoAno"];
