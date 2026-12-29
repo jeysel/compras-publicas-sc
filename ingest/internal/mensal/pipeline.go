@@ -1,0 +1,227 @@
+package mensal
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"math"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/sink"
+)
+
+// ImpressaoDigitalBanco identifica o estado exato de um banco antes do aplicar,
+// para impedir aplicar sobre uma produção que mudou desde o preparar (Item 1.1).
+type ImpressaoDigitalBanco struct {
+	RawContratosQt   int64  `json:"raw_contratos_qt"`
+	RawContratosHash string `json:"raw_contratos_hash"`
+	CargaSigef       string `json:"carga_sigef"`
+	CargaSicop       string `json:"carga_sicop"`
+}
+
+// ManifestoPreparar conecta preparar -> aplicar pelos mesmos arquivos e hashes (Item 1.1).
+type ManifestoPreparar struct {
+	ExecucaoID         string                    `json:"execucao_id"`
+	DataDownload       string                    `json:"data_download"`
+	PeriodoAte         string                    `json:"periodo_ate"`
+	Encoding           string                    `json:"encoding"`
+	CSVContratos       string                    `json:"csv_contratos"`
+	CSVContratosSHA256 string                    `json:"csv_contratos_sha256"`
+	ClassificacaoDir   string                    `json:"classificacao_dir,omitempty"`
+	DocsManifesto      string                    `json:"docs_manifesto,omitempty"`
+	DocsManifestoSHA   string                    `json:"docs_manifesto_sha256,omitempty"`
+	OrigemFingerprint  ImpressaoDigitalBanco     `json:"origem_fingerprint"`
+	EsperadoTotalQt    int64                     `json:"esperado_total_qt"`
+	EsperadoTotalVl    float64                   `json:"esperado_total_vl"`
+	EsperadoPorAno     []LinhaAnoResumo          `json:"esperado_por_ano"`
+	ConferenciasAceitas []sink.ConferenciaAceita `json:"conferencias_aceitas,omitempty"`
+	DecisoesUnidades   []sink.DecisaoUnidadeSucessora `json:"decisoes_unidades,omitempty"`
+}
+
+// CalcularImpressaoDigital gera a impressão digital do banco (raw.contratos + datas).
+func CalcularImpressaoDigital(ctx context.Context, conn *pgx.Conn) (ImpressaoDigitalBanco, error) {
+	var fp ImpressaoDigitalBanco
+	h, n, err := HashTabela(ctx, conn, "raw", "contratos")
+	if err != nil {
+		return fp, fmt.Errorf("erro ao calcular hash de raw.contratos: %w", err)
+	}
+	fp.RawContratosQt = n
+	fp.RawContratosHash = h
+	var temMeta bool
+	if err := conn.QueryRow(ctx, `SELECT to_regclass('control.pipeline_metadata') IS NOT NULL`).Scan(&temMeta); err != nil {
+		return fp, err
+	}
+	if temMeta {
+		_ = conn.QueryRow(ctx, `SELECT coalesce(valor, '') FROM control.pipeline_metadata WHERE chave = 'carga_sigef'`).Scan(&fp.CargaSigef)
+		_ = conn.QueryRow(ctx, `SELECT coalesce(valor, '') FROM control.pipeline_metadata WHERE chave = 'carga_sicop'`).Scan(&fp.CargaSicop)
+	}
+	return fp, nil
+}
+
+// SalvarManifestoPreparar grava manifesto-preparar.json de forma atômica.
+func SalvarManifestoPreparar(pasta string, m ManifestoPreparar) error {
+	b, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := filepath.Join(pasta, "manifesto-preparar.json.tmp")
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, filepath.Join(pasta, "manifesto-preparar.json"))
+}
+
+// CarregarManifestoPreparar lê manifesto-preparar.json da pasta da execução.
+func CarregarManifestoPreparar(pasta string) (ManifestoPreparar, error) {
+	var m ManifestoPreparar
+	b, err := os.ReadFile(filepath.Join(pasta, "manifesto-preparar.json"))
+	if err != nil {
+		return m, fmt.Errorf("erro ao ler manifesto-preparar.json: %w", err)
+	}
+	if err := json.Unmarshal(b, &m); err != nil {
+		return m, fmt.Errorf("manifesto-preparar.json inválido: %w", err)
+	}
+	return m, nil
+}
+
+// ResultadoDBT guarda a contagem real extraída da saída do dbt run / dbt test.
+type ResultadoDBT struct {
+	Pass  int
+	Warn  int
+	Error int
+	Dur   time.Duration
+}
+
+var reDBTDone = regexp.MustCompile(`Done\.\s+PASS=(\d+)\s+WARN=(\d+)\s+ERROR=(\d+)`)
+
+// ExecutarDBT invoca o comando configurável do dbt (processo local ou Job do infra)
+// passando DBT_DB, DBT_SCHEMA_SUFFIX e DBT_ACAO ("run" ou "test"), grava o log na
+// pasta da execução e extrai PASS/WARN/ERROR reais (Item 1.1 e 1.2).
+func ExecutarDBT(ctx context.Context, dbtCmd, dbName, schemaSuffix, acao, logPath string) (ResultadoDBT, error) {
+	var res ResultadoDBT
+	if strings.TrimSpace(dbtCmd) == "" {
+		return res, errors.New("comando do dbt não configurado (informe --dbt-cmd ou ATUALIZACAO_DBT_CMD)")
+	}
+	t0 := time.Now()
+	cmd := exec.CommandContext(ctx, "sh", "-c", dbtCmd)
+	cmd.Env = append(os.Environ(),
+		"DBT_DB="+dbName,
+		"DBT_SCHEMA_SUFFIX="+schemaSuffix,
+		"DBT_ACAO="+acao,
+	)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	cmd.Stderr = &out
+	runErr := cmd.Run()
+	res.Dur = time.Since(t0)
+
+	if logPath != "" {
+		_ = os.WriteFile(logPath, out.Bytes(), 0o600)
+	}
+	if m := reDBTDone.FindStringSubmatch(out.String()); len(m) == 4 {
+		res.Pass, _ = strconv.Atoi(m[1])
+		res.Warn, _ = strconv.Atoi(m[2])
+		res.Error, _ = strconv.Atoi(m[3])
+	}
+	if runErr != nil {
+		return res, fmt.Errorf("dbt %s falhou (erro=%v; detalhes em %s)", acao, runErr, logPath)
+	}
+	if res.Error > 0 {
+		return res, fmt.Errorf("dbt %s terminou com %d erro(s) (detalhes em %s)", acao, res.Error, logPath)
+	}
+	return res, nil
+}
+
+// CompararTotaisComResumo verifica no centavo se schemaNovo.mart_ano bate com
+// o resumo aprovado no preparar (R42, Item 1.1).
+func CompararTotaisComResumo(ctx context.Context, conn *pgx.Conn, schemaNovo string, m ManifestoPreparar) error {
+	var qt int64
+	var vl float64
+	if err := conn.QueryRow(ctx, fmt.Sprintf(`
+		SELECT coalesce(sum(qt_contratos), 0)::bigint, coalesce(sum(vl_original), 0)::float8
+		FROM %s.mart_ano WHERE tipo_instrumento <> 'ata'
+	`, schemaNovo)).Scan(&qt, &vl); err != nil {
+		return fmt.Errorf("erro ao ler totais de %s.mart_ano: %w", schemaNovo, err)
+	}
+	if qt != m.EsperadoTotalQt || math.Abs(vl-m.EsperadoTotalVl) >= 0.005 {
+		return fmt.Errorf("totais de %s divergem do resumo: obtido %d contratos (%s), esperado %d (%s)",
+			schemaNovo, qt, fmtReais(vl), m.EsperadoTotalQt, fmtReais(m.EsperadoTotalVl))
+	}
+	return nil
+}
+
+// ConferirSitePublico consulta as rotas principais do site, um pedido por vez
+// com pausa de 2 segundos, exigindo HTTP 200 em todas (R45).
+func ConferirSitePublico(ctx context.Context, baseURL string, pausa time.Duration) error {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if base == "" {
+		return nil
+	}
+	if pausa <= 0 {
+		pausa = 2 * time.Second
+	}
+	cli := &http.Client{Timeout: 20 * time.Second}
+	rotas := []string{"/", "/orgaos", "/ramos", "/metodologia", "/api/v1/home/resumo"}
+	for i, rota := range rotas {
+		if i > 0 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(pausa):
+			}
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+rota, nil)
+		if err != nil {
+			return err
+		}
+		req.Header.Set("User-Agent", "AceiteProducao/1.0")
+		resp, err := cli.Do(req)
+		if err != nil {
+			return fmt.Errorf("conferência do site falhou em %s: %w", rota, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			return fmt.Errorf("conferência do site retornou HTTP %d em %s", resp.StatusCode, rota)
+		}
+	}
+	return nil
+}
+
+// FazerETestarBackup executa pg_dump em formato customizado, calcula SHA-256 e
+// valida o arquivo com pg_restore --list (R40).
+func FazerETestarBackup(ctx context.Context, cfg sink.PostgresConfig, dumpPath string) (string, int64, error) {
+	cmd := exec.CommandContext(ctx, "pg_dump",
+		"-h", cfg.Host, "-p", cfg.Port, "-U", cfg.User, "-d", cfg.DBName,
+		"-Fc", "-f", dumpPath,
+	)
+	cmd.Env = append(os.Environ(), "PGPASSWORD="+cfg.Password)
+	var errBuf bytes.Buffer
+	cmd.Stderr = &errBuf
+	if err := cmd.Run(); err != nil {
+		return "", 0, fmt.Errorf("pg_dump falhou: %w", err)
+	}
+	hashHex, tam, err := HashArquivo(dumpPath)
+	if err != nil {
+		return "", 0, err
+	}
+	if err := os.WriteFile(dumpPath+".sha256", []byte(hashHex+"\n"), 0o600); err != nil {
+		return "", 0, err
+	}
+	// Valida integridade estrutural do dump com pg_restore --list
+	chk := exec.CommandContext(ctx, "pg_restore", "--list", dumpPath)
+	if err := chk.Run(); err != nil {
+		return "", 0, fmt.Errorf("validação do backup (pg_restore --list) falhou: %w", err)
+	}
+	return hashHex, tam, nil
+}

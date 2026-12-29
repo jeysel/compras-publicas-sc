@@ -3,91 +3,127 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"flag"
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
+	"runtime/debug"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/classificacao"
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/documentos"
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/fichas"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/mensal"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/normalizer"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/portal"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/sink"
 )
 
-func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer, logger *slog.Logger) int {
-	fs := flag.NewFlagSet("atualizar-mensal", flag.ContinueOnError)
+func runPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger *slog.Logger) int {
+	_, code := executarPreparar(args, stdin, stdout, stderr, logger)
+	return code
+}
+
+func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger *slog.Logger) (string, int) {
+	fs := flag.NewFlagSet("preparar", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
+	origemDB := fs.String("origem-db", "", "Banco de origem (somente leitura; padrão: POSTGRES_DB)")
+	copiaDB := fs.String("copia-db", os.Getenv("ATUALIZACAO_COPIA_DB"), "Banco de cópia local onde o preparo grava e roda o dbt (obrigatório)")
+	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt (recebe DBT_DB, DBT_SCHEMA_SUFFIX, DBT_ACAO)")
 	baseURL := fs.String("base", os.Getenv("PORTAL_API_BASE"), "URL base da API do portal")
 	csvInformado := fs.String("csv", "", "Arquivo CSV de contratos já baixado (R18)")
 	dataDownload := fs.String("data-download", "", "Data do download do CSV (AAAA-MM-DD, R18/R24)")
 	periodoAte := fs.String("periodo-ate", "", "Data final do período pedido ao portal (AAAA-MM-DD, R18/R21)")
 	encoding := fs.String("encoding", "windows-1252", "Encoding do CSV de contratos")
-	soResumo := fs.Bool("so-resumo", false, "Apenas baixa, valida e mostra o resumo sem gravar (R3)")
+	classificar := fs.Bool("classificar", false, "Lê classificação dos meses com contratos SIGEF novos no portal (1 pedido/2s)")
+	classificacaoDir := fs.String("classificacao-dir", "", "Pasta de classificação já baixada para carregar na cópia")
+	lerFichasFlag := fs.Bool("ler-fichas", false, "Lê fichas dos contratos com valor original trocado no portal (1 pedido/2s)")
+	maxFichas := fs.Int("max-fichas", 20, "Limite máximo de fichas a consultar no portal neste preparo")
+	docsManifesto := fs.String("docs-manifesto", "", "Manifesto JSON de empenhos/pagamentos para carregar na cópia (opcional)")
 	retomar := fs.Bool("retomar", true, "Retoma execução interrompida do mesmo dia (R8)")
-	papelLeitura := fs.String("papel-leitura", os.Getenv("POSTGRES_READONLY_ROLE"), "Role somente leitura da API")
+	naoInterativo := fs.Bool("nao-interativo", false, "Não faz perguntas interativas de decisão ao fim do resumo")
 	ignorarJanela := fs.Bool("ignorar-janela-contabil", false, "Prossegue sem aviso na janela de encerramento contábil (20/12 a 15/01)")
 
 	if err := fs.Parse(args); err != nil {
-		return 1
+		return "", 1
 	}
 
+	sc := bufio.NewScanner(stdin)
 	hoje := time.Now()
 	if !*ignorarJanela && mensal.EmJanelaEncerramentoContabil(hoje) {
 		fmt.Fprintln(stdout, "AVISO: estamos na janela de encerramento contábil (20/12 a 15/01).")
 		fmt.Fprint(stdout, "Digite \"sim\" para continuar mesmo assim: ")
-		if !lerConfirmacaoSim(stdin) {
-			fmt.Fprintln(stdout, "Execução encerrada sem alterações.")
-			return 0
+		if !lerConfirmacaoSimScanner(sc) {
+			fmt.Fprintln(stdout, "Preparo cancelado.")
+			return "", 0
 		}
 	}
 
-	// 1. Preparar pasta raiz e trava local (R4, R7, R8)
+	cfgOrigem := sink.PostgresConfigFromEnv()
+	if strings.TrimSpace(*origemDB) != "" {
+		cfgOrigem.DBName = strings.TrimSpace(*origemDB)
+	}
+	if strings.TrimSpace(*copiaDB) == "" {
+		fmt.Fprintln(stderr, "ERRO: informe --copia-db (ou ATUALIZACAO_COPIA_DB); o preparo nunca grava no banco de origem")
+		return "", 1
+	}
+	if strings.TrimSpace(*copiaDB) == cfgOrigem.DBName {
+		fmt.Fprintf(stderr, "ERRO: --copia-db (%s) não pode ser igual ao banco de origem (%s)\n", *copiaDB, cfgOrigem.DBName)
+		return "", 1
+	}
+	cfgCopia := cfgOrigem
+	cfgCopia.DBName = strings.TrimSpace(*copiaDB)
+
+	// 1. Pasta raiz e trava local (R4, R7, R8)
 	fmt.Fprintln(stdout, "[1/7] Preparando pasta de execução e trava...")
 	raiz, err := mensal.ValidarRaiz(*raizFlag)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return 1
+		return "", 1
 	}
 	travaLocal, err := mensal.AdquirirTravaLocal(raiz)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return 1
+		return "", 1
 	}
 	defer travaLocal.Liberar()
 
 	if err := mensal.VerificarEspacoLivre(raiz, 256<<20); err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return 1
+		return "", 1
 	}
 
 	pasta, estado, retomada, err := mensal.PrepararPastaExecucao(raiz, hoje, *retomar)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return 1
+		return "", 1
 	}
 	if retomada {
-		fmt.Fprintf(stdout, "Retomando execução %s a partir da etapa %q.\n", estado.ID, estado.Etapa)
+		fmt.Fprintf(stdout, "Retomando preparo %s (etapa anterior: %q).\n", estado.ID, estado.Etapa)
 	}
 
-	// 2. Baixar ou usar CSV informado e validar (R13-R20)
+	// 2. Obter e validar CSV de contratos (R13-R20)
 	fmt.Fprintln(stdout, "[2/7] Obtendo e validando arquivo de contratos...")
 	t0 := time.Now()
-	csvPath := *csvInformado
+	csvPath := strings.TrimSpace(*csvInformado)
 	dlData := strings.TrimSpace(*dataDownload)
 	perAte := strings.TrimSpace(*periodoAte)
 	if csvPath == "" {
 		if strings.TrimSpace(*baseURL) == "" {
 			fmt.Fprintln(stderr, "ERRO: informe --csv ou --base (ou PORTAL_API_BASE)")
-			return 1
+			return "", 1
 		}
 		dest := filepath.Join(pasta, fmt.Sprintf("contratos-%s.csv", hoje.Format("2006-01-02")))
 		cli := portal.Cliente{
@@ -100,7 +136,7 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
 			fmt.Fprintf(stderr, "ERRO no download: %v\n", err)
-			return 2
+			return "", 2
 		}
 		csvPath = dest
 		if dlData == "" {
@@ -109,8 +145,21 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 		if perAte == "" {
 			perAte = fmt.Sprintf("%d-12-31", hoje.Year()+2)
 		}
-	} else if dlData == "" {
-		dlData = hoje.Format("2006-01-02")
+	} else {
+		csvPath, err = filepath.Abs(csvPath)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO no caminho do CSV: %v\n", err)
+			return "", 1
+		}
+		if dlData == "" {
+			dlData = hoje.Format("2006-01-02")
+		}
+	}
+
+	csvHash, _, err := mensal.HashArquivo(csvPath)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao calcular hash do CSV: %v\n", err)
+		return "", 1
 	}
 
 	rows, stats, err := normalizer.LoadAndPrepareCSV(csvPath, *encoding)
@@ -118,26 +167,411 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 		estado.Erro = err.Error()
 		_ = mensal.SalvarEstado(pasta, estado)
 		fmt.Fprintf(stderr, "ERRO DE VALIDAÇÃO: %v\n", err)
-		return 1
+		return "", 1
 	}
 	estado.Etapa = "validado"
 	estado.Tempos["download_validacao"] = time.Since(t0).Round(time.Millisecond).String()
 	_ = mensal.SalvarEstado(pasta, estado)
 
-	// 3. Conectar ao banco e adquirir trava no banco (R4)
-	fmt.Fprintln(stdout, "[3/7] Conferindo impacto no banco alvo...")
+	// 3. Conectar ao banco de origem (somente leitura) e à cópia local
+	fmt.Fprintf(stdout, "[3/7] Comparando com origem (%s) e gravando na cópia local (%s)...\n", cfgOrigem.DBName, cfgCopia.DBName)
 	ctx := context.Background()
-	cfg := sink.PostgresConfigFromEnv()
-	pgSink, err := sink.NewPostgresSink(ctx, cfg)
+	connOrigem, err := pgx.Connect(ctx, cfgOrigem.DSN())
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao conectar ao banco de origem (%s): %v\n", cfgOrigem.DBName, err)
+		return "", 1
+	}
+	defer connOrigem.Close(ctx)
+
+	pgOrigem, err := sink.NewPostgresSink(ctx, cfgOrigem)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao abrir sink de leitura (%s): %v\n", cfgOrigem.DBName, err)
+		return "", 1
+	}
+	defer pgOrigem.Close(ctx)
+
+	connCopia, err := pgx.Connect(ctx, cfgCopia.DSN())
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao conectar à cópia local (%s): %v\n", cfgCopia.DBName, err)
+		return "", 1
+	}
+	defer connCopia.Close(ctx)
+
+	if err := mensal.AdquirirTravaBanco(ctx, connCopia); err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
+	defer mensal.LiberarTravaBanco(ctx, connCopia)
+
+	fpOrigem, err := mensal.CalcularImpressaoDigital(ctx, connOrigem)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao calcular impressão digital da origem: %v\n", err)
+		return "", 1
+	}
+
+	// Dry-run na origem (nunca grava na origem!)
+	dryRes, err := pgOrigem.Upsert(ctx, rows, sink.UpsertOptions{
+		DryRun:       true,
+		DataDownload: dlData,
+		PeriodoAte:   perAte,
+	})
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO no preview contra origem: %v\n", err)
+		return "", 1
+	}
+
+	sigefNovos, sigefAlt, sigefAus, sicopNovos, sicopAlt, sicopAus, mesesNovosSigef, err := contarContratosPorSistema(ctx, connOrigem, rows)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao contar contratos por sistema: %v\n", err)
+		return "", 1
+	}
+
+	// 4. Opcionalmente consultar fichas dos originais trocados e classificação dos meses novos no portal
+	notasFicha := map[string]string{}
+	if *lerFichasFlag && len(dryRes.Preview.OriginaisTrocados) > 0 {
+		if strings.TrimSpace(*baseURL) == "" {
+			fmt.Fprintln(stderr, "ERRO: --ler-fichas exige --base (ou PORTAL_API_BASE)")
+			return "", 1
+		}
+		fmt.Fprintf(stdout, "[4/7] Consultando fichas de %d contrato(s) com valor original trocado...\n", len(dryRes.Preview.OriginaisTrocados))
+		fichasDir := filepath.Join(pasta, "fichas")
+		chaves := make([]fichas.Chave, 0, len(dryRes.Preview.OriginaisTrocados))
+		for i, o := range dryRes.Preview.OriginaisTrocados {
+			if i >= *maxFichas {
+				break
+			}
+			chaves = append(chaves, fichas.Chave{
+				UnidadeGestora: o.CodUnidadeGestora,
+				Gestao:         o.CodGestao,
+				Numero:         o.NuContrato,
+			})
+		}
+		leitorF := &fichas.Leitor{
+			Cliente: portal.Cliente{Agente: "leitura-dados-publicos/1.0", Pausa: pausaMinima, HTTP: &http.Client{Timeout: 90 * time.Second}},
+			Base:    strings.TrimRight(*baseURL, "/"),
+			Pasta:   fichasDir,
+			Log:     logger,
+			Agora:   time.Now,
+		}
+		rf, err := leitorF.Ler(ctx, chaves)
+		fmt.Fprintf(stdout, "  Fichas lidas: %d | já prontas: %d | sem ficha: %d\n", rf.Lidas, rf.JaProntas, rf.SemFicha)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao ler fichas: %v\n", err)
+			return "", 2
+		}
+		notasFicha = resumirFichasOriginais(fichasDir, dryRes.Preview.OriginaisTrocados)
+	} else {
+		fmt.Fprintln(stdout, "[4/7] Leitura de fichas no portal: não solicitada ou sem originais trocados.")
+	}
+
+	classDirFinal := strings.TrimSpace(*classificacaoDir)
+	if *classificar && len(mesesNovosSigef) > 0 {
+		if strings.TrimSpace(*baseURL) == "" {
+			fmt.Fprintln(stderr, "ERRO: --classificar exige --base (ou PORTAL_API_BASE)")
+			return "", 1
+		}
+		classDirFinal = filepath.Join(pasta, "classificacao")
+		fmt.Fprintf(stdout, "  Consultando classificação no portal para %d mês(es): %s...\n", len(mesesNovosSigef), strings.Join(mesesNovosSigef, ", "))
+		leitorC := &classificacao.Leitor{
+			Base:   strings.TrimRight(*baseURL, "/"),
+			Agente: "leitura-dados-publicos/1.0",
+			Pasta:  classDirFinal,
+			Pausa:  pausaMinima,
+			HTTP:   &http.Client{Timeout: 60 * time.Second},
+			Log:    logger,
+			Agora:  time.Now,
+		}
+		for _, ym := range mesesNovosSigef {
+			mesDt, err := time.Parse("2006-01", ym)
+			if err != nil {
+				continue
+			}
+			rc, err := leitorC.LerPeriodo(ctx, mesDt, mesDt)
+			fmt.Fprintf(stdout, "  Classificação %s: lidos=%d já_prontos=%d contratos=%d sem_código=%d\n",
+				ym, len(rc.Lidos), len(rc.JaProntos), rc.Contratos, rc.SemCodigo)
+			if err != nil {
+				fmt.Fprintf(stderr, "ERRO ao ler classificação (%s): %v\n", ym, err)
+				return "", 2
+			}
+		}
+	}
+
+	// 5. Gravar na cópia local (contratos + classificação + documentos)
+	pgCopia, err := sink.NewPostgresSink(ctx, cfgCopia)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao abrir sink da cópia: %v\n", err)
+		return "", 1
+	}
+	defer pgCopia.Close(ctx)
+
+	if _, err := pgCopia.Upsert(ctx, rows, sink.UpsertOptions{
+		DataDownload: dlData,
+		PeriodoAte:   perAte,
+	}); err != nil {
+		fmt.Fprintf(stderr, "ERRO ao gravar contratos na cópia local: %v\n", err)
+		return "", 1
+	}
+
+	if classDirFinal != "" {
+		codigos, _, _, err := classificacao.LerPasta(classDirFinal)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao ler pasta de classificação (%s): %v\n", classDirFinal, err)
+			return "", 1
+		}
+		if _, err := pgCopia.GuardarClassificacao(ctx, codigos, false); err != nil {
+			fmt.Fprintf(stderr, "ERRO ao gravar classificação na cópia local: %v\n", err)
+			return "", 1
+		}
+	}
+
+	docsRecarregados := false
+	docsResumoTxt := ""
+	var docsManifestoAbs, docsManifestoSHA string
+	if strings.TrimSpace(*docsManifesto) != "" {
+		docsManifestoAbs, err = filepath.Abs(strings.TrimSpace(*docsManifesto))
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO no caminho do manifesto de documentos: %v\n", err)
+			return "", 1
+		}
+		docsManifestoSHA, _, err = mensal.HashArquivo(docsManifestoAbs)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao calcular hash do manifesto de documentos: %v\n", err)
+			return "", 1
+		}
+		docsResumoTxt, err = carregarDocumentosNoBanco(ctx, pgCopia, docsManifestoAbs, logger)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao carregar documentos na cópia local: %v\n", err)
+			return "", 1
+		}
+		docsRecarregados = true
+	}
+
+	// 6. Rodar dbt run + dbt test na cópia local
+	fmt.Fprintf(stdout, "[5/7] Executando dbt run e dbt test na cópia local (%s)...\n", cfgCopia.DBName)
+	tDBT := time.Now()
+	resRun, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "run", filepath.Join(pasta, "dbt-preparar-run.log"))
+	if err != nil {
+		estado.Erro = err.Error()
+		_ = mensal.SalvarEstado(pasta, estado)
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
+	resTest, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "test", filepath.Join(pasta, "dbt-preparar-test.log"))
+	if err != nil {
+		estado.Erro = err.Error()
+		_ = mensal.SalvarEstado(pasta, estado)
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
+	estado.Tempos["dbt_preparar"] = time.Since(tDBT).Round(time.Millisecond).String()
+
+	// 7. Coletar resumo real comparando origem vs cópia local
+	fmt.Fprintln(stdout, "[6/7] Montando resumo real comparando origem x cópia local...")
+	resumo, err := mensal.ColetarResumoBanco(ctx, connOrigem, connCopia, "marts", "marts", "intermediate")
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao montar resumo: %v\n", err)
+		return "", 1
+	}
+	resumo.DataReferencia = formatarDataBR(dlData)
+	resumo.NadaGravadoAinda = true
+	resumo.ColunasExtras = stats.ColunasExtras
+	resumo.ContratosMedidos = true
+	resumo.SigefNovos = sigefNovos
+	resumo.SigefAlterados = sigefAlt
+	resumo.SigefAusentes = sigefAus
+	resumo.SicopNovos = sicopNovos
+	resumo.SicopAlterados = sicopAlt
+	resumo.SicopAusentes = sicopAus
+	resumo.MudancasDatas = dryRes.Preview.MudancasDatas
+	resumo.VoltaramOriginal = dryRes.Preview.VoltaramOriginal
+	resumo.OutraGestao = dryRes.Preview.OutraGestao
+	for _, aus := range dryRes.Preview.Ausentes {
+		if strings.Contains(aus.Nome, "SICOP") {
+			resumo.SicopVeioVazio = true
+		}
+		if strings.Contains(aus.Nome, "SIGEF") {
+			resumo.SigefVeioVazio = true
+		}
+	}
+	if resumo.SicopVeioVazio && !resumo.SigefVeioVazio {
+		resumo.SigefAlterados = dryRes.Preview.Atualizadas
+	} else if resumo.SigefVeioVazio && !resumo.SicopVeioVazio {
+		resumo.SicopAlterados = dryRes.Preview.Atualizadas
+	} else if resumo.SigefAlterados == 0 && resumo.SicopAlterados == 0 {
+		resumo.SigefAlterados = dryRes.Preview.Atualizadas
+	}
+	for _, o := range dryRes.Preview.OriginaisTrocados {
+		vlMant, _ := strconv.ParseFloat(o.VlMantido, 64)
+		vlNovo, _ := strconv.ParseFloat(o.VlNovo, 64)
+		naSoma := contratoNaSoma(ctx, connCopia, o.CodUnidadeGestora, o.NuContrato)
+		resumo.DiffOriginalTotal += vlNovo - vlMant
+		if naSoma {
+			resumo.DiffOriginalSoma += vlNovo - vlMant
+		}
+		k := o.CodUnidadeGestora + "|" + o.CodGestao + "|" + o.NuContrato
+		resumo.OriginaisTrocados = append(resumo.OriginaisTrocados, mensal.OriginalResumo{
+			CodUG:      o.CodUnidadeGestora,
+			CodGestao:  o.CodGestao,
+			NuContrato: o.NuContrato,
+			VlMantido:  vlMant,
+			VlNovo:     vlNovo,
+			NaSoma:     naSoma,
+			NotaFicha:  notasFicha[k],
+		})
+	}
+	resumo.DocsRecarregados = docsRecarregados
+	resumo.DocsResumo = docsResumoTxt
+	resumo.TestesMedidos = true
+	resumo.ModelosMontados = resRun.Pass
+	resumo.TestesPassaram = resTest.Pass
+
+	if err := mensal.SalvarDetalhesResumo(pasta, resumo); err != nil {
+		fmt.Fprintf(stderr, "ERRO ao salvar resumo e detalhes: %v\n", err)
+		return "", 1
+	}
+
+	fmt.Fprintln(stdout)
+	fmt.Fprintln(stdout, mensal.FormatarResumo(resumo))
+
+	// Decisões interativas no fim do preparar (Item 1.1: gravadas na cópia e no manifesto)
+	var decisoesUnidades []sink.DecisaoUnidadeSucessora
+	if !*naoInterativo {
+		for _, p := range resumo.ParesUnidades {
+			if p.QtContratos < 3 {
+				continue
+			}
+			fmt.Fprintf(stdout, "Par candidato %s -> %s (%d contratos em comum, %s). São a mesma unidade sucessora? [sim/nao/depois]: ",
+				p.CodOrigem, p.CodDestino, p.QtContratos, p.Sinal)
+			dec := lerDecisaoUnidadeScanner(sc)
+			if dec == "sim" || dec == "nao" {
+				d := sink.DecisaoUnidadeSucessora{
+					CodUnidadeOrigem:  p.CodOrigem,
+					CodUnidadeDestino: p.CodDestino,
+					Decisao:           dec,
+					QtContratos:       p.QtContratos,
+					Prova:             p.Sinal,
+				}
+				if err := pgCopia.RegistrarDecisaoUnidadeSucessora(ctx, d); err != nil {
+					fmt.Fprintf(stderr, "AVISO: erro ao gravar decisão na cópia: %v\n", err)
+				} else {
+					decisoesUnidades = append(decisoesUnidades, d)
+				}
+			}
+		}
+	}
+
+	manifesto := mensal.ManifestoPreparar{
+		ExecucaoID:         estado.ID,
+		DataDownload:       dlData,
+		PeriodoAte:         perAte,
+		Encoding:           *encoding,
+		CSVContratos:       csvPath,
+		CSVContratosSHA256: csvHash,
+		ClassificacaoDir:   classDirFinal,
+		DocsManifesto:      docsManifestoAbs,
+		DocsManifestoSHA:   docsManifestoSHA,
+		OrigemFingerprint:  fpOrigem,
+		EsperadoTotalQt:    resumo.TotalDepoisQt,
+		EsperadoTotalVl:    resumo.TotalDepoisVl,
+		EsperadoPorAno:     resumo.SomasPorAno,
+		DecisoesUnidades:   decisoesUnidades,
+	}
+	if err := mensal.SalvarManifestoPreparar(pasta, manifesto); err != nil {
+		fmt.Fprintf(stderr, "ERRO ao salvar manifesto-preparar.json: %v\n", err)
+		return "", 1
+	}
+
+	estado.Etapa = "preparado"
+	estado.Erro = ""
+	_ = mensal.SalvarEstado(pasta, estado)
+
+	fmt.Fprintf(stdout, "[7/7] Preparo concluído na pasta %s. Nada foi gravado na origem (%s).\n", pasta, cfgOrigem.DBName)
+	fmt.Fprintf(stdout, "Para aplicar: ingest aplicar --raiz %s --pasta %s --destino-db <banco> --dbt-cmd <cmd>\n", raiz, pasta)
+	return pasta, 0
+}
+
+func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger *slog.Logger) int {
+	fs := flag.NewFlagSet("aplicar", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
+	pastaFlag := fs.String("pasta", "", "Pasta da execução preparada pelo comando preparar")
+	destinoDB := fs.String("destino-db", "", "Banco de destino (padrão: POSTGRES_DB)")
+	producao := fs.Bool("producao", false, "Confirma explicitamente que o destino é PRODUÇÃO")
+	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt (recebe DBT_DB, DBT_SCHEMA_SUFFIX, DBT_ACAO)")
+	papelLeitura := fs.String("papel-leitura", os.Getenv("POSTGRES_READONLY_ROLE"), "Role somente leitura da API")
+	siteURL := fs.String("site-url", os.Getenv("ATUALIZACAO_SITE_URL"), "URL do site para conferência automática após a troca (1 pedido/2s)")
+	pularSite := fs.Bool("pular-site", false, "Pula a conferência HTTP do site")
+	lockTimeout := fs.Duration("lock-timeout", 5*time.Second, "Tempo máximo de espera por trava na troca de esquemas")
+
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+
+	raiz, err := mensal.ValidarRaiz(*raizFlag)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
 	}
-	defer pgSink.Close(ctx)
+	travaLocal, err := mensal.AdquirirTravaLocal(raiz)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	defer travaLocal.Liberar()
 
+	pasta := strings.TrimSpace(*pastaFlag)
+	if pasta == "" {
+		fmt.Fprintln(stderr, "ERRO: informe --pasta <pasta-da-execucao> gerada pelo comando preparar")
+		return 1
+	}
+	manifesto, err := mensal.CarregarManifestoPreparar(pasta)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	estado, err := carregarEstadoPasta(pasta)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	if estado.Concluida {
+		fmt.Fprintf(stdout, "A execução %s já foi concluída anteriormente.\n", estado.ID)
+		return 0
+	}
+
+	cfg := sink.PostgresConfigFromEnv()
+	if strings.TrimSpace(*destinoDB) != "" {
+		cfg.DBName = strings.TrimSpace(*destinoDB)
+	}
+
+	alvoLabel := fmt.Sprintf("DESTINO: cópia local (banco %s)", cfg.DBName)
+	if *producao {
+		alvoLabel = fmt.Sprintf("DESTINO: PRODUÇÃO (banco %s)", cfg.DBName)
+	}
+	fmt.Fprintln(stdout, "============================================================")
+	fmt.Fprintln(stdout, alvoLabel)
+	fmt.Fprintf(stdout, "EXECUÇÃO: %s (etapa atual: %s)\n", manifesto.ExecucaoID, estado.Etapa)
+	fmt.Fprintln(stdout, "============================================================")
+
+	// 1. Conferir hashes dos arquivos do preparo
+	hashAtual, _, err := mensal.HashArquivo(manifesto.CSVContratos)
+	if err != nil || hashAtual != manifesto.CSVContratosSHA256 {
+		fmt.Fprintf(stderr, "ERRO: o arquivo CSV (%s) mudou ou sumiu desde o preparar\n", manifesto.CSVContratos)
+		return 1
+	}
+	if manifesto.DocsManifesto != "" {
+		dh, _, err := mensal.HashArquivo(manifesto.DocsManifesto)
+		if err != nil || dh != manifesto.DocsManifestoSHA {
+			fmt.Fprintf(stderr, "ERRO: o manifesto de documentos (%s) mudou desde o preparar\n", manifesto.DocsManifesto)
+			return 1
+		}
+	}
+
+	// 2. Conectar e adquirir trava no banco de destino
+	ctx := context.Background()
 	conn, err := pgx.Connect(ctx, cfg.DSN())
 	if err != nil {
-		fmt.Fprintf(stderr, "ERRO ao conectar ao banco: %v\n", err)
+		fmt.Fprintf(stderr, "ERRO ao conectar ao banco de destino (%s): %v\n", cfg.DBName, err)
 		return 1
 	}
 	defer conn.Close(ctx)
@@ -148,117 +582,336 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 	}
 	defer mensal.LiberarTravaBanco(ctx, conn)
 
-	// 4. Preview (dry-run) e geração do resumo inicial (R2, R3, R37-R39)
-	dryRes, err := pgSink.Upsert(ctx, rows, sink.UpsertOptions{
-		DryRun:       true,
-		DataDownload: dlData,
-		PeriodoAte:   perAte,
-	})
-	if err != nil {
-		fmt.Fprintf(stderr, "ERRO no preview: %v\n", err)
-		return 1
-	}
-
-	resumo, _ := mensal.ColetarResumoBanco(ctx, conn, conn, "marts", "marts")
-	resumo.DataReferencia = dlData
-	resumo.ColunasExtras = stats.ColunasExtras
-	resumo.MudancasDatas = dryRes.Preview.MudancasDatas
-	resumo.VoltaramOriginal = dryRes.Preview.VoltaramOriginal
-	resumo.OutraGestao = dryRes.Preview.OutraGestao
-	resumo.SigefNovos = dryRes.Preview.Novas
-	resumo.SigefAlterados = dryRes.Preview.Atualizadas
-	for _, aus := range dryRes.Preview.Ausentes {
-		if strings.Contains(aus.Nome, "SICOP") {
-			resumo.SicopVeioVazio = true
+	// 3. Conferir se o destino mudou desde o preparar (apenas se ainda não gravou nesta execução)
+	if estado.Etapa == "preparado" || estado.Etapa == "backup" {
+		fpAtual, err := mensal.CalcularImpressaoDigital(ctx, conn)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao verificar estado do banco de destino: %v\n", err)
+			return 1
 		}
-		if strings.Contains(aus.Nome, "SIGEF") {
-			resumo.SigefVeioVazio = true
+		if fpAtual != manifesto.OrigemFingerprint {
+			fmt.Fprintln(stderr, "ERRO: o banco de destino mudou desde o preparar (quantidade/hash de raw.contratos ou datas diferem). Rode preparar novamente.")
+			return 1
 		}
 	}
-	for _, o := range dryRes.Preview.OriginaisTrocados {
-		vlMant, _ := strconv.ParseFloat(o.VlMantido, 64)
-		vlNovo, _ := strconv.ParseFloat(o.VlNovo, 64)
-		resumo.DiffOriginalTotal += vlNovo - vlMant
-		resumo.OriginaisTrocados = append(resumo.OriginaisTrocados, mensal.OriginalResumo{
-			CodUG:      o.CodUnidadeGestora,
-			CodGestao:  o.CodGestao,
-			NuContrato: o.NuContrato,
-			VlMantido:  vlMant,
-			VlNovo:     vlNovo,
-		})
-	}
-	txtResumo := mensal.FormatarResumo(resumo)
-	_ = os.WriteFile(filepath.Join(pasta, "resumo.txt"), []byte(txtResumo), 0o600)
-	fmt.Fprintln(stdout, txtResumo)
 
-	if *soResumo {
-		fmt.Fprintln(stdout, "Modo --so-resumo: nenhuma gravação realizada.")
-		return 0
+	// 4. Mostrar resumo e exigir "sim" exato (R2)
+	if b, err := os.ReadFile(filepath.Join(pasta, "resumo.txt")); err == nil {
+		fmt.Fprintln(stdout, string(b))
 	}
-
-	// 5. Confirmação estrita ("sim", R2)
-	fmt.Fprint(stdout, `Digite "sim" para gravar e atualizar o banco: `)
+	fmt.Fprintf(stdout, "%s\nDigite \"sim\" para aplicar esta atualização: ", alvoLabel)
 	if !lerConfirmacaoSim(stdin) {
-		fmt.Fprintln(stdout, "Atualização cancelada. Nada foi gravado.")
+		fmt.Fprintln(stdout, "Aplicação cancelada. Nada foi gravado.")
 		return 0
 	}
 
-	// 6. Backup interno das tabelas brutas e gravação atômica (R41, R44)
-	fmt.Fprintln(stdout, "[5/7] Guardando tabelas brutas anteriores e gravando contratos...")
-	tGrava := time.Now()
-	if _, err := mensal.GuardarTabelasBrutas(ctx, conn); err != nil {
-		fmt.Fprintf(stderr, "ERRO ao guardar tabelas brutas: %v\n", err)
+	// 5. Conferir espaço livre em disco (R40a)
+	if err := mensal.VerificarEspacoLivre(raiz, 256<<20); err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
 	}
-	if _, err := pgSink.Upsert(ctx, rows, sink.UpsertOptions{
-		DataDownload: dlData,
-		PeriodoAte:   perAte,
-	}); err != nil {
-		_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
-		fmt.Fprintf(stderr, "ERRO na gravação (tabelas brutas restauradas): %v\n", err)
-		return 1
-	}
-	estado.Etapa = "gravado"
-	estado.Tempos["gravar_contratos"] = time.Since(tGrava).Round(time.Millisecond).String()
-	_ = mensal.SalvarEstado(pasta, estado)
 
-	// 7. Promover arquivo ao acervo (R9) e concluir
+	// 6. Backup testado com pg_dump + SHA-256 + pg_restore --list (R40)
+	if estado.Etapa == "preparado" {
+		fmt.Fprintln(stdout, "[1/5] Gerando e testando backup (pg_dump + SHA-256 + pg_restore --list)...")
+		tBkp := time.Now()
+		dumpPath := filepath.Join(pasta, "backup-antes.dump")
+		hashBkp, tamBkp, err := mensal.FazerETestarBackup(ctx, cfg, dumpPath)
+		if err != nil {
+			estado.Erro = err.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO no backup: %v\n", err)
+			return 1
+		}
+		estado.Etapa = "backup"
+		estado.Tempos["backup"] = time.Since(tBkp).Round(time.Millisecond).String()
+		_ = mensal.SalvarEstado(pasta, estado)
+		fmt.Fprintf(stdout, "  Backup validado: %d MB (SHA-256 %s...)\n", tamBkp>>20, hashBkp[:12])
+	}
+
+	// 7. Guardar tabelas brutas e gravar no destino (R41, R44)
+	if estado.Etapa == "backup" {
+		fmt.Fprintln(stdout, "[2/5] Guardando tabelas brutas anteriores e gravando dados...")
+		tGrava := time.Now()
+		rows, _, err := normalizer.LoadAndPrepareCSV(manifesto.CSVContratos, manifesto.Encoding)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao reler CSV validado: %v\n", err)
+			return 1
+		}
+		if _, err := mensal.GuardarTabelasBrutas(ctx, conn, manifesto.ExecucaoID); err != nil {
+			fmt.Fprintf(stderr, "ERRO ao guardar tabelas brutas: %v\n", err)
+			return 1
+		}
+		pgDestino, err := sink.NewPostgresSink(ctx, cfg)
+		if err != nil {
+			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
+			fmt.Fprintf(stderr, "ERRO ao abrir sink de destino: %v\n", err)
+			return 1
+		}
+		defer pgDestino.Close(ctx)
+
+		gravarErr := func() error {
+			if _, err := pgDestino.Upsert(ctx, rows, sink.UpsertOptions{
+				DataDownload: manifesto.DataDownload,
+				PeriodoAte:   manifesto.PeriodoAte,
+			}); err != nil {
+				return fmt.Errorf("upsert de contratos: %w", err)
+			}
+			if manifesto.ClassificacaoDir != "" {
+				codigos, _, _, err := classificacao.LerPasta(manifesto.ClassificacaoDir)
+				if err != nil {
+					return fmt.Errorf("ler classificação: %w", err)
+				}
+				if _, err := pgDestino.GuardarClassificacao(ctx, codigos, false); err != nil {
+					return fmt.Errorf("gravar classificação: %w", err)
+				}
+			}
+			if manifesto.DocsManifesto != "" {
+				if _, err := carregarDocumentosNoBanco(ctx, pgDestino, manifesto.DocsManifesto, logger); err != nil {
+					return fmt.Errorf("gravar documentos: %w", err)
+				}
+			}
+			for _, c := range manifesto.ConferenciasAceitas {
+				if err := pgDestino.RegistrarConferenciaAceita(ctx, c); err != nil {
+					return fmt.Errorf("gravar conferência aceita: %w", err)
+				}
+			}
+			for _, d := range manifesto.DecisoesUnidades {
+				if err := pgDestino.RegistrarDecisaoUnidadeSucessora(ctx, d); err != nil {
+					return fmt.Errorf("gravar decisão de unidade: %w", err)
+				}
+			}
+			return nil
+		}()
+		if gravarErr != nil {
+			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
+			_ = mensal.DescartarEsquemasNovos(ctx, conn)
+			estado.Erro = gravarErr.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO na gravação (tabelas brutas restauradas): %v\n", gravarErr)
+			return 1
+		}
+		estado.Etapa = "gravado"
+		estado.Tempos["gravar"] = time.Since(tGrava).Round(time.Millisecond).String()
+		_ = mensal.SalvarEstado(pasta, estado)
+	}
+
+	// 8. Rodar dbt nos esquemas *_novo + comparar totais com o resumo (R42, R44)
+	if estado.Etapa == "gravado" {
+		fmt.Fprintln(stdout, "[3/5] Montando esquemas *_novo com dbt run + dbt test e conferindo totais...")
+		tDBT := time.Now()
+		_, runErr := mensal.ExecutarDBT(ctx, *dbtCmd, cfg.DBName, "_novo", "run", filepath.Join(pasta, "dbt-aplicar-run.log"))
+		var testErr, cmpErr error
+		if runErr == nil {
+			_, testErr = mensal.ExecutarDBT(ctx, *dbtCmd, cfg.DBName, "_novo", "test", filepath.Join(pasta, "dbt-aplicar-test.log"))
+		}
+		if runErr == nil && testErr == nil {
+			cmpErr = mensal.CompararTotaisComResumo(ctx, conn, "marts_novo", manifesto)
+		}
+		if falhou := primeiroErro(runErr, testErr, cmpErr); falhou != nil {
+			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
+			_ = mensal.DescartarEsquemasNovos(ctx, conn)
+			estado.Etapa = "backup" // permite retomar após corrigir sem refazer o backup
+			estado.Erro = falhou.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO antes da troca (tabelas brutas restauradas e *_novo descartados; site intacto): %v\n", falhou)
+			return 1
+		}
+		estado.Etapa = "dbt_ok"
+		estado.Tempos["dbt_novo"] = time.Since(tDBT).Round(time.Millisecond).String()
+		_ = mensal.SalvarEstado(pasta, estado)
+	}
+
+	// 9. Troca atômica dos esquemas (R42, R43)
+	if estado.Etapa == "dbt_ok" {
+		fmt.Fprintln(stdout, "[4/5] Executando troca atômica dos esquemas...")
+		tTroca := time.Now()
+		if err := mensal.TrocarEsquemas(ctx, conn, manifesto.ExecucaoID, *papelLeitura, *lockTimeout); err != nil {
+			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
+			_ = mensal.DescartarEsquemasNovos(ctx, conn)
+			estado.Etapa = "backup"
+			estado.Erro = err.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO na troca de esquemas (tabelas brutas restauradas; site intacto): %v\n", err)
+			return 1
+		}
+		estado.Etapa = "trocado"
+		estado.Tempos["troca"] = time.Since(tTroca).Round(time.Millisecond).String()
+		_ = mensal.SalvarEstado(pasta, estado)
+	}
+
+	// 10. Conferência do site, acervo e fechamento (R9, R11, R45)
+	fmt.Fprintln(stdout, "[5/5] Conferindo site e atualizando acervo...")
+	if !*pularSite && strings.TrimSpace(*siteURL) != "" {
+		if err := mensal.ConferirSitePublico(ctx, *siteURL, 2*time.Second); err != nil {
+			estado.Erro = err.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO na conferência do site (%s): %v\nUse 'ingest desfazer' se precisar reverter.\n", *siteURL, err)
+			return 1
+		}
+		fmt.Fprintf(stdout, "  Conferência do site (%s): todas as rotas responderam HTTP 200.\n", *siteURL)
+	}
+
+	_, _ = conn.Exec(ctx, `UPDATE control.execucao_atualizacao SET etapa = 'concluido' WHERE execucao_id = $1`, manifesto.ExecucaoID)
+
 	acervoDir := filepath.Join(raiz, "acervo")
-	if err := mensal.PromoverParaAcervo(csvPath, acervoDir, "contratos.csv"); err != nil {
+	if err := mensal.PromoverParaAcervo(manifesto.CSVContratos, acervoDir, "contratos.csv"); err != nil {
 		fmt.Fprintf(stderr, "AVISO: erro ao atualizar acervo: %v\n", err)
 	}
-	_ = papelLeitura
+
 	estado.Etapa = "concluido"
 	estado.Concluida = true
+	estado.Erro = ""
 	_ = mensal.SalvarEstado(pasta, estado)
-	fmt.Fprintf(stdout, "Gravação concluída (%d linhas prontas). Execute o dbt nos esquemas *_novo e troque com TrocarEsquemas.\n", stats.Prontas)
+
+	if antigas, err := mensal.ListarExecucoesAntigas(raiz); err == nil && len(antigas) > 0 {
+		fmt.Fprintf(stdout, "Execuções antigas disponíveis para limpeza manual: %s\n", strings.Join(antigas, ", "))
+	}
+	fmt.Fprintf(stdout, "Atualização %s aplicada com sucesso em %s.\n", manifesto.ExecucaoID, cfg.DBName)
 	return 0
 }
 
-func runDesfazer(args []string, stdout, stderr io.Writer) int {
+func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer, logger *slog.Logger) int {
+	fs := flag.NewFlagSet("atualizar-mensal", flag.ContinueOnError)
+	fs.SetOutput(stderr)
+	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
+	origemDB := fs.String("origem-db", "", "Banco de origem (padrão: POSTGRES_DB)")
+	copiaDB := fs.String("copia-db", os.Getenv("ATUALIZACAO_COPIA_DB"), "Banco de cópia local")
+	destinoDB := fs.String("destino-db", "", "Banco de destino para aplicar (padrão: mesmo de --origem-db)")
+	producao := fs.Bool("producao", false, "Confirma que o destino é PRODUÇÃO")
+	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt")
+	baseURL := fs.String("base", os.Getenv("PORTAL_API_BASE"), "URL base da API do portal")
+	csvInformado := fs.String("csv", "", "Arquivo CSV de contratos já baixado")
+	dataDownload := fs.String("data-download", "", "Data do download (AAAA-MM-DD)")
+	periodoAte := fs.String("periodo-ate", "", "Data final do período pedido (AAAA-MM-DD)")
+	encoding := fs.String("encoding", "windows-1252", "Encoding do CSV")
+	classificar := fs.Bool("classificar", false, "Lê classificação dos meses novos no portal")
+	classificacaoDir := fs.String("classificacao-dir", "", "Pasta de classificação já baixada")
+	lerFichasFlag := fs.Bool("ler-fichas", false, "Lê fichas dos originais trocados no portal")
+	docsManifesto := fs.String("docs-manifesto", "", "Manifesto JSON de empenhos/pagamentos")
+	papelLeitura := fs.String("papel-leitura", os.Getenv("POSTGRES_READONLY_ROLE"), "Role somente leitura da API")
+	siteURL := fs.String("site-url", os.Getenv("ATUALIZACAO_SITE_URL"), "URL do site para conferência")
+	soResumo := fs.Bool("so-resumo", false, "Executa apenas o preparar sem chamar aplicar")
+	naoInterativo := fs.Bool("nao-interativo", false, "Não faz perguntas de decisão no preparar")
+	ignorarJanela := fs.Bool("ignorar-janela-contabil", false, "Ignora aviso da janela contábil")
+
+	if err := fs.Parse(args); err != nil {
+		return 1
+	}
+
+	prepArgs := []string{"--raiz", *raizFlag, "--copia-db", *copiaDB, "--dbt-cmd", *dbtCmd, "--encoding", *encoding}
+	if *origemDB != "" {
+		prepArgs = append(prepArgs, "--origem-db", *origemDB)
+	}
+	if *baseURL != "" {
+		prepArgs = append(prepArgs, "--base", *baseURL)
+	}
+	if *csvInformado != "" {
+		prepArgs = append(prepArgs, "--csv", *csvInformado)
+	}
+	if *dataDownload != "" {
+		prepArgs = append(prepArgs, "--data-download", *dataDownload)
+	}
+	if *periodoAte != "" {
+		prepArgs = append(prepArgs, "--periodo-ate", *periodoAte)
+	}
+	if *classificar {
+		prepArgs = append(prepArgs, "--classificar")
+	}
+	if *classificacaoDir != "" {
+		prepArgs = append(prepArgs, "--classificacao-dir", *classificacaoDir)
+	}
+	if *lerFichasFlag {
+		prepArgs = append(prepArgs, "--ler-fichas")
+	}
+	if *docsManifesto != "" {
+		prepArgs = append(prepArgs, "--docs-manifesto", *docsManifesto)
+	}
+	if *naoInterativo {
+		prepArgs = append(prepArgs, "--nao-interativo")
+	}
+	if *ignorarJanela {
+		prepArgs = append(prepArgs, "--ignorar-janela-contabil")
+	}
+
+	pasta, code := executarPreparar(prepArgs, stdin, stdout, stderr, logger)
+	if code != 0 || *soResumo || pasta == "" {
+		return code
+	}
+
+	apArgs := []string{"--raiz", *raizFlag, "--pasta", pasta, "--dbt-cmd", *dbtCmd}
+	if *destinoDB != "" {
+		apArgs = append(apArgs, "--destino-db", *destinoDB)
+	} else if *origemDB != "" {
+		apArgs = append(apArgs, "--destino-db", *origemDB)
+	}
+	if *producao {
+		apArgs = append(apArgs, "--producao")
+	}
+	if *papelLeitura != "" {
+		apArgs = append(apArgs, "--papel-leitura", *papelLeitura)
+	}
+	if *siteURL != "" {
+		apArgs = append(apArgs, "--site-url", *siteURL)
+	}
+	return runAplicar(apArgs, stdin, stdout, stderr, logger)
+}
+
+func runDesfazer(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("desfazer", flag.ContinueOnError)
 	fs.SetOutput(stderr)
+	destinoDB := fs.String("destino-db", "", "Banco alvo (padrão: POSTGRES_DB)")
 	acervoDir := fs.String("acervo", "", "Pasta acervo/ local para restaurar arquivos (opcional)")
 	papelLeitura := fs.String("papel-leitura", os.Getenv("POSTGRES_READONLY_ROLE"), "Role somente leitura da API")
+	lockTimeout := fs.Duration("lock-timeout", 5*time.Second, "Tempo máximo de espera por trava")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
 	ctx := context.Background()
 	cfg := sink.PostgresConfigFromEnv()
+	if strings.TrimSpace(*destinoDB) != "" {
+		cfg.DBName = strings.TrimSpace(*destinoDB)
+	}
 	conn, err := pgx.Connect(ctx, cfg.DSN())
 	if err != nil {
-		fmt.Fprintf(stderr, "ERRO ao conectar ao banco: %v\n", err)
+		fmt.Fprintf(stderr, "ERRO ao conectar ao banco (%s): %v\n", cfg.DBName, err)
 		return 1
 	}
 	defer conn.Close(ctx)
 
-	res, err := mensal.DesfazerAtualizacao(ctx, conn, *papelLeitura, *acervoDir, 5*time.Second)
+	plano, err := mensal.InspecionarDesfazer(ctx, conn)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	if plano.JaDesfeita {
+		fmt.Fprintf(stdout, "A última execução (%s) já foi desfeita anteriormente. Nada a fazer.\n", plano.ExecucaoID)
+		return 0
+	}
+
+	fmt.Fprintf(stdout, "PLANO DE DESFAZER (banco %s)\n", cfg.DBName)
+	fmt.Fprintf(stdout, "  Execução: %s (etapa: %s)\n", plano.ExecucaoID, plano.Etapa)
+	fmt.Fprintf(stdout, "  Voltar esquemas (*_anterior -> ativos): %t\n", plano.VoltaEsquemas)
+	fmt.Fprintf(stdout, "  Voltar tabelas brutas e controle (backup_anterior): %t\n", plano.VoltaBrutas)
+	if len(plano.ConferenciasPosteriores) > 0 {
+		fmt.Fprintf(stdout, "AVISO: existem %d conferência(s) aceita(s) DEPOIS desta execução que serão perdidas ao desfazer:\n", len(plano.ConferenciasPosteriores))
+		for _, c := range plano.ConferenciasPosteriores {
+			fmt.Fprintf(stdout, "  - %s | %s (%s)\n", c.Tipo, c.Chave, c.Data)
+		}
+	}
+	fmt.Fprint(stdout, `Digite "sim" para desfazer esta atualização: `)
+	if !lerConfirmacaoSim(stdin) {
+		fmt.Fprintln(stdout, "Operação cancelada. Nada foi alterado.")
+		return 0
+	}
+
+	res, err := mensal.DesfazerAtualizacao(ctx, conn, *papelLeitura, *acervoDir, *lockTimeout)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO ao desfazer: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Atualização desfeita: %d esquemas, %d tabelas brutas e %d arquivos do acervo restaurados.\n",
-		res.EsquemasVoltaram, res.TabelasBrutasVoltaram, res.ArquivosAcervoVoltaram)
+	fmt.Fprintf(stdout, "Atualização %s desfeita: %d esquemas, %d tabelas brutas e %d arquivos do acervo restaurados.\n",
+		res.ExecucaoID, res.EsquemasVoltaram, res.TabelasBrutasVoltaram, res.ArquivosAcervoVoltaram)
 	return 0
 }
 
@@ -269,17 +922,20 @@ func runRegistrarConferencia(args []string, stdout, stderr io.Writer) int {
 	ug := fs.String("ug", "", "Código da unidade gestora")
 	gestao := fs.String("gestao", "", "Código da gestão")
 	contrato := fs.String("contrato", "", "Número do contrato")
+	contratoRel := fs.String("contrato-relacionado", "", "Número do contrato relacionado (obrigatório em renovacao_valor_total)")
 	chave := fs.String("chave", "", "Chave (para destaques: UG|numero ou raiz CNPJ)")
 	valor := fs.String("valor", "", "Valor conferido (ex: 12345.67)")
+	vlOrig := fs.String("original", "", "Valor original publicado na data da conferência (opcional)")
+	vlAtual := fs.String("atual", "", "Valor atual publicado na data da conferência (opcional)")
+	situacao := fs.String("situacao", "", "Situação publicada na data da conferência (opcional)")
+	assinatura := fs.String("assinatura", "", "Data de assinatura publicada AAAA-MM-DD (opcional)")
+	inicioPeriodo := fs.String("inicio-periodo", "", "Início do período novo AAAA-MM-DD (obrigatório em renovacao_valor_total)")
+	fimPeriodo := fs.String("fim-periodo", "", "Fim do período novo AAAA-MM-DD (obrigatório em renovacao_valor_total)")
 	texto := fs.String("texto", "", "Texto/motivo da conferência")
 	fonte := fs.String("fonte", "", "Fonte oficial da conferência")
 	urlFonte := fs.String("url", "", "URL da fonte (opcional)")
 	dataConf := fs.String("data", "", "Data da conferência AAAA-MM-DD (padrão: hoje)")
 	if err := fs.Parse(args); err != nil {
-		return 1
-	}
-	if strings.TrimSpace(*tipo) == "" || strings.TrimSpace(*fonte) == "" {
-		fmt.Fprintln(stderr, "ERRO: --tipo e --fonte são obrigatórios")
 		return 1
 	}
 	ctx := context.Background()
@@ -290,21 +946,32 @@ func runRegistrarConferencia(args []string, stdout, stderr io.Writer) int {
 	}
 	defer pgSink.Close(ctx)
 
-	var vlPtr *string
-	if v := strings.TrimSpace(*valor); v != "" {
-		vlPtr = &v
+	strPtr := func(s string) *string {
+		s = strings.TrimSpace(s)
+		if s == "" {
+			return nil
+		}
+		return &s
 	}
+
 	err = pgSink.RegistrarConferenciaAceita(ctx, sink.ConferenciaAceita{
-		Tipo:              *tipo,
-		CodUnidadeGestora: *ug,
-		CodGestao:         *gestao,
-		NuContrato:        *contrato,
-		Chave:             *chave,
-		VlConta:           vlPtr,
-		Texto:             *texto,
-		Fonte:             *fonte,
-		URLFonte:          *urlFonte,
-		DtConferencia:     *dataConf,
+		Tipo:                  *tipo,
+		CodUnidadeGestora:     *ug,
+		CodGestao:             *gestao,
+		NuContrato:            *contrato,
+		NuContratoRelacionado: strPtr(*contratoRel),
+		Chave:                 *chave,
+		VlConta:               strPtr(*valor),
+		VlOriginalConferido:   strPtr(*vlOrig),
+		VlAtualConferido:      strPtr(*vlAtual),
+		DsSituacaoConferida:   strPtr(*situacao),
+		DtAssinaturaConferida: strPtr(*assinatura),
+		DtInicioPeriodo:       strPtr(*inicioPeriodo),
+		DtFimPeriodo:          strPtr(*fimPeriodo),
+		Texto:                 *texto,
+		Fonte:                 *fonte,
+		URLFonte:              *urlFonte,
+		DtConferencia:         *dataConf,
 	})
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
@@ -354,10 +1021,240 @@ func runDecidirUnidade(args []string, stdout, stderr io.Writer) int {
 	return 0
 }
 
+// --- Helpers internos ---
+
 func lerConfirmacaoSim(r io.Reader) bool {
-	sc := bufio.NewScanner(r)
+	return lerConfirmacaoSimScanner(bufio.NewScanner(r))
+}
+
+func lerConfirmacaoSimScanner(sc *bufio.Scanner) bool {
 	if !sc.Scan() {
 		return false
 	}
 	return strings.TrimSpace(sc.Text()) == "sim"
+}
+
+func lerDecisaoUnidadeScanner(sc *bufio.Scanner) string {
+	if !sc.Scan() {
+		return "depois"
+	}
+	v := strings.ToLower(strings.TrimSpace(sc.Text()))
+	if v == "sim" || v == "nao" || v == "não" {
+		if v == "não" {
+			return "nao"
+		}
+		return v
+	}
+	return "depois"
+}
+
+func formatarDataBR(iso string) string {
+	if t, err := time.Parse("2006-01-02", strings.TrimSpace(iso)); err == nil {
+		return t.Format("02/01/2006")
+	}
+	return iso
+}
+
+func primeiroErro(errs ...error) error {
+	for _, e := range errs {
+		if e != nil {
+			return e
+		}
+	}
+	return nil
+}
+
+func carregarEstadoPasta(pasta string) (mensal.EstadoExecucao, error) {
+	var st mensal.EstadoExecucao
+	b, err := os.ReadFile(filepath.Join(pasta, "estado.json"))
+	if err != nil {
+		return st, fmt.Errorf("erro ao ler estado.json em %s: %w", pasta, err)
+	}
+	if err := json.Unmarshal(b, &st); err != nil {
+		return st, fmt.Errorf("estado.json inválido: %w", err)
+	}
+	if st.Tempos == nil {
+		st.Tempos = map[string]string{}
+	}
+	return st, nil
+}
+
+var reSigefNum = regexp.MustCompile(`^[0-9]{4}CT[0-9]`)
+
+func colString(v any) string {
+	switch x := v.(type) {
+	case nil:
+		return ""
+	case string:
+		return strings.TrimSpace(x)
+	case time.Time:
+		return x.Format("2006-01-02")
+	default:
+		return strings.TrimSpace(fmt.Sprint(x))
+	}
+}
+
+func contarContratosPorSistema(ctx context.Context, conn *pgx.Conn, rows []normalizer.Row) (
+	sigefNovos, sigefAlt, sigefAus, sicopNovos, sicopAlt, sicopAus int64,
+	mesesNovosSigef []string, err error,
+) {
+	idxCol := map[string]int{}
+	for i, c := range normalizer.ExpectedColumns {
+		idxCol[c] = i
+	}
+	iUG, iGestao, iNum, iAss := idxCol["cdunidadegestora"], idxCol["cdgestao"], idxCol["nucontrato"], idxCol["dtassinatura"]
+
+	type infoExist struct {
+		sistema string
+		visto   bool
+	}
+	existentes := make(map[string]infoExist, 100000)
+	dbRows, err := conn.Query(ctx, `
+		SELECT cdunidadegestora || '|' || coalesce(cdgestao, '') || '|' || nucontrato,
+		       CASE WHEN nucontrato ~ '^[0-9]{4}CT[0-9]' THEN 'SIGEF' ELSE 'SICOP' END
+		FROM raw.contratos
+	`)
+	if err != nil {
+		return 0, 0, 0, 0, 0, 0, nil, err
+	}
+	defer dbRows.Close()
+	for dbRows.Next() {
+		var k, sis string
+		if err := dbRows.Scan(&k, &sis); err != nil {
+			return 0, 0, 0, 0, 0, 0, nil, err
+		}
+		existentes[k] = infoExist{sistema: sis}
+	}
+	if err := dbRows.Err(); err != nil {
+		return 0, 0, 0, 0, 0, 0, nil, err
+	}
+
+	mesesSet := map[string]bool{}
+	for _, r := range rows {
+		if len(r) <= iAss {
+			continue
+		}
+		ug := colString(r[iUG])
+		gestao := colString(r[iGestao])
+		num := colString(r[iNum])
+		dtAss := colString(r[iAss])
+		k := ug + "|" + gestao + "|" + num
+		sis := "SICOP"
+		if reSigefNum.MatchString(num) {
+			sis = "SIGEF"
+		}
+		ex, ok := existentes[k]
+		if !ok {
+			if sis == "SIGEF" {
+				sigefNovos++
+				if len(dtAss) >= 7 {
+					mesesSet[dtAss[:7]] = true
+				}
+			} else {
+				sicopNovos++
+			}
+		} else {
+			ex.visto = true
+			existentes[k] = ex
+		}
+	}
+	for _, ex := range existentes {
+		if !ex.visto {
+			if ex.sistema == "SIGEF" {
+				sigefAus++
+			} else {
+				sicopAus++
+			}
+		}
+	}
+	for m := range mesesSet {
+		mesesNovosSigef = append(mesesNovosSigef, m)
+	}
+	sort.Strings(mesesNovosSigef)
+	return sigefNovos, sigefAlt, sigefAus, sicopNovos, sicopAlt, sicopAus, mesesNovosSigef, nil
+}
+
+func contratoNaSoma(ctx context.Context, conn *pgx.Conn, ug, num string) bool {
+	var ok bool
+	_ = conn.QueryRow(ctx, `
+		SELECT coalesce(fl_conta_no_total AND NOT fl_depois_do_corte, false)
+		FROM marts.mart_contrato
+		WHERE cod_unidade_gestora = $1 AND nu_contrato = $2
+	`, ug, num).Scan(&ok)
+	return ok
+}
+
+func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) map[string]string {
+	out := map[string]string{}
+	entries, err := os.ReadDir(fichasDir)
+	if err != nil {
+		return out
+	}
+	porChave := map[string]fichas.Ficha{}
+	for _, e := range entries {
+		if e.IsDir() || !strings.HasSuffix(e.Name(), ".jsonl") {
+			continue
+		}
+		lista, err := fichas.LerArquivo(filepath.Join(fichasDir, e.Name()))
+		if err != nil {
+			continue
+		}
+		for _, f := range lista {
+			k := f.UnidadeGestora + "|" + f.Gestao + "|" + f.Numero
+			porChave[k] = f
+		}
+	}
+	for _, o := range trocados {
+		k := o.CodUnidadeGestora + "|" + o.CodGestao + "|" + o.NuContrato
+		f, ok := porChave[k]
+		if !ok {
+			continue
+		}
+		if f.SemFicha {
+			out[k] = "sem ficha no portal"
+			continue
+		}
+		vlMant, _ := strconv.ParseFloat(o.VlMantido, 64)
+		vlNovo, _ := strconv.ParseFloat(o.VlNovo, 64)
+		var somaAlt int64
+		for _, a := range f.Alteracoes {
+			somaAlt += int64(a.Valor)
+		}
+		fechado := float64(int64(f.Atual)-somaAlt) / 100.0
+		switch {
+		case math.Abs(fechado-vlMant) < 0.01:
+			out[k] = fmt.Sprintf("fecha em %.2f (%d alterações), igual ao mantido", fechado, len(f.Alteracoes))
+		case math.Abs(fechado-vlNovo) < 0.01:
+			out[k] = fmt.Sprintf("fecha em %.2f (%d alterações), igual ao publicado", fechado, len(f.Alteracoes))
+		default:
+			out[k] = fmt.Sprintf("%d alterações; atual=%.2f, fechado=%.2f (conferir)", len(f.Alteracoes), float64(f.Atual)/100.0, fechado)
+		}
+	}
+	return out
+}
+
+func carregarDocumentosNoBanco(ctx context.Context, pg *sink.PostgresSink, manifestoPath string, logger *slog.Logger) (string, error) {
+	debug.SetMemoryLimit(200 << 20)
+	m, err := documentos.LerManifesto(manifestoPath)
+	if err != nil {
+		return "", err
+	}
+	base, err := pg.BaseDeContratos(ctx)
+	if err != nil {
+		return "", err
+	}
+	var linhas, comContrato int64
+	for _, a := range m.Arquivos {
+		r, err := documentos.Resumir(a, base)
+		if err != nil {
+			return "", err
+		}
+		if err := pg.SubstituirDocumentos(ctx, a, r); err != nil {
+			return "", err
+		}
+		linhas += r.Linhas
+		comContrato += r.ComContrato
+		logger.Info("documentos carregados", "arquivo", filepath.Base(a.Caminho), "linhas", r.Linhas, "com_contrato", r.ComContrato)
+	}
+	return fmt.Sprintf("%d arquivo(s), %d linhas (%d com contrato)", len(m.Arquivos), linhas, comContrato), nil
 }
