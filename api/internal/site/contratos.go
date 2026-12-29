@@ -128,8 +128,8 @@ func (r Recorte) onde() (string, []any) {
 	case abaTerminam:
 		cond = append(cond, naSoma, "c.fl_bens_servicos",
 			"c.ds_situacao in ('Em Execução', 'Em Execução Especial')",
-			"coalesce(c.dt_fim_atual, c.dt_fim) >= (select dt_carga_sigef from marts.mart_corte)")
-		add("coalesce(c.dt_fim_atual, c.dt_fim) <= ((select dt_carga_sigef from marts.mart_corte) + ($%d * interval '1 month'))::date", r.prazoMeses())
+			"coalesce(c.dt_fim_atual, c.dt_fim) >= (select coalesce(dt_carga_sigef, dt_corte) from marts.mart_corte)")
+		add("coalesce(c.dt_fim_atual, c.dt_fim) <= ((select coalesce(dt_carga_sigef, dt_corte) from marts.mart_corte) + ($%d * interval '1 month'))::date", r.prazoMeses())
 	case abaFora:
 		cond = append(cond, foraDaSoma)
 		if r.Motivo != "" && r.Motivo != motivoExtinto {

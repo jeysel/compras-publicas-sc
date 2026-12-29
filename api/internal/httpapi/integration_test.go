@@ -1215,13 +1215,13 @@ values ('ramo-teste-63', 2024, 'Não informado', 'nao-informado', 1, 100), ('ram
 		`update marts.mart_contrato set ramo = 'Ramo Teste 63', slug_ramo = 'ramo-teste-63', fl_pessoa_fisica = true, cod_fornecedor = null, raiz_cnpj = null, nm_contratado = 'PESSOA FISICA' where nu_contrato = 'X-PF'`,
 		// Termina exatamente no dia da carga (ENTRA em terminam-em-breve)
 		contratoTeste("X-HOJE", "fl_bens_servicos, dt_fim_atual, forma_contratacao, slug_forma_contratacao",
-			"true, (select dt_carga_sigef from marts.mart_corte), 'Outras formas', 'outras-formas'"),
+			"true, (select coalesce(dt_carga_sigef, dt_corte) from marts.mart_corte), 'Outras formas', 'outras-formas'"),
 		`update marts.mart_contrato set ramo = 'Ramo Teste 63', slug_ramo = 'ramo-teste-63', ds_situacao = 'Em Execução Especial' where nu_contrato = 'X-HOJE'`,
 		// Sem data de fim (NÃO entra em terminam-em-breve)
 		contratoTeste("X-SEMFIM", "fl_bens_servicos, dt_fim, dt_fim_atual", "true, null, null"),
 		`update marts.mart_contrato set ds_situacao = 'Em Execução' where nu_contrato = 'X-SEMFIM'`,
 		// Fim passado (NÃO entra em terminam-em-breve)
-		contratoTeste("X-PASSADO", "fl_bens_servicos, dt_fim_atual", "true, (select dt_carga_sigef - interval '1 day' from marts.mart_corte)"),
+		contratoTeste("X-PASSADO", "fl_bens_servicos, dt_fim_atual", "true, (select coalesce(dt_carga_sigef, dt_corte) - interval '1 day' from marts.mart_corte)"),
 		`update marts.mart_contrato set ds_situacao = 'Em Execução' where nu_contrato = 'X-PASSADO'`,
 		// Cadastros juntados: diferença omitida
 		contratoTeste("X-JUNTO", "vl_original, vl_atual, vl_diferenca, fl_juntou_cadastros",
