@@ -50,11 +50,11 @@ Aceite:
 Nível: alto (muda a página inicial).
 Caminhos: `dbt/`, `api/`, `web/`.
 Aceite:
-- [x] Cenários A e B refeitos, com telas conferidas por código e testes.
-- [x] Nenhuma comparação usa períodos diferentes para o mesmo sistema, por teste.
+- [ ] Cenários A e B refeitos, com telas conferidas por código e testes.
+- [ ] Nenhuma comparação usa períodos diferentes para o mesmo sistema, por teste.
 - [x] Antes da primeira carga do ano, não aparece ano vazio.
-- [x] SICOP sem dados em 31 de março e em 1º de abril: antes espera, depois muda com aviso, por teste.
-- [x] **Ponto de parada:** telas revisadas.
+- [ ] SICOP sem dados em 31 de março e em 1º de abril: antes espera, depois muda com aviso, por teste.
+- [ ] **Ponto de parada:** telas revisadas.
 
 ### T5 — Download (R13 a R20)
 Nível: médio.
@@ -82,8 +82,8 @@ Aceite:
 Nível: médio.
 Caminhos: `ingest/`.
 Aceite:
-- [x] Um caso de cada item do corpo e do topo, com base fictícia.
-- [x] Contrato que muda de regra só por um registro vizinho aparece.
+- [ ] Um caso de cada item do corpo e do topo, com base fictícia.
+- [ ] Contrato que muda de regra só por um registro vizinho aparece.
 - [x] Nenhum nome, CPF ou objeto no resumo e nos logs, por teste.
 
 ### T8 — Montar ao lado e trocar (R40a a R44)
@@ -91,26 +91,26 @@ Nível: alto.
 Caminhos: `dbt/`, `ingest/`.
 Aceite:
 - [x] `dbt run` e `dbt test` nos esquemas novos, inclusive os testes que procuram o esquema pelo nome.
-- [x] A API lê as tabelas novas com o papel só de leitura, e continua lendo depois de outro `dbt run`.
+- [ ] A API lê as tabelas novas com o papel só de leitura, e continua lendo depois de outro `dbt run`.
 - [x] Pouco espaço livre, no banco, no backup ou na estação: para antes de gravar.
 - [x] Trava ocupada: a troca desiste e nada muda.
-- [x] Falha provocada em cada etapa antes da troca: o site e as tabelas brutas ficam como estavam.
+- [ ] Falha provocada em cada etapa antes da troca: o site e as tabelas brutas ficam como estavam.
 
 ### T9 — Desfazer (R46 e R47)
 Nível: alto.
 Caminhos: `ingest/`.
 Aceite:
-- [x] Volta completa na cópia local: hash das tabelas brutas, somas e datas iguais às de antes.
-- [x] Acervo na versão anterior.
-- [x] Volta pelo backup testada uma vez, com o tempo anotado.
+- [ ] Volta completa na cópia local: hash das tabelas brutas, somas e datas iguais às de antes.
+- [ ] Acervo na versão anterior.
+- [ ] Volta pelo backup testada uma vez, com o tempo anotado.
 
 ### T10 — Ensaio completo
 Nível: médio (cópia local).
 Caminhos: `docs/`.
 Aceite:
-- [x] Atualização inteira contra uma cópia local no papel de produção: com "não", sem resposta e com "sim".
-- [x] Tempo de cada etapa anotado na spec.
-- [x] **Ponto de parada:** resumo e tempos revisados.
+- [ ] Atualização inteira contra uma cópia local no papel de produção: com "não", sem resposta e com "sim".
+- [ ] Tempo de cada etapa anotado na spec.
+- [ ] **Ponto de parada:** resumo e tempos revisados.
 
 ### T11 — Primeira atualização em produção
 Depende de aprovação própria.
