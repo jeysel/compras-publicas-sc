@@ -44,13 +44,16 @@ type ResumoAtualizacao struct {
 	MudancasDatas     sink.MudancasDatas
 	OutraGestao       []sink.OutraGestao
 
-	SomasPorAno    []LinhaAnoResumo
-	TotalAntesQt   int64
-	TotalAntesVl   float64
-	TotalDepoisQt  int64
-	TotalDepoisVl  float64
-	MancheteAntes  string
-	MancheteDepois string
+	SomasPorAno          []LinhaAnoResumo
+	TotalAntesQt         int64
+	TotalAntesVl         float64
+	TotalDepoisQt        int64
+	TotalDepoisVl        float64
+	PagoSomaDepois       float64
+	PagoTodosDepois      float64
+	PagoMedido           bool
+	MancheteAntes        string
+	MancheteDepois       string
 
 	RegrasMedido      bool
 	MudancasRegras    []MudancaRegraItem
@@ -472,6 +475,26 @@ func ColetarResumoBanco(ctx context.Context, connAntes, connDepois *pgx.Conn, sc
 	}
 	if r.MancheteDepois, err = lerManchete(ctx, connDepois, schemaDepois); err != nil {
 		return r, err
+	}
+
+	// 3b. Pago (na soma e em todos)
+	var temPag bool
+	if err := connDepois.QueryRow(ctx, `SELECT to_regclass($1) IS NOT NULL`, schemaDepois+".mart_contrato_pagamento").Scan(&temPag); err != nil {
+		return r, err
+	}
+	if temPag {
+		if err := connDepois.QueryRow(ctx, fmt.Sprintf(`
+			SELECT
+				coalesce(sum(p.vl_pago) FILTER (WHERE c.fl_conta_no_total AND NOT c.fl_depois_do_corte), 0)::float8,
+				coalesce(sum(p.vl_pago), 0)::float8
+			FROM %s.mart_contrato_pagamento p
+			LEFT JOIN %s.mart_contrato c
+			  ON c.cod_unidade_gestora = p.cod_unidade_gestora
+			 AND c.nu_contrato = p.nu_contrato
+		`, schemaDepois, schemaDepois)).Scan(&r.PagoSomaDepois, &r.PagoTodosDepois); err != nil {
+			return r, fmt.Errorf("erro ao ler pago em %s.mart_contrato_pagamento: %w", schemaDepois, err)
+		}
+		r.PagoMedido = true
 	}
 
 	// 4. Regras: compara mart_contrato (antes vs depois) para ver quem entrou/saiu e quem mudou por vizinho

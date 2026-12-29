@@ -42,11 +42,17 @@ type ManifestoPreparar struct {
 	DocsManifesto      string                    `json:"docs_manifesto,omitempty"`
 	DocsManifestoSHA   string                    `json:"docs_manifesto_sha256,omitempty"`
 	OrigemFingerprint  ImpressaoDigitalBanco     `json:"origem_fingerprint"`
-	EsperadoTotalQt    int64                     `json:"esperado_total_qt"`
-	EsperadoTotalVl    float64                   `json:"esperado_total_vl"`
-	EsperadoPorAno     []LinhaAnoResumo          `json:"esperado_por_ano"`
-	ConferenciasAceitas []sink.ConferenciaAceita `json:"conferencias_aceitas,omitempty"`
-	DecisoesUnidades   []sink.DecisaoUnidadeSucessora `json:"decisoes_unidades,omitempty"`
+	EsperadoTotalQt     int64                         `json:"esperado_total_qt"`
+	EsperadoTotalVl     float64                       `json:"esperado_total_vl"`
+	EsperadoPorAno      []LinhaAnoResumo              `json:"esperado_por_ano"`
+	EsperadoPagoSoma    float64                       `json:"esperado_pago_soma,omitempty"`
+	EsperadoPagoTodos   float64                       `json:"esperado_pago_todos,omitempty"`
+	EsperadoPagoMedido  bool                          `json:"esperado_pago_medido,omitempty"`
+	EsperadoManchete    string                        `json:"esperado_manchete,omitempty"`
+	EsperadoDataSigef   string                        `json:"esperado_data_sigef,omitempty"`
+	EsperadoDataSicop   string                        `json:"esperado_data_sicop,omitempty"`
+	ConferenciasAceitas []sink.ConferenciaAceita      `json:"conferencias_aceitas,omitempty"`
+	DecisoesUnidades    []sink.DecisaoUnidadeSucessora `json:"decisoes_unidades,omitempty"`
 }
 
 // CalcularImpressaoDigital gera a impressão digital do banco (raw.contratos + datas).
@@ -143,8 +149,9 @@ func ExecutarDBT(ctx context.Context, dbtCmd, dbName, schemaSuffix, acao, logPat
 	return res, nil
 }
 
-// CompararTotaisComResumo verifica no centavo se schemaNovo.mart_ano bate com
-// o resumo aprovado no preparar (R42, Item 1.1).
+// CompararTotaisComResumo verifica no centavo se schemaNovo.mart_ano (total e
+// ano a ano) e o pago em schemaNovo.mart_contrato_pagamento batem com o resumo
+// aprovado no preparar (R42, Item 1.1).
 func CompararTotaisComResumo(ctx context.Context, conn *pgx.Conn, schemaNovo string, m ManifestoPreparar) error {
 	var qt int64
 	var vl float64
@@ -157,6 +164,84 @@ func CompararTotaisComResumo(ctx context.Context, conn *pgx.Conn, schemaNovo str
 	if qt != m.EsperadoTotalQt || math.Abs(vl-m.EsperadoTotalVl) >= 0.005 {
 		return fmt.Errorf("totais de %s divergem do resumo: obtido %d contratos (%s), esperado %d (%s)",
 			schemaNovo, qt, fmtReais(vl), m.EsperadoTotalQt, fmtReais(m.EsperadoTotalVl))
+	}
+
+	// Compara quantidade e valor por ano.
+	if len(m.EsperadoPorAno) > 0 {
+		rows, err := conn.Query(ctx, fmt.Sprintf(`
+			SELECT ano, coalesce(sum(qt_contratos), 0)::bigint, coalesce(sum(vl_original), 0)::float8
+			FROM %s.mart_ano WHERE tipo_instrumento <> 'ata'
+			GROUP BY ano ORDER BY ano
+		`, schemaNovo))
+		if err != nil {
+			return fmt.Errorf("erro ao ler totais por ano de %s.mart_ano: %w", schemaNovo, err)
+		}
+		defer rows.Close()
+		obtidos := map[int]struct {
+			qt int64
+			vl float64
+		}{}
+		for rows.Next() {
+			var ano int
+			var aQt int64
+			var aVl float64
+			if err := rows.Scan(&ano, &aQt, &aVl); err != nil {
+				return err
+			}
+			obtidos[ano] = struct {
+				qt int64
+				vl float64
+			}{qt: aQt, vl: aVl}
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		esperados := map[int]LinhaAnoResumo{}
+		for _, esp := range m.EsperadoPorAno {
+			if esp.DepoisQt == 0 && math.Abs(esp.DepoisVl) < 0.005 {
+				continue
+			}
+			esperados[esp.Ano] = esp
+			obt, ok := obtidos[esp.Ano]
+			if !ok {
+				return fmt.Errorf("ano %d ausente em %s.mart_ano (esperado %d contratos, %s)",
+					esp.Ano, schemaNovo, esp.DepoisQt, fmtReais(esp.DepoisVl))
+			}
+			if obt.qt != esp.DepoisQt || math.Abs(obt.vl-esp.DepoisVl) >= 0.005 {
+				return fmt.Errorf("ano %d em %s diverge do resumo: obtido %d contratos (%s), esperado %d (%s)",
+					esp.Ano, schemaNovo, obt.qt, fmtReais(obt.vl), esp.DepoisQt, fmtReais(esp.DepoisVl))
+			}
+		}
+		for ano, obt := range obtidos {
+			if _, ok := esperados[ano]; !ok && (obt.qt != 0 || math.Abs(obt.vl) >= 0.005) {
+				return fmt.Errorf("ano inesperado %d em %s.mart_ano (%d contratos, %s)",
+					ano, schemaNovo, obt.qt, fmtReais(obt.vl))
+			}
+		}
+	}
+
+	// Compara pago (na soma e em todos).
+	if m.EsperadoPagoMedido {
+		var pagoSoma, pagoTodos float64
+		if err := conn.QueryRow(ctx, fmt.Sprintf(`
+			SELECT
+				coalesce(sum(p.vl_pago) FILTER (WHERE c.fl_conta_no_total AND NOT c.fl_depois_do_corte), 0)::float8,
+				coalesce(sum(p.vl_pago), 0)::float8
+			FROM %s.mart_contrato_pagamento p
+			LEFT JOIN %s.mart_contrato c
+			  ON c.cod_unidade_gestora = p.cod_unidade_gestora
+			 AND c.nu_contrato = p.nu_contrato
+		`, schemaNovo, schemaNovo)).Scan(&pagoSoma, &pagoTodos); err != nil {
+			return fmt.Errorf("erro ao ler pago em %s.mart_contrato_pagamento: %w", schemaNovo, err)
+		}
+		if math.Abs(pagoSoma-m.EsperadoPagoSoma) >= 0.005 {
+			return fmt.Errorf("pago na soma em %s diverge do resumo: obtido %s, esperado %s",
+				schemaNovo, fmtReais(pagoSoma), fmtReais(m.EsperadoPagoSoma))
+		}
+		if math.Abs(pagoTodos-m.EsperadoPagoTodos) >= 0.005 {
+			return fmt.Errorf("pago total em %s diverge do resumo: obtido %s, esperado %s",
+				schemaNovo, fmtReais(pagoTodos), fmtReais(m.EsperadoPagoTodos))
+		}
 	}
 	return nil
 }
