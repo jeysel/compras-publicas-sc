@@ -37,6 +37,14 @@ export function reaisPorExtenso(n: number): string {
   return reais(n);
 }
 
+/** Verdadeiro quando o número por extenso pede verbo no plural ("R$ 2,1 bilhões vêm"; "R$ 1,4 bilhão vem"). */
+export function valorPlural(n: number): boolean {
+  const v = Math.abs(n);
+  if (v >= 999_950_000) return Math.round((v / 1e9) * 10) / 10 >= 2;
+  if (v >= 999_950) return Math.round((v / 1e6) * 10) / 10 >= 2;
+  return v >= 2;
+}
+
 /** Valor inteiro, com centavos, para a ficha do contrato. */
 export const reaisExatos = (n: number): string => `${menos(n)}R$${NBSP}${centavos.format(Math.abs(n))}`;
 

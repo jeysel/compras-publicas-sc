@@ -5,11 +5,14 @@
 </header>
 <div class="abas" role="tablist" aria-label="Tipo de lista">
   <button type="button" role="tab" id="aba-todos" data-aba="todos" aria-controls="painel" aria-selected="true">Todos</button>
-  <button type="button" role="tab" id="aba-aumentos" data-aba="aumentos" aria-controls="painel" aria-selected="false" tabindex="-1">Aumentos</button>
-  <button type="button" role="tab" id="aba-reducoes" data-aba="reducoes" aria-controls="painel" aria-selected="false" tabindex="-1">Reduções</button>
+  <button type="button" role="tab" id="aba-mudancas" data-aba="mudancas" aria-controls="painel" aria-selected="false" tabindex="-1">Mudanças de valor</button>
   <button type="button" role="tab" id="aba-fora-da-soma" data-aba="fora-da-soma" aria-controls="painel" aria-selected="false" tabindex="-1">Fora da soma</button>
 </div>
 <div id="painel" role="tabpanel" aria-labelledby="aba-todos">
+  <div class="escolha-mudanca" id="escolha-mudanca" role="group" aria-label="Tipo de mudança" hidden>
+    <button type="button" class="botao" id="sub-aumentos" data-sub="aumentos" aria-pressed="true">Aumentos</button>
+    <button type="button" class="botao" id="sub-reducoes" data-sub="reducoes" aria-pressed="false">Reduções</button>
+  </div>
   <button type="button" class="botao so-estreito" id="abrir-filtros" aria-expanded="false" aria-controls="filtros">Filtros</button>
   <form class="filtros" id="filtros" role="search">
     <div class="campo campo-largo"><label for="q">Número, empresa ou assunto</label><input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: uniforme escolar" autocomplete="off" /></div>

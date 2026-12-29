@@ -26,9 +26,56 @@ function preencherAnos(sel: HTMLSelectElement, anos: number[], corte: Corte, atu
   sel.value = atual;
 }
 
+type OrgaoLinha = ListaOrgaos["itens"][number];
+
+export interface OrgaosFiltrados {
+  visiveis: OrgaoLinha[];
+  escondidos: number;
+  mostrarBotao: boolean;
+  textoBotao: string;
+}
+
+/** No ano escolhido, agrupa órgãos com zero contrato atrás do botão; a busca continua achando todos. */
+export function filtrarOrgaos(
+  itens: readonly OrgaoLinha[],
+  ano: number,
+  semContratosRecentes: number,
+  mostrando: boolean,
+  buscando: boolean,
+): OrgaosFiltrados {
+  if (buscando) {
+    return { visiveis: [...itens], escondidos: 0, mostrarBotao: false, textoBotao: "" };
+  }
+  if (ano === 0) {
+    return {
+      visiveis: [...itens],
+      escondidos: semContratosRecentes,
+      mostrarBotao: mostrando || semContratosRecentes > 0,
+      textoBotao: mostrando ? "Esconder órgãos sem contratos recentes" : `Mostrar órgãos sem contratos recentes (${semContratosRecentes})`,
+    };
+  }
+  if (mostrando) {
+    return {
+      visiveis: [...itens],
+      escondidos: semContratosRecentes,
+      mostrarBotao: true,
+      textoBotao: `Esconder órgãos sem contratos em ${ano}`,
+    };
+  }
+  const visiveis = itens.filter((o) => o.contratos > 0);
+  const escondidos = semContratosRecentes + (itens.length - visiveis.length);
+  return {
+    visiveis,
+    escondidos,
+    mostrarBotao: escondidos > 0,
+    textoBotao: `Mostrar órgãos sem contratos em ${ano} (${escondidos})`,
+  };
+}
+
 interface Pagina<T> {
   chaves: readonly string[];
   caminho: (e: Estado) => string;
+  carregar?: (e: Estado, signal: AbortSignal) => Promise<T>;
   csv: (e: Estado) => string;
   desenhar: (dados: T, e: Estado, ir: (muda: Estado) => void) => void;
 }
@@ -47,7 +94,8 @@ function ligar<T extends { anos: number[]; corte: Corte }>(p: Pagina<T>): void {
     tabela.classList.add("carregando");
     achar<HTMLAnchorElement>("csv").href = p.csv(estado);
     try {
-      const dados = await pedir<T>(p.caminho(estado), sinal());
+      const sig = sinal();
+      const dados = p.carregar ? await p.carregar(estado, sig) : await pedir<T>(p.caminho(estado), sig);
       limpar(aviso);
       preencherAnos(ano, dados.anos, dados.corte, estado.ano ?? "");
       p.desenhar(dados, estado, ir);
@@ -89,22 +137,50 @@ export function orgaos(): void {
   const inativos = achar<HTMLButtonElement>("inativos");
   let alternar = (): void => {};
   inativos.addEventListener("click", () => alternar());
+  const urlOrgaos = (e: Estado, pagina = e.pagina ?? "", semRecentes?: boolean): string =>
+    `/api/v1/orgaos/lista${montarBusca({
+      q: e.q ?? "",
+      ...paramAno(e.ano ?? ""),
+      sem_recentes: (semRecentes ?? (e.inativos === "sim" || (e.q ?? "") !== "")) ? "true" : "",
+      pagina,
+    })}`;
   ligar<ListaOrgaos>({
     chaves: ["q", "ano", "inativos", "pagina"],
-    caminho: (e) => `/api/v1/orgaos/lista${montarBusca({ q: e.q ?? "", ...paramAno(e.ano ?? ""), sem_recentes: e.inativos === "sim" ? "true" : "", pagina: e.pagina ?? "" })}`,
+    caminho: (e) => urlOrgaos(e),
+    carregar: async (e, sig) => {
+      const buscando = (e.q ?? "") !== "";
+      const mostrando = e.inativos === "sim";
+      const d = await pedir<ListaOrgaos>(urlOrgaos(e, !buscando && !mostrando && e.ano !== TODOS ? "1" : (e.pagina ?? "")), sig);
+      if (buscando || mostrando || d.ano === 0 || d.registros <= d.por_pagina) return d;
+      const todos = [...d.itens];
+      const totalPaginas = Math.ceil(d.registros / d.por_pagina);
+      for (let p = 2; p <= totalPaginas; p++) {
+        const extra = await pedir<ListaOrgaos>(urlOrgaos(e, String(p), false), sig);
+        todos.push(...extra.itens);
+      }
+      return { ...d, itens: todos, pagina: Number(e.pagina || "1") };
+    },
     csv: (e) => `/api/v1/orgaos.csv${montarBusca(paramAno(e.ano ?? ""))}`,
     desenhar: (d, e, ir) => {
-      const primeiro = d.itens[0];
-      if (!e.q && (d.pagina ?? 1) === 1) achar("manchete").textContent = aberturaOrgaos(primeiro?.nome ?? "", primeiro?.frase ?? "", primeiro?.valor ?? 0, d.ano);
-      achar("periodo").textContent = quando(d.ano, d.corte);
-      achar("contagem").textContent = `${contar(d.registros, "órgão", "órgãos")}. No período, o Estado contratou ${reaisPorExtenso(d.total)} em ${numero(d.contratos)} contratos.`;
+      const buscando = (e.q ?? "") !== "";
       const mostrando = e.inativos === "sim";
-      inativos.hidden = !mostrando && d.sem_contratos_recentes === 0;
+      const filtrado = filtrarOrgaos(d.itens, d.ano, d.sem_contratos_recentes, mostrando, buscando);
+      const pagina = Number(e.pagina || "1");
+      const usarPaginacaoLocal = !buscando && !mostrando && d.ano !== 0;
+      const totalRegistros = usarPaginacaoLocal ? filtrado.visiveis.length : d.registros;
+      const itens = usarPaginacaoLocal
+        ? filtrado.visiveis.slice((pagina - 1) * d.por_pagina, pagina * d.por_pagina)
+        : filtrado.visiveis;
+      const primeiro = itens[0];
+      if (!buscando && pagina === 1) achar("manchete").textContent = aberturaOrgaos(primeiro?.nome ?? "", primeiro?.frase ?? "", primeiro?.valor ?? 0, d.ano);
+      achar("periodo").textContent = quando(d.ano, d.corte);
+      achar("contagem").textContent = `${contar(totalRegistros, "órgão", "órgãos")}. No período, o Estado contratou ${reaisPorExtenso(d.total)} em ${contar(d.contratos, "contrato", "contratos")}.`;
+      inativos.hidden = !filtrado.mostrarBotao;
       inativos.setAttribute("aria-pressed", String(mostrando));
-      inativos.textContent = mostrando ? "Esconder órgãos sem contratos recentes" : `Mostrar órgãos sem contratos recentes (${d.sem_contratos_recentes})`;
+      inativos.textContent = filtrado.textoBotao;
       alternar = () => ir({ inativos: mostrando ? "" : "sim", pagina: "" });
       const onde = achar("lista");
-      if (d.itens.length === 0) return vazio(onde, "Nenhum órgão com esse nome. Tente parte do nome ou a sigla.");
+      if (itens.length === 0) return vazio(onde, "Nenhum órgão com esse nome. Tente parte do nome ou a sigla.");
       onde.replaceChildren(lista("Órgãos, do maior para o menor valor na assinatura", [
         {
           titulo: "Órgão", papel: "principal",
@@ -116,10 +192,10 @@ export function orgaos(): void {
         { titulo: "Contrato típico (mediana)", papel: "valor-apoio", celula: (o) => (o.mediana === null ? "" : reais(o.mediana)) },
         { titulo: "Maior contrato", papel: "valor-apoio", celula: (o) => (o.maior_valor === null ? "" : link(o.maior_href, reais(o.maior_valor))) },
         { titulo: "Total", papel: "valor", celula: (o) => h("strong", {}, reais(o.valor)) },
-      ], d.itens));
-      if (d.registros > d.por_pagina) {
+      ], itens));
+      if (totalRegistros > d.por_pagina) {
         const nav = h("nav", { class: "paginas", "aria-label": "Páginas" });
-        paginar(nav, d.pagina, d.por_pagina, d.registros, (n) => ir({ pagina: n === 1 ? "" : String(n) }));
+        paginar(nav, pagina, d.por_pagina, totalRegistros, (n) => ir({ pagina: n === 1 ? "" : String(n) }));
         onde.append(nav);
       }
     },

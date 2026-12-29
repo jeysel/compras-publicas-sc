@@ -1,5 +1,5 @@
 import { h } from "../dom.ts";
-import { data, diaMes, escala, numero } from "../formato.ts";
+import { contar, data, diaMes, escala, numero, reaisPorExtenso } from "../formato.ts";
 import type { Ano, Corte } from "../tipos.ts";
 import { dadosEmTabela, quadro } from "./tabela.ts";
 
@@ -36,14 +36,20 @@ export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte
     h("h2", {}, titulo),
     h("p", { class: "nota" }, `Valor na assinatura, em ${e.unidade}, por ano. `, h("a", { href: "/metodologia#valores" }, "Como calculamos")),
     legenda(),
-    h("div", { role: "img", "aria-label": resumo },
-      h("div", { class: "barras" }, ...anos.map((a) =>
-        h("div", { class: `barra-ano${realce(a)}${a.incompleto ? " incompleto" : ""}` },
-          h("b", {}, e.escrever(total(a))),
-          a.obras > 0 && h("i", { class: "cor-obras", style: altura(a.obras) }),
-          a.bens_e_servicos > 0 && h("i", { class: "cor-bens", style: altura(a.bens_e_servicos) })))),
-      h("div", { class: "anos" }, ...anos.map((a) =>
-        h("span", { class: realce(a).trim() || undefined }, h("span", { class: "sec" }, String(a.ano).slice(0, 2)), String(a.ano).slice(2))))),
+    h("div", { class: "barras-anos", role: "group", "aria-label": resumo }, ...anos.map((a) => {
+      const soma = total(a);
+      const rotulo = `${a.ano}${a.incompleto ? ` (até ${diaMes(corte.data)})` : ""}: ${reaisPorExtenso(soma)} em ${contar(a.contratos, "contrato", "contratos")}. Ver contratado e pago`;
+      return h("a", {
+        href: `/anos/${a.ano}`,
+        class: `coluna-ano${realce(a)}${a.incompleto ? " incompleto" : ""}`,
+        "aria-label": rotulo,
+      },
+      h("span", { class: `barra-ano${realce(a)}${a.incompleto ? " incompleto" : ""}`, "aria-hidden": "true" },
+        h("b", {}, e.escrever(soma)),
+        a.obras > 0 && h("i", { class: "cor-obras", style: altura(a.obras) }),
+        a.bens_e_servicos > 0 && h("i", { class: "cor-bens", style: altura(a.bens_e_servicos) })),
+      h("span", { class: "ano-rotulo", "aria-hidden": "true" }, h("span", { class: "sec" }, String(a.ano).slice(0, 2)), String(a.ano).slice(2)));
+    })),
     h("p", { class: "nota" }, "Mostra contratos novos, no ano da assinatura. Prorrogação sem número próprio não aparece aqui."),
     h("p", { class: "nota" }, h("a", { href: `/anos/${corte.ano}` }, "Ver contratado e pago por ano de assinatura")),
     ultimo?.incompleto === true && h("p", { class: "nota" },

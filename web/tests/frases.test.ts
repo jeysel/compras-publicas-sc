@@ -82,7 +82,15 @@ test("a vigência sai em palavras, contando o primeiro e o último dia", () => {
 
 test("a parte dos contratos longos e o prazo não confirmado", () => {
   assert.equal(semNbsp(prazoLongo({ valor_prazo_longo: 1.4e9 })),
-    "Desse valor, R$ 1,4 bilhão vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
+    "Desse valor, R$ 1,4 bilhão vem de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
+  assert.equal(semNbsp(prazoLongo({ valor_prazo_longo: 1.94e9 })),
+    "Desse valor, R$ 1,9 bilhão vem de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
+  assert.equal(semNbsp(prazoLongo({ valor_prazo_longo: 2.1e9 })),
+    "Desse valor, R$ 2,1 bilhões vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
+  assert.equal(semNbsp(prazoLongo({ valor_prazo_longo: 1.5e6 })),
+    "Desse valor, R$ 1,5 milhão vem de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
+  assert.equal(semNbsp(prazoLongo({ valor_prazo_longo: 2.5e6 })),
+    "Desse valor, R$ 2,5 milhões vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
   assert.equal(prazoLongo({ valor_prazo_longo: 0 }), "");
   assert.equal(semPrazo({ prazo_nao_confirmado: 1 }), "1 contrato está com prazo não confirmado e entra com o valor inteiro.");
   assert.equal(semPrazo({ prazo_nao_confirmado: 2 }), "2 contratos estão com prazo não confirmado e entram com o valor inteiro.");

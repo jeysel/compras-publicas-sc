@@ -1,8 +1,16 @@
 import { h, link, type Filho } from "../dom.ts";
 import { comSinal, contar, data, raizCNPJ, reais } from "../formato.ts";
-import type { Contrato, FornecedorValor } from "../tipos.ts";
+import type { Contrato, Corte, FornecedorValor } from "../tipos.ts";
 import { montarBusca, type Estado } from "../url.ts";
 import { lista, type Coluna } from "./tabela.ts";
+
+export const DEPOIS_DO_CORTE_CURTO = "ainda fora da soma";
+
+export const temDepoisDoCorte = (itens: readonly Pick<Contrato, "fora_das_somas">[]): boolean =>
+  itens.some((c) => c.fora_das_somas?.codigo === "depois_do_corte");
+
+export const textoDepoisDoCorte = (corte: Pick<Corte, "data">): string =>
+  `Contratos assinados depois de ${data(corte.data)} ainda não entram na soma, porque os dados de obras param nessa data.`;
 
 export const TIPOS: Record<Contrato["tipo"], string> = {
   contrato: "Contrato",
@@ -51,7 +59,12 @@ export type Visao = "todos" | "aumentos" | "reducoes" | "atas" | "fora-da-soma";
 
 const TITULO_DO_VALOR: Partial<Record<Visao, string>> = { atas: "Limite da ata", "fora-da-soma": "Valor publicado" };
 
-export function tabelaContratos(legenda: string, itens: readonly Contrato[], visao: Visao, mostrar: { orgao?: boolean; fornecedor?: boolean } = {}): HTMLElement {
+export function tabelaContratos(
+  legenda: string,
+  itens: readonly Contrato[],
+  visao: Visao,
+  mostrar: { orgao?: boolean; fornecedor?: boolean; corte?: Pick<Corte, "data"> } = {},
+): HTMLElement {
   const comOrgao = mostrar.orgao ?? true;
   const comFornecedor = mostrar.fornecedor ?? true;
   const mudou = visao === "aumentos" || visao === "reducoes";
@@ -64,7 +77,7 @@ export function tabelaContratos(legenda: string, itens: readonly Contrato[], vis
         h("span", { class: "sub" }, comOrgao ? `${c.numero}, ` : c.numero, comOrgao && link(`/orgaos/${c.orgao_slug}`, c.orgao)),
         h("span", { class: "sub so-estreito" }, [comFornecedor ? c.fornecedor : "", data(c.assinatura)].filter(Boolean).join(", ")),
         mudou && c.prorrogado && h("span", { class: "sub" }, "Contrato prorrogado"),
-        motivo(c),
+        c.fora_das_somas?.codigo === "depois_do_corte" ? h("span", { class: "sub" }, DEPOIS_DO_CORTE_CURTO) : motivo(c),
       ],
     },
     comFornecedor && { titulo: "Fornecedor", celula: (c) => nomeFornecedor(c.fornecedor, c.raiz_cnpj) },
@@ -82,7 +95,11 @@ export function tabelaContratos(legenda: string, itens: readonly Contrato[], vis
           naSoma(c) !== null && h("span", { class: "sub" }, `na soma, ${reais(naSoma(c) ?? 0)}`)],
     },
   ];
-  return lista(legenda, colunas.filter((c) => c !== false), itens);
+  const tabela = lista(legenda, colunas.filter((c) => c !== false), itens);
+  if (mostrar.corte && temDepoisDoCorte(itens)) {
+    return h("div", {}, h("p", { class: "observacao" }, textoDepoisDoCorte(mostrar.corte)), tabela);
+  }
+  return tabela;
 }
 
 export function tabelaFornecedores(legenda: string, itens: readonly FornecedorValor[]): HTMLElement {

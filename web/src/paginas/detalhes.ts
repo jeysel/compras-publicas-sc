@@ -9,6 +9,7 @@ import { carregando, falha, limpar } from "../partes/estados.ts";
 import { notaDaDiferenca, pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
 import { secaoPorAno } from "../partes/por-ano.ts";
 import { lista } from "../partes/tabela.ts";
+import { topoContrato } from "../partes/topo-contrato.ts";
 import type { BensServicos, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
 
 function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
@@ -78,7 +79,7 @@ export function orgao(): void {
       secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou."),
       d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
       d.recentes.length > 0 && secao("Contratos recentes",
-        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false }),
+        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false, corte: d.corte }),
         h("p", {}, link(`/contratos?orgao=${d.slug}`, "Ver todos os contratos deste órgão"))));
   });
 }
@@ -107,7 +108,7 @@ export function fornecedor(): void {
         { titulo: "Valor na assinatura", papel: "valor", celula: (o) => reais(o.valor) },
       ], d.orgaos)),
       d.recentes.length > 0 && secao("Contratos recentes",
-        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { fornecedor: false }),
+        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { fornecedor: false, corte: d.corte }),
         h("p", {}, link(`/contratos?fornecedor=${d.raiz_cnpj}`, "Ver todos os contratos desta empresa"))));
   });
 }
@@ -155,13 +156,12 @@ const comExecucao = (d: Ficha): d is Ficha & { execucao: Execucao } => d.execuca
 
 export function contrato(): void {
   abrirDados<Ficha>((d, corpo) => {
+    trocar(achar("resumo-topo"), ...topoContrato(d));
     const ata = d.tipo === "ata";
     const prazo = vigencia(d);
     const semConfirmar = prazo === "" && d.fim !== "";
     const linhas: [string, Filho | Filho[]][] = [
-      ["Objeto", d.objeto_completo || d.objeto],
-      ["Órgão", link(`/orgaos/${d.orgao_slug}`, d.orgao)],
-      ["Fornecedor", d.raiz_cnpj ? [link(`/fornecedores/${d.raiz_cnpj}`, d.fornecedor), h("small", {}, `CNPJ com raiz ${raizCNPJ(d.raiz_cnpj)}`)] : d.fornecedor],
+      ["CNPJ (raiz)", !d.pessoa_fisica && d.raiz_cnpj ? raizCNPJ(d.raiz_cnpj) : ""],
       ["Tipo", TIPOS[d.tipo]],
       ["Ramo", [link(`/contratos?ramo=${d.ramo_slug}`, d.ramo), h("small", {}, origemDoRamo(d))]],
       ["Situação na fonte", d.situacao],

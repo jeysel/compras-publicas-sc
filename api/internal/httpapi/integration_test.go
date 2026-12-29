@@ -688,6 +688,51 @@ func TestIntegrationTextoOmitido(t *testing.T) {
 	}
 }
 
+// Nome e objeto protegidos de pessoa física não podem aparecer no topo, no título,
+// na descrição da página nem no JSON da ficha.
+func TestIntegrationPessoaFisicaTopoTituloDescricaoJSON(t *testing.T) {
+	const fixo = "Atendimento de saúde ou assistência a uma pessoa. O texto foi omitido para proteger a identidade dela."
+	const nomeSensivel = "FULANO DE TAL PROTEGIDO"
+	const raizSensivel = "87654321"
+	preparo := []string{
+		contratoTeste("X-PF", "cod_gestao, vl_original", "'1', 500"),
+		`update marts.mart_contrato set fl_pessoa_fisica = true, fl_texto_omitido = true, ` +
+			`nm_contratado = '` + nomeSensivel + `', raiz_cnpj = '` + raizSensivel + `', ` +
+			`ds_resumo = '` + fixo + `', ds_titulo = '` + fixo + `', ds_objeto = '` + fixo + `' ` +
+			`where nu_contrato = 'X-PF'`,
+	}
+	h, _ := servidor(t, preparo...)
+
+	html := pedir(t, h, "/contratos/orgao-x/x-pf").Body.String()
+	for _, proibido := range []string{nomeSensivel, raizSensivel, "extratosigef"} {
+		if strings.Contains(html, proibido) {
+			t.Errorf("HTML da página do contrato vazou %q", proibido)
+		}
+	}
+	if !strings.Contains(html, `id="resumo-topo"`) {
+		t.Error("HTML do contrato não tem #resumo-topo")
+	}
+
+	rawJSON := pedir(t, h, "/api/v1/contratos/orgao-x/x-pf").Body.String()
+	for _, proibido := range []string{nomeSensivel, raizSensivel} {
+		if strings.Contains(rawJSON, proibido) {
+			t.Errorf("JSON da ficha vazou %q", proibido)
+		}
+	}
+	type fichaPF struct {
+		Fornecedor     string `json:"fornecedor"`
+		RaizCNPJ       string `json:"raiz_cnpj"`
+		PessoaFisica   bool   `json:"pessoa_fisica"`
+		TextoOmitido   bool   `json:"texto_omitido"`
+		Objeto         string `json:"objeto"`
+		ObjetoCompleto string `json:"objeto_completo"`
+	}
+	f := ler[fichaPF](t, h, "/api/v1/contratos/orgao-x/x-pf")
+	if f.Fornecedor != "Pessoa física" || f.RaizCNPJ != "" || !f.PessoaFisica || !f.TextoOmitido || f.Objeto != fixo || f.ObjetoCompleto != fixo {
+		t.Errorf("ficha de pessoa física protegida = %+v", f)
+	}
+}
+
 // A ficha diz de onde veio o ramo, e o CSV traz a classificação oficial. Um
 // filtro de ramo que ficou sem contrato continua respondendo.
 func TestIntegrationOrigemDoRamo(t *testing.T) {
