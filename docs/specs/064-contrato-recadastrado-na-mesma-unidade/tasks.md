@@ -24,4 +24,5 @@
 - [x] Conferir totais por ano, ramo, órgão, empresa e forma de contratação no centavo
 - [x] Conferir total pago inalterado e manchete/destaques antes e depois
 - [x] Exportar CSV de candidatos (sem dados pessoais)
-- [x] Abrir PR e aguardar CI verde (sem merge nem publicação)
+- [x] Abrir PR e aguardar CI verde
+- [x] Publicar em produção e conferir o site público
