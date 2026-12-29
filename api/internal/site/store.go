@@ -330,6 +330,14 @@ func (s *Store) Filtros(ctx context.Context) (Filtros, error) {
 		if f.Orgaos, err = opcoes(`select slug_orgao, nm_orgao_lista from marts.mart_orgao order by not fl_ativo, nm_orgao_lista`); err != nil {
 			return f, err
 		}
+		f.Formas = []Opcao{
+			{Valor: "pregao", Nome: "Pregão"},
+			{Valor: "concorrencia", Nome: "Concorrência"},
+			{Valor: "dispensa", Nome: "Dispensa"},
+			{Valor: "inexigibilidade", Nome: "Inexigibilidade"},
+			{Valor: "outras-formas", Nome: "Outras formas"},
+			{Valor: "nao-informado", Nome: "Não informado"},
+		}
 		f.Anos, err = s.listaDeAnos(ctx)
 		return f, err
 	})
@@ -402,7 +410,9 @@ func (s *Store) Sitemap(ctx context.Context) ([]string, error) {
     union all
     select 2, '/anos/' || ano from marts.mart_ano where tipo_instrumento <> 'ata' group by ano
     union all
-    select 3, '/fornecedores/' || raiz_cnpj from marts.mart_fornecedor where qt_contratos >= $1 and raiz_cnpj is not null
+    select 3, '/ramos/' || slug_ramo from marts.mart_ramo
+    union all
+    select 4, '/fornecedores/' || raiz_cnpj from marts.mart_fornecedor where qt_contratos >= $1 and raiz_cnpj is not null
 ) as t order by parte, caminho`, contratosNoSitemap)
 		if err != nil {
 			return nil, err

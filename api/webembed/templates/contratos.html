@@ -6,6 +6,7 @@
 <div class="abas" role="tablist" aria-label="Tipo de lista">
   <button type="button" role="tab" id="aba-todos" data-aba="todos" aria-controls="painel" aria-selected="true">Todos</button>
   <button type="button" role="tab" id="aba-mudancas" data-aba="mudancas" aria-controls="painel" aria-selected="false" tabindex="-1">Mudanças de valor</button>
+  <button type="button" role="tab" id="aba-terminam-em-breve" data-aba="terminam-em-breve" aria-controls="painel" aria-selected="false" tabindex="-1">Terminam em breve</button>
   <button type="button" role="tab" id="aba-fora-da-soma" data-aba="fora-da-soma" aria-controls="painel" aria-selected="false" tabindex="-1">Fora da soma</button>
 </div>
 <div id="painel" role="tabpanel" aria-labelledby="aba-todos">
@@ -13,14 +14,20 @@
     <button type="button" class="botao" id="sub-aumentos" data-sub="aumentos" aria-pressed="true">Aumentos</button>
     <button type="button" class="botao" id="sub-reducoes" data-sub="reducoes" aria-pressed="false">Reduções</button>
   </div>
+  <div class="escolha-mudanca" id="escolha-prazo" role="group" aria-label="Janela de vencimento" hidden>
+    <button type="button" class="botao" id="prazo-3" data-prazo="3" aria-pressed="true">3 meses</button>
+    <button type="button" class="botao" id="prazo-6" data-prazo="6" aria-pressed="false">6 meses</button>
+    <button type="button" class="botao" id="prazo-12" data-prazo="12" aria-pressed="false">12 meses</button>
+  </div>
   <button type="button" class="botao so-estreito" id="abrir-filtros" aria-expanded="false" aria-controls="filtros">Filtros</button>
   <form class="filtros" id="filtros" role="search">
     <div class="campo campo-largo"><label for="q">Número, empresa ou assunto</label><input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: uniforme escolar" autocomplete="off" /></div>
     <div class="campo" id="campo-motivo" hidden><label for="motivo">Motivo</label><select id="motivo" name="motivo"><option value="">Todos</option></select></div>
     <div class="campo"><label for="ramo">Ramo</label><select id="ramo" name="ramo"><option value="">Todos</option></select></div>
     <div class="campo"><label for="orgao">Órgão</label><select id="orgao" name="orgao"><option value="">Todos</option></select></div>
-    <div class="campo"><label for="ano">Ano</label><select id="ano" name="ano"><option value="">Todos</option></select></div>
-    <div class="campo"><label for="tipo">Tipo</label><select id="tipo" name="tipo">
+    <div class="campo" id="campo-ano"><label for="ano">Ano</label><select id="ano" name="ano"><option value="">Todos</option></select></div>
+    <div class="campo" id="campo-forma"><label for="forma">Forma de contratação</label><select id="forma" name="forma"><option value="">Todas</option></select></div>
+    <div class="campo" id="campo-tipo"><label for="tipo">Tipo</label><select id="tipo" name="tipo">
       <option value="">Contratos e obras</option>
       <option value="contrato">Contrato</option>
       <option value="autorizacao">Autorização de fornecimento</option>

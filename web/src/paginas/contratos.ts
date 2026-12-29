@@ -7,10 +7,10 @@ import { paginar } from "../partes/paginas.ts";
 import type { Filtros, ListaContratos } from "../tipos.ts";
 import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
 
-const CHAVES = ["aba", "motivo", "q", "ramo", "orgao", "ano", "tipo", "fornecedor", "ordenar", "pagina"] as const;
+const CHAVES = ["aba", "motivo", "prazo", "q", "ramo", "orgao", "ano", "forma", "tipo", "fornecedor", "ordenar", "pagina"] as const;
 const PADRAO: Estado = { aba: "todos" };
-const ABAS_API = ["todos", "aumentos", "reducoes", "fora-da-soma"] as const;
-const ABAS_VISIVEIS = ["todos", "mudancas", "fora-da-soma"] as const;
+const ABAS_API = ["todos", "aumentos", "reducoes", "terminam-em-breve", "fora-da-soma"] as const;
+const ABAS_VISIVEIS = ["todos", "mudancas", "terminam-em-breve", "fora-da-soma"] as const;
 
 export type AbaAPI = (typeof ABAS_API)[number];
 export type AbaVisivel = (typeof ABAS_VISIVEIS)[number];
@@ -19,6 +19,7 @@ export type AbaVisivel = (typeof ABAS_VISIVEIS)[number];
 export function normalizarAba(valor: string | undefined): { aba: AbaAPI; abaVisivel: AbaVisivel } {
   if (valor === "mudancas") return { aba: "aumentos", abaVisivel: "mudancas" };
   if (valor === "aumentos" || valor === "reducoes") return { aba: valor, abaVisivel: "mudancas" };
+  if (valor === "terminam-em-breve") return { aba: "terminam-em-breve", abaVisivel: "terminam-em-breve" };
   if (valor === "fora-da-soma") return { aba: "fora-da-soma", abaVisivel: "fora-da-soma" };
   return { aba: "todos", abaVisivel: "todos" };
 }
@@ -26,6 +27,7 @@ export function normalizarAba(valor: string | undefined): { aba: AbaAPI; abaVisi
 const TEXTOS: Record<string, string> = {
   aumentos: "O aumento reúne prorrogações, reajustes e acréscimos, e não indica irregularidade. Muitos contratos foram renovados por vários anos: o valor na assinatura cobre só o primeiro período, e o valor atualizado soma todos.",
   reducoes: "Na maioria dos casos é saldo não usado no encerramento, não corte do contrato. A redução não indica irregularidade.",
+  "terminam-em-breve": "A data de fim é a publicada pelo Estado. O contrato pode ser prorrogado, substituído ou encerrado. Esta lista não diz qual será o caso. Obras ficam fora desta lista porque os dados delas param antes.",
   "fora-da-soma": "Registros que a fonte publica, mas que não somamos. Estar aqui não indica irregularidade: em geral é cadastro incompleto, repetido ou com valor a confirmar.",
 };
 
@@ -33,6 +35,7 @@ const ORDENS: Record<string, [string, string][]> = {
   todos: [["", "Mais recentes"], ["antigos", "Mais antigos"], ["maior", "Maior valor"], ["menor", "Menor valor"]],
   aumentos: [["", "Maior aumento"], ["recentes", "Mais recentes"], ["maior", "Maior valor na assinatura"]],
   reducoes: [["", "Maior redução"], ["recentes", "Mais recentes"], ["maior", "Maior valor na assinatura"]],
+  "terminam-em-breve": [["", "Fim mais próximo"], ["maior", "Maior valor na assinatura"], ["menor", "Menor valor na assinatura"], ["recentes", "Mais recentes"]],
   "fora-da-soma": [["", "Maior valor"], ["menor", "Menor valor"], ["recentes", "Mais recentes"], ["antigos", "Mais antigos"]],
 };
 
@@ -72,6 +75,11 @@ function contagem(d: ListaContratos, visao: Visao, estado: Estado): Filho[] {
   if (visao === "aumentos" || visao === "reducoes") {
     return [`${contar(t.contratos, "contrato", "contratos")}, com diferença somada de ${comSinal(t.diferenca)}. Na assinatura, valiam ${reaisPorExtenso(t.valor)}.`];
   }
+  if (visao === "terminam-em-breve") {
+    const meses = estado.prazo === "6" || estado.prazo === "12" ? estado.prazo : "3";
+    const ref = d.corte.sigef || d.corte.data;
+    return [`Situação em ${data(ref)}: ${contar(t.contratos, "contrato", "contratos")} de bens e serviços com fim nos próximos ${meses} meses, somando ${reaisPorExtenso(t.valor)} na assinatura.`];
+  }
   if (visao === "fora-da-soma") return [`${contar(t.registros, "registro", "registros")} fora da soma, com o motivo em cada um.`];
   const oque = visao === "atas"
     ? `${contar(t.contratos, "ata", "atas")}, com limite somado de ${reaisPorExtenso(t.valor)}.`
@@ -88,11 +96,13 @@ function contagem(d: ListaContratos, visao: Visao, estado: Estado): Filho[] {
 
 export function iniciar(): void {
   const form = achar<HTMLFormElement>("filtros");
-  const campos = ["motivo", "ramo", "orgao", "ano", "tipo", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
+  const campos = ["motivo", "ramo", "orgao", "ano", "forma", "tipo", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
   const q = achar<HTMLInputElement>("q");
   const abas = ABAS_VISIVEIS.map((a) => achar<HTMLButtonElement>(`aba-${a}`));
   const escolhaMudanca = achar("escolha-mudanca");
   const subMudancas = (["aumentos", "reducoes"] as const).map((s) => achar<HTMLButtonElement>(`sub-${s}`));
+  const escolhaPrazo = achar("escolha-prazo");
+  const subPrazos = (["3", "6", "12"] as const).map((p) => achar<HTMLButtonElement>(`prazo-${p}`));
   const aviso = achar("estado");
   const tabela = achar("lista");
   const sinal = umPorVez();
@@ -103,6 +113,7 @@ export function iniciar(): void {
     e.aba = normalizarAba(e.aba).aba;
     // Motivo que não existe mais, em endereço guardado, abre a aba inteira.
     if (e.aba !== "fora-da-soma" || MOTIVOS[e.motivo ?? ""] === undefined) e.motivo = "";
+    if (e.aba !== "terminam-em-breve" || (e.prazo !== "6" && e.prazo !== "12")) e.prazo = "";
     return e;
   }
 
@@ -121,8 +132,14 @@ export function iniciar(): void {
     subMudancas.forEach((b) => {
       b.setAttribute("aria-pressed", String(b.dataset.sub === atual));
     });
+    const prazoAtual = estado.prazo === "6" || estado.prazo === "12" ? estado.prazo : "3";
+    escolhaPrazo.hidden = atual !== "terminam-em-breve";
+    subPrazos.forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.prazo === prazoAtual));
+    });
     const texto = achar("texto-aba");
     achar("campo-motivo").hidden = atual !== "fora-da-soma";
+    achar("campo-tipo").hidden = atual === "terminam-em-breve";
     texto.hidden = TEXTOS[atual] === undefined;
     texto.textContent = TEXTOS[atual] ?? "";
     achar("ordenar").replaceChildren(...(ORDENS[atual] ?? []).map(([v, t]) => h("option", { value: v }, t)));
@@ -130,7 +147,7 @@ export function iniciar(): void {
     if (ata) ata.hidden = ata.disabled = atual !== "todos";
     for (const c of campos) c.value = estado[c.id] ?? "";
     if (document.activeElement !== q) q.value = estado.q ?? "";
-    const ativos = ["motivo", "q", "ramo", "orgao", "ano", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
+    const ativos = ["motivo", "q", "ramo", "orgao", "ano", "forma", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
     achar("abrir-filtros").textContent = ativos === 0 ? "Filtros" : `Filtros (${ativos})`;
     achar<HTMLButtonElement>("limpar").disabled = ativos === 0 && (estado.ordenar ?? "") === "";
   };
@@ -182,7 +199,13 @@ export function iniciar(): void {
     b.addEventListener("click", () => {
       const alvo = b.dataset.aba === "mudancas" ? "aumentos" : (b.dataset.aba ?? "todos");
       if (b.dataset.aba === "mudancas" && (aba() === "aumentos" || aba() === "reducoes")) return;
-      ir({ aba: alvo, motivo: "", ordenar: "", ...(alvo !== "todos" && estado.tipo === "ata" ? { tipo: "" } : {}) });
+      ir({
+        aba: alvo,
+        motivo: "",
+        prazo: "",
+        ordenar: "",
+        ...(alvo === "terminam-em-breve" ? { tipo: "" } : alvo !== "todos" && estado.tipo === "ata" ? { tipo: "" } : {}),
+      });
     });
     b.addEventListener("keydown", (e) => {
       const passo = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
@@ -200,6 +223,12 @@ export function iniciar(): void {
       ir({ aba: alvo, ordenar: "" });
     });
   });
+  subPrazos.forEach((b) => {
+    b.addEventListener("click", () => {
+      const p = b.dataset.prazo ?? "3";
+      ir({ prazo: p === "3" ? "" : p });
+    });
+  });
   for (const c of campos) c.addEventListener("change", () => ir({ [c.id]: c.value }));
   let relogio: number | undefined;
   q.addEventListener("input", () => {
@@ -213,7 +242,7 @@ export function iniciar(): void {
   });
   achar("limpar").addEventListener("click", () => {
     q.value = "";
-    ir({ motivo: "", q: "", ramo: "", orgao: "", ano: "", tipo: "", fornecedor: "", ordenar: "" });
+    ir({ motivo: "", prazo: "", q: "", ramo: "", orgao: "", ano: "", forma: "", tipo: "", fornecedor: "", ordenar: "" });
   });
   achar("abrir-filtros").addEventListener("click", (e) => {
     const aberto = form.classList.toggle("aberto");
@@ -230,6 +259,7 @@ export function iniciar(): void {
       achar(id).append(...itens.map((i) => h("option", { value: i.valor }, i.nome)));
     por("ramo", f.ramos);
     por("orgao", f.orgaos);
+    por("forma", f.formas ?? []);
     por("ano", f.anos.map((a) => ({ valor: String(a), nome: String(a) })));
     refletir();
   }).catch(() => {

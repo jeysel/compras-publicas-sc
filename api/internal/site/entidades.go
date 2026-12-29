@@ -182,6 +182,9 @@ from marts.mart_orgao as o where slug_orgao = $1`, slug).
 	if out.Fornecedores, err = s.maioresFornecedores(ctx, naSoma+" and "+doOrgao, 10, cod); err != nil {
 		return out, err
 	}
+	if out.Formas, err = s.formasDoOrgao(ctx, cod); err != nil {
+		return out, err
+	}
 	out.Recentes, err = s.contratos(ctx, semTeste+doOrgao, ordens["recentes"], 10, 0, cod)
 	return out, err
 }

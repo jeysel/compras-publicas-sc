@@ -8,7 +8,9 @@
         {'columns': ['cod_fornecedor']},
         {'columns': ['motivo_fora']},
         {'columns': ['cod_grupo']},
-        {'columns': ['ano_assinatura', 'vl_conta']}
+        {'columns': ['ano_assinatura', 'vl_conta']},
+        {'columns': ['slug_forma_contratacao']},
+        {'columns': ['fl_bens_servicos', 'ds_situacao', 'dt_fim_atual']}
     ],
     post_hook=["{{ indice_de_busca('texto_busca') }}", "analyze {{ this }}"]
 ) }}
@@ -82,6 +84,11 @@ contratos as (
         mudou_para.nu_contrato_destino_final,
         veio_de.cod_unidade_origem as cod_unidade_origem_mudanca,
         veio_de.nu_contrato_origem as nu_contrato_origem_mudanca,
+        veio_de.nu_contrato_origem is not null
+        and not (
+            stg.cod_unidade_gestora = '520001'
+            and stg.nu_contrato = '2024CT000746'
+        ) as fl_juntou_cadastros,
         veio_de.vl_cadeia,
         veio_de.origem_valor_cadeia,
         stg_valor.dt_inicio as dt_inicio_valor_cadeia,
@@ -166,6 +173,7 @@ com_valores as (
                 contratos.tipo_instrumento = 'ata'
                 or contratos.fl_em_dobro
                 or contratos.fl_mudou_unidade
+                or contratos.fl_juntou_cadastros
                 or contratos.origem_valor not in ('original', 'assinatura')
                 or contratos.fl_em_conferencia
                 or contratos.fl_sem_final
@@ -340,7 +348,12 @@ select
     contratos.nu_contrato_destino_final as nu_contrato_destino,
     contratos.cod_unidade_origem_mudanca as cod_unidade_gestora_origem,
     contratos.nu_contrato_origem_mudanca as nu_contrato_origem,
-    contratos.origem_valor_cadeia
+    contratos.origem_valor_cadeia,
+
+    -- Diferença omitida em cadastros reunidos e forma de contratação (spec 063)
+    contratos.fl_juntou_cadastros,
+    {{ forma_contratacao('contratos.nm_modalidade') }} as forma_contratacao,
+    {{ slug(forma_contratacao('contratos.nm_modalidade')) }} as slug_forma_contratacao
 from com_prazo as contratos
 inner join {{ ref('int_orgaos') }} as orgaos
     on contratos.cod_unidade_gestora = orgaos.cod_unidade_gestora

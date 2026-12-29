@@ -56,7 +56,7 @@ export function nomeFornecedor(nome: string, raiz: string | undefined): Filho {
   return raiz ? link(`/fornecedores/${raiz}`, nome) : nome;
 }
 
-export type Visao = "todos" | "aumentos" | "reducoes" | "atas" | "fora-da-soma";
+export type Visao = "todos" | "aumentos" | "reducoes" | "terminam-em-breve" | "atas" | "fora-da-soma";
 
 const TITULO_DO_VALOR: Partial<Record<Visao, string>> = { atas: "Limite da ata", "fora-da-soma": "Valor publicado" };
 
@@ -69,6 +69,7 @@ export function tabelaContratos(
   const comOrgao = mostrar.orgao ?? true;
   const comFornecedor = mostrar.fornecedor ?? true;
   const mudou = visao === "aumentos" || visao === "reducoes";
+  const terminam = visao === "terminam-em-breve";
   const colunas: (Coluna<Contrato> | false)[] = [
     {
       titulo: "Contrato",
@@ -76,25 +77,40 @@ export function tabelaContratos(
       celula: (c) => [
         link(c.href, c.objeto || c.numero),
         h("span", { class: "sub" }, comOrgao ? `${c.numero}, ` : c.numero, comOrgao && link(`/orgaos/${c.orgao_slug}`, c.orgao)),
-        h("span", { class: "sub so-estreito" }, [comFornecedor ? c.fornecedor : "", data(c.assinatura)].filter(Boolean).join(", ")),
+        h("span", { class: "sub so-estreito" }, [
+          comFornecedor ? c.fornecedor : "",
+          terminam ? (c.fim_efetivo ? `fim ${data(c.fim_efetivo)}` : "") : data(c.assinatura),
+        ].filter(Boolean).join(", ")),
         mudou && c.prorrogado && h("span", { class: "sub" }, "Contrato prorrogado"),
         c.fora_das_somas?.codigo === "depois_do_corte" ? h("span", { class: "sub" }, DEPOIS_DO_CORTE_CURTO) : motivo(c),
       ],
     },
     comFornecedor && { titulo: "Fornecedor", celula: (c) => nomeFornecedor(c.fornecedor, c.raiz_cnpj) },
-    { titulo: "Assinatura", celula: (c) => data(c.assinatura) },
+    terminam
+      ? { titulo: "Data de fim", celula: (c) => (c.fim_efetivo ? data(c.fim_efetivo) : "—") }
+      : { titulo: "Assinatura", celula: (c) => data(c.assinatura) },
     mudou && { titulo: "Na assinatura", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_na_assinatura) },
     mudou && { titulo: "Valor atualizado", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_atual) },
-    {
-      titulo: mudou ? "Diferença" : TITULO_DO_VALOR[visao] ?? "Valor na assinatura",
-      papel: "valor",
-      celula: (c) => mudou
-        ? [h("strong", {}, c.diferenca === null ? "" : comSinal(c.diferenca)),
-          h("span", { class: "sub so-estreito" }, `de ${dinheiro(c.valor_na_assinatura)}`),
-          h("span", { class: "sub so-estreito" }, `para ${dinheiro(c.valor_atual)}`)]
-        : [dinheiro(c.tipo === "ata" ? c.limite_ata : visao === "fora-da-soma" ? c.valor_original : c.valor_na_assinatura),
-          naSoma(c) !== null && h("span", { class: "sub" }, `na soma, ${reais(naSoma(c) ?? 0)}`)],
-    },
+    terminam && { titulo: "Valor na assinatura", papel: "valor-apoio", celula: (c) => dinheiro(c.valor_na_assinatura) },
+    terminam
+      ? {
+        titulo: "Pago",
+        papel: "valor",
+        celula: (c) => [
+          c.valor_pago != null ? reais(c.valor_pago) : "—",
+          h("span", { class: "sub so-estreito" }, `assinatura ${dinheiro(c.valor_na_assinatura)}`),
+        ],
+      }
+      : {
+        titulo: mudou ? "Diferença" : TITULO_DO_VALOR[visao] ?? "Valor na assinatura",
+        papel: "valor",
+        celula: (c) => mudou
+          ? [h("strong", {}, c.diferenca === null ? "" : comSinal(c.diferenca)),
+            h("span", { class: "sub so-estreito" }, `de ${dinheiro(c.valor_na_assinatura)}`),
+            h("span", { class: "sub so-estreito" }, `para ${dinheiro(c.valor_atual)}`)]
+          : [dinheiro(c.tipo === "ata" ? c.limite_ata : visao === "fora-da-soma" ? c.valor_original : c.valor_na_assinatura),
+            naSoma(c) !== null && h("span", { class: "sub" }, `na soma, ${reais(naSoma(c) ?? 0)}`)],
+      },
   ];
   const tabela = lista(legenda, colunas.filter((c) => c !== false), itens);
   if (mostrar.corte && temDepoisDoCorte(itens)) {

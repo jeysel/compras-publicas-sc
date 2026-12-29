@@ -676,6 +676,7 @@ export interface components {
             obras_fora_da_base: boolean;
             /** @description Vazio enquanto não houver pagamentos carregados para o ano */
             pago_ate?: string;
+            formas_contratacao: components["schemas"]["FormaValor"][];
         };
         AnosDisponiveis: {
             /**
@@ -851,6 +852,9 @@ export interface components {
              * @description Como a fonte publica
              */
             valor_original: number | null;
+            fim_efetivo?: string;
+            /** Format: double */
+            valor_pago?: number | null;
         };
         ContratosTemporal: {
             /** Format: int32 */
@@ -1165,11 +1169,73 @@ export interface components {
              * @description Como a fonte publica
              */
             valor_original: number | null;
+            fim_efetivo?: string;
+            /** Format: double */
+            valor_pago?: number | null;
+            diferenca_omitida_cadastros?: boolean;
         };
         Filtros: {
             anos: number[];
+            formas: components["schemas"]["Opcao"][];
             orgaos: components["schemas"]["Opcao"][];
             ramos: components["schemas"]["Opcao"][];
+        };
+        FormaValor: {
+            /** Format: int64 */
+            contratos: number;
+            forma: string;
+            slug: string;
+            /** Format: double */
+            valor: number;
+        };
+        ListaRamos: {
+            /** Format: int64 */
+            ano: number;
+            anos: number[];
+            /** Format: int64 */
+            contratos: number;
+            corte: components["schemas"]["Corte"];
+            itens: components["schemas"]["RamoLinha"][];
+            /** Format: double */
+            total: number;
+        };
+        RamoLinha: {
+            /** Format: int64 */
+            contratos: number;
+            /** Format: int64 */
+            contratos_anterior: number;
+            maior_href: string;
+            maior_numero: string;
+            /** Format: double */
+            maior_valor: number | null;
+            /** Format: double */
+            mediana: number | null;
+            nome: string;
+            slug: string;
+            /** Format: double */
+            valor: number;
+            /** Format: double */
+            valor_anterior: number;
+        };
+        RamoPagina: {
+            anos: components["schemas"]["Ano"][];
+            bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
+            /** Format: int64 */
+            contratos: number;
+            corte: components["schemas"]["Corte"];
+            formas_contratacao: components["schemas"]["FormaValor"][];
+            fornecedores: components["schemas"]["FornecedorValor"][];
+            maiores_no_ano: components["schemas"]["Contrato"][];
+            /** Format: double */
+            mediana_no_ano: number | null;
+            no_ano: components["schemas"]["Periodo"];
+            nome: string;
+            orgaos: components["schemas"]["OrgaoValor"][];
+            primeiro_contrato: string;
+            slug: string;
+            ultimo_contrato: string;
+            /** Format: double */
+            valor: number;
         };
         Fornecedor: {
             /** Format: int64 */
@@ -1514,6 +1580,7 @@ export interface components {
             ultimo_contrato: string;
             /** Format: double */
             valor: number;
+            formas_contratacao: components["schemas"]["FormaValor"][];
         };
         OrgaoValor: {
             /** Format: int64 */

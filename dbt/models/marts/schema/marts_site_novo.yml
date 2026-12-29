@@ -417,7 +417,121 @@ models:
         description: "Data da conferência"
         tests: [not_null]
 
+  - name: mart_ramo
+    description: >
+      Um ramo por linha, com os totais desde 2016 (spec 063).
+    columns:
+      - name: slug_ramo
+        description: "Trecho de endereço do ramo"
+        tests: [not_null, unique]
+      - name: ramo
+        description: "Nome do ramo"
+        tests: [not_null, unique]
+
+  - name: mart_ramo_ano
+    description: >
+      Totais de cada ramo por ano, com mediana, mesmo período e maior contrato (spec 063).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [slug_ramo, ano]
+    columns:
+      - name: vl_original
+        description: "Soma de vl_conta"
+
+  - name: mart_ano_forma_contratacao
+    description: >
+      Contratos e valor por ano e grupo de forma de contratação (spec 063).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [ano, slug_forma_contratacao]
+    columns:
+      - name: forma_contratacao
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Pregão', 'Concorrência', 'Dispensa', 'Inexigibilidade', 'Outras formas', 'Não informado']
+
+  - name: mart_orgao_forma_contratacao
+    description: >
+      Contratos e valor por órgão, ano e grupo de forma de contratação (spec 063).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, ano, slug_forma_contratacao]
+
+  - name: mart_ramo_forma_contratacao
+    description: >
+      Contratos e valor por ramo, ano e grupo de forma de contratação (spec 063).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [slug_ramo, ano, slug_forma_contratacao]
+
 unit_tests:
+  - name: mart_contrato_cadastros_juntados_e_forma
+    description: >
+      Contrato que reúne cadastros de outra unidade não tem diferença, salvo o
+      par conferido 520001/2024CT000746; forma vazia vai para "Não informado" e
+      nome desconhecido para "Outras formas" (spec 063).
+    model: mart_contrato
+    given:
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000001", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", nm_modalidade: "Pregão Eletrônico - Lei 10.520", vl_original: 100, vl_atual: 120, dt_assinatura: "2020-01-01", ano_assinatura: 2020, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "2", nu_contrato: "2022CT000001", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", nm_modalidade: "Pregão Eletrônico Lei 14.133", vl_original: 300, vl_atual: 350, dt_assinatura: "2020-01-01", ano_assinatura: 2020, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "520087", nu_contrato: "2026CT001965", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", nm_modalidade: "Dispensa de Licitação - Lei 14.133", vl_original: 40, vl_atual: 40, dt_assinatura: "2026-01-01", ano_assinatura: 2026, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "520001", nu_contrato: "2024CT000746", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", nm_modalidade: "Licitação Inexigível - Lei 8.666", vl_original: 100, vl_atual: 150, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000001", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", nm_modalidade: null, vl_original: 100, vl_atual: 110, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000002", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", nm_modalidade: "Modalidade Nova - Lei 99.999", vl_original: 100, vl_atual: 90, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000003", id_contratado: "12345678000100", nm_contratado: "X", raiz_cnpj: "12345678", fl_pessoa_fisica: false, tipo_instrumento: "contrato", nm_modalidade: "Concorrência - Lei 14.133", vl_original: 100, vl_atual: 100, dt_assinatura: "2024-01-01", ano_assinatura: 2024, fl_inativo: false, fl_valor_suspeito: false}
+      - input: ref('int_contratos_repetidos')
+        rows: []
+      - input: ref('int_contratos_mudanca_unidade')
+        rows:
+          - {cod_unidade_origem: "1", nu_contrato_origem: "2020CT000001", cod_unidade_destino_final: "2", nu_contrato_destino_final: "2022CT000001", caso: "cadeia_mesma_data", cod_unidade_primeiro: "1", nu_contrato_primeiro: "2020CT000001", cod_unidade_valor: "1", nu_contrato_valor: "2020CT000001", vl_cadeia: 100, origem_valor_cadeia: "primeiro_cadastro"}
+          - {cod_unidade_origem: "520087", nu_contrato_origem: "2026CT001965", cod_unidade_destino_final: "520001", nu_contrato_destino_final: "2024CT000746", caso: "repetido", cod_unidade_primeiro: "520087", nu_contrato_primeiro: "2026CT001965", cod_unidade_valor: null, nu_contrato_valor: null, vl_cadeia: null, origem_valor_cadeia: null}
+      - input: ref('int_contratos_grupo')
+        rows: []
+      - input: ref('int_contratos_valor')
+        rows: []
+      - input: ref('stg_conferencia_registro')
+        rows: []
+      - input: ref('int_conferencia_registro')
+        rows: []
+      - input: ref('stg_ficha_assinatura')
+        rows: []
+      - input: ref('int_orgaos')
+        rows:
+          - {cod_unidade_gestora: "1", nm_orgao: "Órgão 1", slug_orgao: "orgao-1"}
+          - {cod_unidade_gestora: "2", nm_orgao: "Órgão 2", slug_orgao: "orgao-2"}
+          - {cod_unidade_gestora: "3", nm_orgao: "Órgão 3", slug_orgao: "orgao-3"}
+          - {cod_unidade_gestora: "520001", nm_orgao: "Secretaria", slug_orgao: "secretaria"}
+          - {cod_unidade_gestora: "520087", nm_orgao: "Fundo", slug_orgao: "fundo"}
+      - input: ref('int_contratos_ramo')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "2020CT000001", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "2", nu_contrato: "2022CT000001", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "520087", nu_contrato: "2026CT001965", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "520001", nu_contrato: "2024CT000746", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000001", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000002", ramo: "Outros", slug_ramo: "outros"}
+          - {cod_unidade_gestora: "3", nu_contrato: "2024CT000003", ramo: "Outros", slug_ramo: "outros"}
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-27"}
+    expect:
+      rows:
+        - {nu_contrato: "2020CT000001", vl_diferenca: null, fl_juntou_cadastros: false, motivo_fora: "mudou_unidade", forma_contratacao: "Pregão", slug_forma_contratacao: "pregao"}
+        - {nu_contrato: "2022CT000001", vl_diferenca: null, fl_juntou_cadastros: true, motivo_fora: null, forma_contratacao: "Pregão", slug_forma_contratacao: "pregao"}
+        - {nu_contrato: "2026CT001965", vl_diferenca: null, fl_juntou_cadastros: false, motivo_fora: "mudou_unidade", forma_contratacao: "Dispensa", slug_forma_contratacao: "dispensa"}
+        - {nu_contrato: "2024CT000746", vl_diferenca: "50.00", fl_juntou_cadastros: false, motivo_fora: null, forma_contratacao: "Inexigibilidade", slug_forma_contratacao: "inexigibilidade"}
+        - {nu_contrato: "2024CT000001", vl_diferenca: "10.00", fl_juntou_cadastros: false, motivo_fora: null, forma_contratacao: "Não informado", slug_forma_contratacao: "nao-informado"}
+        - {nu_contrato: "2024CT000002", vl_diferenca: "-10.00", fl_juntou_cadastros: false, motivo_fora: null, forma_contratacao: "Outras formas", slug_forma_contratacao: "outras-formas"}
+        - {nu_contrato: "2024CT000003", vl_diferenca: "0.00", fl_juntou_cadastros: false, motivo_fora: null, forma_contratacao: "Concorrência", slug_forma_contratacao: "concorrencia"}
+
   - name: mart_contrato_valores_e_total
     description: >
       Ata só tem limite; em conferência, repetido, em dobro e inativo não contam; quem

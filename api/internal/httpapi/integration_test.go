@@ -143,6 +143,7 @@ func TestIntegrationSaudeEOpenAPI(t *testing.T) {
 	}](t, h, "/openapi.json")
 	novos := []string{
 		"/home/resumo", "/orgaos/lista", "/orgaos/{slug}/resumo", "/fornecedores/lista", "/fornecedores/{raiz}/resumo",
+		"/ramos/lista", "/ramos/{slug}/resumo",
 		"/contratos", "/contratos/filtros", "/contratos/{ug}/{slug}", "/busca", "/metodologia/resumo", "/anos/{ano}/resumo",
 		"/contratos.csv", "/orgaos.csv", "/fornecedores.csv",
 	}
@@ -756,7 +757,7 @@ where nu_contrato = '%s' and cod_unidade_gestora = 'X1'`, origem, cod, nome, num
 		t.Errorf("ficha sem código = %+v", f)
 	}
 	csv := pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String()
-	for _, fim := range []string{";187;Gêneros Alimentícios;10;\r\n", ";99999;;10;\r\n"} {
+	for _, fim := range []string{";187;Gêneros Alimentícios;10;;;\r\n", ";99999;;10;;;\r\n"} {
 		if !strings.Contains(csv, fim) {
 			t.Errorf("CSV sem %q: %s", fim, csv)
 		}
@@ -954,10 +955,10 @@ func colunasDoPago(t *testing.T, h http.Handler) map[string]string {
 	out := map[string]string{}
 	for i, l := range strings.Split(strings.TrimSpace(pedir(t, h, "/api/v1/contratos.csv?orgao=orgao-x").Body.String()), "\r\n") {
 		c := strings.Split(l, ";")
-		if i == 0 && !strings.HasSuffix(l, ";valor_pago;pago_ate;codigo_classificacao_oficial;classificacao_oficial;valor_na_assinatura;equivalente_12_meses") {
+		if i == 0 && !strings.HasSuffix(l, ";valor_pago;pago_ate;codigo_classificacao_oficial;classificacao_oficial;valor_na_assinatura;equivalente_12_meses;forma_contratacao;data_fim") {
 			t.Errorf("cabeçalho do CSV = %s", l)
 		}
-		out[c[0]] = strings.Join(c[len(c)-6:len(c)-4], ";")
+		out[c[0]] = strings.Join(c[len(c)-8:len(c)-6], ";")
 	}
 	return out
 }
@@ -1195,5 +1196,118 @@ values ('99999999', 2024, 1, 100, 0, 1, null, false)`,
 	}
 	if f := ler[resumo](t, h, "/api/v1/fornecedores/99999999/resumo").PorAno; len(f) != 1 || f[0].Bens != 100 || f[0].Pago != nil {
 		t.Errorf("empresa = %+v", f)
+	}
+}
+
+// Spec 063: ramos, prazos ("Terminam em breve"), forma de contratação e diferença em cadastros reunidos.
+func TestIntegrationSpec063(t *testing.T) {
+	h, _ := servidor(t,
+		`insert into marts.mart_orgao (cod_unidade_gestora, nm_orgao, nm_orgao_lista, slug_orgao, fl_ativo, qt_contratos, vl_original, qt_registros)
+values ('X1', 'Órgão X', 'Órgão X', 'orgao-x', true, 5, 500, 5)`,
+		`insert into marts.mart_ramo (ramo, slug_ramo, dt_primeiro_contrato, dt_ultimo_contrato, qt_registros, qt_contratos, vl_original)
+values ('Ramo Teste 63', 'ramo-teste-63', '2024-01-01', '2026-01-01', 2, 2, 200)`,
+		`insert into marts.mart_ramo_ano (ramo, slug_ramo, ano, fl_incompleto, qt_contratos, vl_original, vl_mediana, qt_mesmo_periodo, vl_original_mesmo_periodo, nu_maior_contrato, slug_orgao_maior_contrato, slug_maior_contrato, vl_maior_contrato, qt_bens_servicos, vl_bens_servicos, vl_equivalente, qt_prazo_nao_confirmado)
+values ('Ramo Teste 63', 'ramo-teste-63', 2024, false, 2, 200, 100, 2, 200, 'X-PF', 'orgao-x', 'x-pf', 100, 2, 200, 200, 0)`,
+		`insert into marts.mart_ramo_forma_contratacao (slug_ramo, ano, forma_contratacao, slug_forma_contratacao, qt_contratos, vl_original)
+values ('ramo-teste-63', 2024, 'Não informado', 'nao-informado', 1, 100), ('ramo-teste-63', 2024, 'Outras formas', 'outras-formas', 1, 100)`,
+		// Ramo com pessoa física (não entra em fornecedores) + forma vazia e desconhecida
+		contratoTeste("X-PF", "forma_contratacao, slug_forma_contratacao", "'Não informado', 'nao-informado'"),
+		`update marts.mart_contrato set ramo = 'Ramo Teste 63', slug_ramo = 'ramo-teste-63', fl_pessoa_fisica = true, cod_fornecedor = null, raiz_cnpj = null, nm_contratado = 'PESSOA FISICA' where nu_contrato = 'X-PF'`,
+		// Termina exatamente no dia da carga (ENTRA em terminam-em-breve)
+		contratoTeste("X-HOJE", "fl_bens_servicos, dt_fim_atual, forma_contratacao, slug_forma_contratacao",
+			"true, (select dt_carga_sigef from marts.mart_corte), 'Outras formas', 'outras-formas'"),
+		`update marts.mart_contrato set ramo = 'Ramo Teste 63', slug_ramo = 'ramo-teste-63', ds_situacao = 'Em Execução Especial' where nu_contrato = 'X-HOJE'`,
+		// Sem data de fim (NÃO entra em terminam-em-breve)
+		contratoTeste("X-SEMFIM", "fl_bens_servicos, dt_fim, dt_fim_atual", "true, null, null"),
+		`update marts.mart_contrato set ds_situacao = 'Em Execução' where nu_contrato = 'X-SEMFIM'`,
+		// Fim passado (NÃO entra em terminam-em-breve)
+		contratoTeste("X-PASSADO", "fl_bens_servicos, dt_fim_atual", "true, (select dt_carga_sigef - interval '1 day' from marts.mart_corte)"),
+		`update marts.mart_contrato set ds_situacao = 'Em Execução' where nu_contrato = 'X-PASSADO'`,
+		// Cadastros juntados: diferença omitida
+		contratoTeste("X-JUNTO", "vl_original, vl_atual, vl_diferenca, fl_juntou_cadastros",
+			"100, 250, null, true"),
+	)
+
+	// 1. Ramo inexistente -> 404 (HTML e API)
+	if rec := pedir(t, h, "/ramos/ramo-que-nao-existe"); rec.Code != http.StatusNotFound {
+		t.Errorf("/ramos/inexistente = %d, esperava 404", rec.Code)
+	}
+	if rec := pedir(t, h, "/api/v1/ramos/ramo-que-nao-existe/resumo"); rec.Code != http.StatusNotFound {
+		t.Errorf("/api/v1/ramos/inexistente/resumo = %d, esperava 404", rec.Code)
+	}
+
+	// 2. Ano sem dados
+	if rec := pedir(t, h, "/api/v1/anos/2010/resumo"); rec.Code != http.StatusNotFound {
+		t.Errorf("/api/v1/anos/2010/resumo = %d, esperava 404", rec.Code)
+	}
+	type listaRamos struct {
+		Total     float64 `json:"total"`
+		Contratos int64   `json:"contratos"`
+		Itens     []struct {
+			Slug string `json:"slug"`
+		} `json:"itens"`
+	}
+	lr := ler[listaRamos](t, h, "/api/v1/ramos/lista?ano=1999")
+	if lr.Total != 0 || lr.Contratos != 0 || len(lr.Itens) == 0 {
+		t.Errorf("ramos ano sem dados = %+v", lr)
+	}
+
+	// 3. Ramo com pessoa física: não entra no ranking de fornecedores
+	type ramoRes struct {
+		Fornecedores []struct {
+			Nome string `json:"nome"`
+		} `json:"fornecedores"`
+		Formas []struct {
+			Slug  string  `json:"slug"`
+			Valor float64 `json:"valor"`
+		} `json:"formas_contratacao"`
+	}
+	rr := ler[ramoRes](t, h, "/api/v1/ramos/ramo-teste-63/resumo")
+	for _, f := range rr.Fornecedores {
+		if strings.Contains(strings.ToLower(f.Nome), "pessoa") {
+			t.Errorf("pessoa física apareceu no ranking de fornecedores do ramo: %+v", f)
+		}
+	}
+	if len(rr.Formas) != 2 {
+		t.Errorf("formas do ramo = %+v, esperava 2", rr.Formas)
+	}
+
+	// 4. Terminam em breve: inclui dia da carga, exclui sem fim e fim passado
+	lt := ler[listaContratos](t, h, "/api/v1/contratos?aba=terminam-em-breve&orgao=orgao-x")
+	nums := lt.numeros()
+	if !slices.Contains(nums, "X-HOJE") {
+		t.Errorf("contrato que termina no dia da carga faltou em terminam-em-breve: %v", nums)
+	}
+	if slices.Contains(nums, "X-SEMFIM") || slices.Contains(nums, "X-PASSADO") {
+		t.Errorf("contrato sem fim ou com fim passado entrou em terminam-em-breve: %v", nums)
+	}
+
+	// 5. Filtro por forma vazia (nao-informado) e desconhecida (outras-formas)
+	lVazia := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&forma=nao-informado")
+	if !slices.Contains(lVazia.numeros(), "X-PF") {
+		t.Errorf("filtro forma=nao-informado = %v", lVazia.numeros())
+	}
+	lDesc := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x&forma=outras-formas")
+	if !slices.Contains(lDesc.numeros(), "X-HOJE") {
+		t.Errorf("filtro forma=outras-formas = %v", lDesc.numeros())
+	}
+
+	// 6. Contrato com cadastros juntados: diferença nula e flag ativa
+	type fichaResp struct {
+		Diferenca                 *float64 `json:"diferenca"`
+		DiferencaOmitidaCadastros bool     `json:"diferenca_omitida_cadastros"`
+	}
+	fj := ler[fichaResp](t, h, "/api/v1/contratos/orgao-x/x-junto")
+	if fj.Diferenca != nil || !fj.DiferencaOmitidaCadastros {
+		t.Errorf("contrato com cadastros juntados = %+v", fj)
+	}
+
+	// 7. Redirect de /segmentos -> /ramos e sitemap inclui /ramos
+	if rec := pedir(t, h, "/segmentos"); rec.Code != http.StatusPermanentRedirect || rec.Header().Get("Location") != "/ramos" {
+		t.Errorf("/segmentos = %d para %q, esperava 308 para /ramos", rec.Code, rec.Header().Get("Location"))
+	}
+	sm := pedir(t, h, "/sitemap.xml").Body.String()
+	if !strings.Contains(sm, "/ramos</loc>") || !strings.Contains(sm, "/ramos/ramo-teste-63</loc>") {
+		t.Errorf("sitemap sem /ramos ou /ramos/ramo-teste-63")
 	}
 }
