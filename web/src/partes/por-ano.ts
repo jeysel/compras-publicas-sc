@@ -1,0 +1,110 @@
+// Assinado e pago por ano, na página da empresa e do órgão (spec 059).
+import { h, link, type Filho } from "../dom.ts";
+import { contar, data, escala, numero, reais, reaisExatos } from "../formato.ts";
+import type { AssinadoPagoAno, Corte, Pago } from "../tipos.ts";
+import { quadro } from "./tabela.ts";
+
+export const SEM_CONTRATO = "sem contrato novo";
+export const SEM_PAGAMENTO = "nenhum encontrado";
+
+const assinado = (a: AssinadoPagoAno): number => a.bens_e_servicos + a.obras;
+
+const lista = new Intl.ListFormat("pt-BR");
+
+/** Anos sem contrato novo em que havia contrato em vigência; vazio quando não há nenhum. */
+export function fraseSemContratoNovo(anos: readonly AssinadoPagoAno[], corte: Pick<Corte, "data">): string {
+  const sem = anos.filter((a) => a.contratos === 0 && a.em_vigencia > 0);
+  if (sem.length === 0) return "";
+  const nomes = sem.map((a) => (a.incompleto ? `${a.ano} (até ${data(corte.data).slice(0, 5)})` : String(a.ano)));
+  return `Em ${lista.format(nomes)} não houve contrato novo, mas havia contratos em vigência. Prorrogação sem número próprio não conta como contrato novo.`;
+}
+
+/** As datas do ano em curso: o assinado e o pago param em dias diferentes. */
+export function fraseDoAnoIncompleto(anos: readonly AssinadoPagoAno[], corte: Pick<Corte, "data">, pagoAte: string | undefined): string {
+  const ultimo = anos.at(-1);
+  if (ultimo?.incompleto !== true) return "";
+  const temBarra = assinado(ultimo) > 0 || (ultimo.pago ?? 0) > 0;
+  const ate = `o assinado vai até ${data(corte.data)}${pagoAte === undefined ? "" : `, e o pago, até ${data(pagoAte)}`}`;
+  return `${ultimo.ano} está incompleto${temBarra ? ", e por isso tracejado" : ""}: ${ate}. Contratos podem entrar no sistema meses depois da assinatura.`;
+}
+
+/** Sem o R$: a legenda da tabela já diz "em reais", e cabe no celular. */
+const semCifrao = (v: number): string => reaisExatos(v).replace("R$\u00a0", "");
+
+/** Uma linha por ano. Quem não tem contrato novo ou pagamento leva texto, e não zero. */
+export function linhasPorAno(anos: readonly AssinadoPagoAno[]): string[][] {
+  return anos.map((a) => [
+    String(a.ano),
+    a.contratos === 0 ? SEM_CONTRATO : semCifrao(assinado(a)),
+    numero(a.contratos),
+    numero(a.em_vigencia),
+    a.pago === null ? SEM_PAGAMENTO : semCifrao(a.pago),
+  ]);
+}
+
+/** Duas colunas por ano, na mesma escala: assinado à esquerda, pago pontilhado à direita. */
+function grafico(anos: readonly AssinadoPagoAno[], comPago: boolean): HTMLElement {
+  const maior = Math.max(...anos.flatMap((a) => [assinado(a), comPago ? a.pago ?? 0 : 0]), 1);
+  const e = escala(maior);
+  const comObras = anos.some((a) => a.obras > 0);
+  const comBens = anos.some((a) => a.bens_e_servicos > 0);
+  const barra = (classe: string, nome: string, a: AssinadoPagoAno, v: number): Filho =>
+    v > 0 && h("i", { class: classe, style: `height:${((v / maior) * 227).toFixed(1)}px`, title: `${nome} em ${a.ano}: ${reaisExatos(v)}` });
+  const rotulo = (v: number): HTMLElement => h("b", {}, v < 0 ? reais(v) : e.escrever(v));
+  const vazia = (texto: string): HTMLElement => h("span", { class: "vazio" }, texto);
+  const legenda = (classe: string, nome: string): HTMLElement => h("span", {}, h("i", { class: classe, "aria-hidden": "true" }), nome);
+  return h("div", { class: "grafico por-ano" },
+    h("div", { class: "legenda" },
+      comBens && legenda("cor-bens", comObras ? "Assinado, bens e serviços" : "Assinado em bens e serviços"),
+      comObras && legenda("cor-obras", comBens ? "Assinado, obras" : "Assinado em obras"),
+      comPago && legenda("cor-pago", "Pago")),
+    h("p", { class: "nota" }, `Em ${e.unidade}`),
+    h("div", { role: "img", "aria-label": `Duas barras por ano, assinado e pago, de ${anos[0]?.ano} a ${anos.at(-1)?.ano}. Os valores estão na tabela abaixo.` },
+      h("div", { class: "barras" }, ...anos.map((a) =>
+        h("div", { class: `par-ano${a.incompleto ? " incompleto" : ""}` },
+          h("div", { class: "barra-ano" }, ...(a.contratos === 0 ? [vazia(SEM_CONTRATO)] : [
+            rotulo(assinado(a)),
+            barra("cor-obras", "Assinado em obras", a, a.obras),
+            barra("cor-bens", "Assinado em bens e serviços", a, a.bens_e_servicos)])),
+          comPago && h("div", { class: "barra-ano" }, ...(a.pago === null ? [vazia(SEM_PAGAMENTO)] : [
+            rotulo(a.pago),
+            barra("cor-pago", "Pago", a, a.pago)]))))),
+      h("div", { class: "anos" }, ...anos.map((a) =>
+        h("span", {}, h("span", { class: "sec" }, String(a.ano).slice(0, 2)), String(a.ano).slice(2))))));
+}
+
+/** Gráfico e tabela em uma seção só. `limite` diz o que o pago não cobre. */
+export function secaoPorAno(anos: readonly AssinadoPagoAno[], pago: Pago | undefined, corte: Corte, limite: string): Filho {
+  if (anos.length === 0) return null;
+  const comPago = pago !== undefined;
+  const semNovo = fraseSemContratoNovo(anos, corte);
+  const incompleto = fraseDoAnoIncompleto(anos, corte, pago?.ate);
+  const forte = (s: string): HTMLElement => h("strong", {}, s);
+  const recortar = (linha: Filho[]): Filho[] => (comPago ? linha : linha.slice(0, 4));
+  const algumPago = anos.some((a) => a.pago !== null);
+  // No celular, a quantidade de contratos novos vai para baixo do valor assinado.
+  const textos = linhasPorAno(anos);
+  const linhas: Filho[][] = anos.map((a, i) => {
+    const [ano = "", valor = "", ...resto] = textos[i] ?? [];
+    return recortar([
+      a.incompleto ? h("span", {}, ano, h("span", { class: "sub" }, "incompleto")) : ano,
+      a.contratos > 0 ? h("span", {}, valor, h("span", { class: "sub so-estreito" }, contar(a.contratos, "contrato novo", "contratos novos"))) : valor,
+      ...resto]);
+  });
+  linhas.push(recortar([forte("Total"), forte(semCifrao(anos.reduce((s, a) => s + Math.round(assinado(a) * 100), 0) / 100)), "", "",
+    forte(algumPago && pago ? semCifrao(pago.total) : SEM_PAGAMENTO)]));
+  const tabela = quadro("Valores em reais. Um contrato em vigência aparece em cada ano em que vigora, por isso essa coluna não tem total.",
+    recortar(["Ano", "Assinado", "Contratos novos", "Contratos em vigência", "Pago"]) as string[], linhas);
+  tabela.classList.add("tabela-por-ano");
+  return h("section", { class: "bloco-pagina" },
+    h("h2", {}, "Assinado e pago por ano"),
+    h("p", {}, "Assinado é o valor dos contratos novos, no ano da assinatura. Pago é o que saiu em cada ano, também de contratos assinados antes. ",
+      link("/metodologia#por-ano", "Como calculamos")),
+    semNovo !== "" && h("p", { class: "observacao" }, semNovo),
+    grafico(anos, comPago),
+    incompleto !== "" && h("p", { class: "nota" }, incompleto),
+    tabela,
+    pago && h("p", {}, ...algumPago
+      ? [forte(`Pago nesses contratos até ${data(pago.ate)}: ${reais(pago.total)}. `), limite]
+      : [`Nenhum pagamento encontrado nesses contratos até ${data(pago.ate)}. Isso não quer dizer que nada foi pago.`]));
+}

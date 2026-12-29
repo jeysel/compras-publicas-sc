@@ -3,13 +3,13 @@ import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
 import { comparacao, CONTA_DO_SITE, origemDoRamo, publicadoComAlteracoes, rumo, semPrazo, somaVariosAnos, vigencia } from "../frases.ts";
-import { completarAnos, graficoAnual } from "../partes/anual.ts";
 import { comoChegamos } from "../partes/assinatura.ts";
 import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
-import { notaDaDiferenca, pagoDaFicha, secaoExecucao, secaoPago } from "../partes/execucao.ts";
+import { notaDaDiferenca, pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
+import { secaoPorAno } from "../partes/por-ano.ts";
 import { lista } from "../partes/tabela.ts";
-import type { Ano, BensServicos, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
+import type { BensServicos, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
 
 function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
   const estado = achar("estado");
@@ -55,14 +55,6 @@ const listaDeNomes = new Intl.ListFormat("pt-BR");
 
 const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
-/** Título do gráfico: o ano de maior valor, quando há o que comparar. */
-function tituloDoPico(anos: readonly Ano[], corte: Corte): string {
-  const todos = completarAnos(anos, corte);
-  const soma = (a: Ano): number => a.bens_e_servicos + a.obras;
-  const pico = todos.reduce((m, a) => (soma(a) > soma(m) ? a : m), todos[0]!);
-  return anos.length < 2 || soma(pico) <= 0 ? "Valor contratado por ano" : `O maior valor foi em ${pico.ano}: ${reais(soma(pico))}`;
-}
-
 /** Quantos registros ficam fora, com o caminho para vê-los já filtrados. */
 const notaFora = (fora: number, filtros: Record<string, string>): Filho =>
   fora > 0 && h("p", { class: "nota", style: "margin-top:14px" }, `${contar(fora, "outro registro fica", "outros registros ficam")} fora das somas. `, link(foraDaSoma(filtros), "Ver quais e por quê"));
@@ -83,8 +75,7 @@ export function orgao(): void {
         equivalenteNoAno(d.bens_e_servicos_no_ano, d.corte)),
       h("p", { class: "nota", style: "margin-top:14px" }, d.primeiro_contrato !== "" && `O contrato mais antigo na base é de ${data(d.primeiro_contrato)}. `, AVISO_2016),
       notaFora(d.fora_da_soma, { orgao: d.slug }),
-      d.anos.length > 0 && secao("", graficoAnual(tituloDoPico(d.anos, d.corte), d.anos, d.corte)),
-      d.pago && secaoPago(d.pago, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou."),
+      secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou."),
       d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
       d.recentes.length > 0 && secao("Contratos recentes",
         tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false }),
@@ -109,13 +100,12 @@ export function fornecedor(): void {
         numeroGrande("Órgãos compradores", numero(d.qt_orgaos))),
       h("p", { class: "nota", style: "margin-top:14px" }, AVISO_2016),
       notaFora(d.fora_da_soma, { fornecedor: d.raiz_cnpj }),
-      d.pago && secaoPago(d.pago, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que a empresa recebeu."),
+      secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que a empresa recebeu."),
       d.orgaos.length > 0 && secao("Para quais órgãos vende", lista("Os maiores compradores, por valor na assinatura", [
         { titulo: "Órgão", papel: "principal", celula: (o) => [link(`/orgaos/${o.slug}`, o.nome), h("span", { class: "sub so-estreito" }, contar(o.contratos, "contrato", "contratos"))] },
         { titulo: "Contratos", papel: "valor-apoio", celula: (o) => numero(o.contratos) },
         { titulo: "Valor na assinatura", papel: "valor", celula: (o) => reais(o.valor) },
       ], d.orgaos)),
-      d.anos.length > 0 && secao("", graficoAnual(tituloDoPico(d.anos, d.corte), d.anos, d.corte)),
       d.recentes.length > 0 && secao("Contratos recentes",
         tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { fornecedor: false }),
         h("p", {}, link(`/contratos?fornecedor=${d.raiz_cnpj}`, "Ver todos os contratos desta empresa"))));

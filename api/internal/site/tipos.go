@@ -326,6 +326,7 @@ type OrgaoResumo struct {
 	Recentes     []Contrato        `json:"recentes" nullable:"false"`
 	BensNoAno    BensServicos      `json:"bens_e_servicos_no_ano"`
 	Pago         *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
+	PorAno       []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
 }
 
 type Fornecedor struct {
@@ -359,25 +360,26 @@ type OrgaoValor struct {
 }
 
 type FornecedorResumo struct {
-	Corte            Corte        `json:"corte"`
-	Nome             string       `json:"nome"`
-	RaizCNPJ         string       `json:"raiz_cnpj"`
-	Estadual         bool         `json:"empresa_publica_estadual"`
-	Estabelecimentos int64        `json:"estabelecimentos"`
-	OutrosNomes      []string     `json:"outros_nomes" nullable:"false" doc:"Nomes que a fonte publica com esta raiz e que não parecem variação do nome da empresa"`
-	Registros        int64        `json:"registros"`
-	Fora             int64        `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
-	Contratos        int64        `json:"contratos"`
-	Valor            float64      `json:"valor"`
-	Primeiro         string       `json:"primeiro_contrato"`
-	Ultimo           string       `json:"ultimo_contrato"`
-	QtOrgaos         int64        `json:"qt_orgaos"`
-	NoAno            Periodo      `json:"no_ano"`
-	Orgaos           []OrgaoValor `json:"orgaos" nullable:"false"`
-	Anos             []Ano        `json:"anos" nullable:"false"`
-	Recentes         []Contrato   `json:"recentes" nullable:"false"`
-	BensNoAno        BensServicos `json:"bens_e_servicos_no_ano"`
-	Pago             *Pago        `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
+	Corte            Corte             `json:"corte"`
+	Nome             string            `json:"nome"`
+	RaizCNPJ         string            `json:"raiz_cnpj"`
+	Estadual         bool              `json:"empresa_publica_estadual"`
+	Estabelecimentos int64             `json:"estabelecimentos"`
+	OutrosNomes      []string          `json:"outros_nomes" nullable:"false" doc:"Nomes que a fonte publica com esta raiz e que não parecem variação do nome da empresa"`
+	Registros        int64             `json:"registros"`
+	Fora             int64             `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
+	Contratos        int64             `json:"contratos"`
+	Valor            float64           `json:"valor"`
+	Primeiro         string            `json:"primeiro_contrato"`
+	Ultimo           string            `json:"ultimo_contrato"`
+	QtOrgaos         int64             `json:"qt_orgaos"`
+	NoAno            Periodo           `json:"no_ano"`
+	Orgaos           []OrgaoValor      `json:"orgaos" nullable:"false"`
+	Anos             []Ano             `json:"anos" nullable:"false"`
+	Recentes         []Contrato        `json:"recentes" nullable:"false"`
+	BensNoAno        BensServicos      `json:"bens_e_servicos_no_ano"`
+	Pago             *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
+	PorAno           []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
 }
 
 type ItemBusca struct {

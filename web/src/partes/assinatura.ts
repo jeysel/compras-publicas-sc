@@ -1,7 +1,7 @@
 import { h, link, type Filho } from "../dom.ts";
 import { data, reaisExatos } from "../formato.ts";
 import { publicadoComAlteracoes } from "../frases.ts";
-import type { ContaAssinatura, Ficha } from "../tipos.ts";
+import type { AlteracoesAno, ContaAssinatura, Ficha } from "../tipos.ts";
 import { dadosEmTabela, quadro } from "./tabela.ts";
 
 /** A linha do meio da conta, com o sinal certo quando as reduções passam dos aumentos. */
@@ -10,6 +10,30 @@ export function linhaDasAlteracoes(c: Pick<ContaAssinatura, "soma_das_alteracoes
   return v < 0
     ? ["Mais as reduções feitas depois da assinatura", `+\u00a0${reaisExatos(-v)}`]
     : ["Menos as alterações feitas depois da assinatura", `−\u00a0${reaisExatos(v)}`];
+}
+
+/** Valor com sinal e sem o R$, para a tabela em reais. */
+const comSinalExato = (v: number): string => `${v > 0 ? "+" : v < 0 ? "−" : ""}${v === 0 ? "" : "\u00a0"}${reaisExatos(Math.abs(v)).replace("R$\u00a0", "")}`;
+
+const datas = new Intl.ListFormat("pt-BR");
+
+/** Ano, datas das alterações de prazo e soma das de valor, com o total no fim. */
+export function linhasDasAlteracoes(c: Pick<ContaAssinatura, "soma_das_alteracoes" | "alteracoes_por_ano">): string[][] {
+  return [
+    ...c.alteracoes_por_ano.map((a: AlteracoesAno) => [String(a.ano),
+      a.datas_das_alteracoes_de_prazo.length === 0 ? "nenhuma" : datas.format(a.datas_das_alteracoes_de_prazo.map((d) => data(d).slice(0, 5))),
+      comSinalExato(a.valor)]),
+    ["Total", "", comSinalExato(c.soma_das_alteracoes)],
+  ];
+}
+
+/** À vista, sem clicar, só quando as alterações são de mais de um ano (spec 059). */
+function alteracoesPorAno(c: ContaAssinatura): Filho {
+  if (c.alteracoes_por_ano.length < 2) return null;
+  const tabela = quadro("Em reais, pela data de cada alteração na ficha oficial. O sinal + aumenta o valor do contrato, e o − reduz.",
+    ["Ano", "Alterações de prazo", "Alterações de valor"], linhasDasAlteracoes(c));
+  tabela.classList.add("alteracoes-ano");
+  return h("div", {}, h("h3", {}, "Alterações por ano"), tabela);
 }
 
 /** A conta que leva do valor atualizado ao da assinatura, à vista, sem clicar (spec 058). */
@@ -26,6 +50,7 @@ export function comoChegamos(d: Ficha): Filho {
       linha("Valor na assinatura", reaisExatos(c.valor_na_assinatura)))),
     h("p", {}, publicadoComAlteracoes(d)),
     h("p", { class: "nota" }, `${d.leitura.fonte}, em ${data(d.leitura.data)}. `, link("/metodologia#assinatura", "Como conferimos")),
+    alteracoesPorAno(c),
     c.alteracoes.length > 0 && dadosEmTabela(quadro("Alterações da ficha oficial, em reais. As de prazo podem não mudar o valor.", ["Data", "Tipo", "Valor"],
       c.alteracoes.map((a) => [data(a.data), a.tipo, reaisExatos(a.valor).replace("R$\u00a0", "")])), "Ver as alterações"));
 }

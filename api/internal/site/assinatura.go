@@ -25,10 +25,18 @@ type Alteracao struct {
 // ContaAssinatura mostra como se chegou ao valor na assinatura:
 // atualizado menos as alterações feitas depois.
 type ContaAssinatura struct {
-	Atualizado float64     `json:"valor_atualizado"`
-	Mudancas   float64     `json:"soma_das_alteracoes" doc:"Com sinal"`
-	Assinatura float64     `json:"valor_na_assinatura"`
-	Alteracoes []Alteracao `json:"alteracoes" nullable:"false"`
+	Atualizado float64         `json:"valor_atualizado"`
+	Mudancas   float64         `json:"soma_das_alteracoes" doc:"Com sinal"`
+	Assinatura float64         `json:"valor_na_assinatura"`
+	Alteracoes []Alteracao     `json:"alteracoes" nullable:"false"`
+	PorAno     []AlteracoesAno `json:"alteracoes_por_ano" nullable:"false" doc:"Os anos somam soma_das_alteracoes"`
+}
+
+// AlteracoesAno junta as alterações de um ano (spec 059).
+type AlteracoesAno struct {
+	Ano        int      `json:"ano"`
+	DatasPrazo []string `json:"datas_das_alteracoes_de_prazo" nullable:"false" doc:"Sem repetir"`
+	Valor      float64  `json:"valor" doc:"Soma das alterações de valor, com sinal"`
 }
 
 // contaDaAssinatura devolve nulo quando não há conta a mostrar: o valor veio do contrato
@@ -44,7 +52,19 @@ where c.slug_orgao = $1 and c.slug_contrato = $2 and a.fl_conta_fecha`, slugOrga
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
+	if err != nil {
+		return nil, err
+	}
 	c.Alteracoes = lerAlteracoes(lista)
+	rows, err := s.pool.Query(ctx, `select a.ano, coalesce(string_to_array(nullif(a.datas_prazo, ''), ';'), '{}'), a.vl_alteracoes::float8
+from marts.mart_contrato_alteracao_ano as a
+inner join marts.mart_contrato as c on c.cod_unidade_gestora = a.cod_unidade_gestora and c.nu_contrato = a.nu_contrato
+where c.slug_orgao = $1 and c.slug_contrato = $2
+order by a.ano`, slugOrgao, slugContrato)
+	if err != nil {
+		return nil, err
+	}
+	c.PorAno, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AlteracoesAno])
 	return &c, err
 }
 
@@ -154,4 +174,24 @@ from marts.mart_documentos_corte`, chave).Scan(&p.Ate, &p.Total)
 	}
 	p.Anos, err = pgx.CollectRows(rows, pgx.RowToStructByPos[PagoAno])
 	return &p, err
+}
+
+// AssinadoPagoAno é um ano da página de uma empresa ou de um órgão (spec 059).
+type AssinadoPagoAno struct {
+	Ano        int      `json:"ano"`
+	Bens       float64  `json:"bens_e_servicos" doc:"Valor na assinatura dos contratos novos, sem obras"`
+	Obras      float64  `json:"obras"`
+	Contratos  int64    `json:"contratos" doc:"Contratos assinados no ano"`
+	EmVigencia int64    `json:"em_vigencia" doc:"Contratos com a vigência publicada passando pelo ano. Não se soma entre anos"`
+	Pago       *float64 `json:"pago" doc:"Pelo ano do pagamento. Nulo quando nenhum pagamento foi encontrado"`
+	Incompleto bool     `json:"incompleto"`
+}
+
+func (s *Store) assinadoPagoPorAno(ctx context.Context, tabela, coluna, chave string) ([]AssinadoPagoAno, error) {
+	rows, err := s.pool.Query(ctx, `select ano, vl_bens_e_servicos::float8, vl_obras::float8, qt_contratos, qt_em_vigencia, vl_pago::float8, fl_incompleto
+from marts.`+tabela+` where `+coluna+` = $1 order by ano`, chave)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[AssinadoPagoAno])
 }

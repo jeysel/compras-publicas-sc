@@ -3,8 +3,10 @@ import type { components } from "./api-types.ts";
 
 type S = components["schemas"];
 
+export type AlteracoesAno = S["AlteracoesAno"];
 export type Ano = S["Ano"];
 export type AnoResumo = S["AnoResumo"];
+export type AssinadoPagoAno = S["AssinadoPagoAno"];
 export type BensServicos = S["BensServicos"];
 export type Bloco = S["Bloco"];
 export type Busca = S["Busca"];

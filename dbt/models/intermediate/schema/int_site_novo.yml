@@ -155,6 +155,15 @@ models:
         description: "Trecho de endereço; com o código no fim quando o nome se repete"
         tests: [not_null, unique]
 
+  - name: int_contratos_vigencia_ano
+    description: >
+      Anos em que a vigência publicada de cada contrato da soma passa (spec 059). Data
+      ausente ou inválida e contrato ainda não iniciado ficam fora.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, nu_contrato, ano]
+
 unit_tests:
   - name: int_contratos_repetidos_um_para_um
     description: "Cada contrato entra em um par só, com a data mais próxima; valor baixo e data distante ficam fora."
@@ -630,3 +639,39 @@ unit_tests:
         - {nu_contrato: "HOSPEDAGEM-E-REFEICAO", ramo: "Alimentação", slug_ramo: "alimentacao", origem_ramo: "oficial"}
         - {nu_contrato: "GLP", ramo: "Combustíveis e energia", slug_ramo: "combustiveis-e-energia", origem_ramo: "oficial_e_texto"}
         - {nu_contrato: "GAS-LABORATORIO", ramo: "Saúde e medicamentos", slug_ramo: "saude-e-medicamentos", origem_ramo: "oficial"}
+
+  - name: int_contratos_vigencia_ano_casos
+    description: >
+      Vigência em um ano só, em três, começando em 31/12, terminando em 01/01, sem fim, com
+      fim antes do início ou absurdo e ainda não iniciada.
+    model: int_contratos_vigencia_ano
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2024-12-06", ano_corte: 2024}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "um ano só", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-02-01", dt_fim: "2021-11-30", dt_fim_atual: "2021-11-30"}
+          - {cod_unidade_gestora: "1", nu_contrato: "três anos", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-06-01", dt_fim: "2022-05-31", dt_fim_atual: "2023-05-31"}
+          - {cod_unidade_gestora: "1", nu_contrato: "começa em 31/12", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-12-31", dt_fim: "2022-06-30", dt_fim_atual: "2022-06-30"}
+          - {cod_unidade_gestora: "1", nu_contrato: "termina em 01/01", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-03-01", dt_fim: "2022-01-01", dt_fim_atual: "2022-01-01"}
+          - {cod_unidade_gestora: "1", nu_contrato: "sem fim atual", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-03-01", dt_fim: "2022-02-28", dt_fim_atual: null}
+          - {cod_unidade_gestora: "1", nu_contrato: "sem fim", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-03-01", dt_fim: null, dt_fim_atual: null}
+          - {cod_unidade_gestora: "1", nu_contrato: "sem início", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: null, dt_fim: "2022-02-28", dt_fim_atual: "2022-02-28"}
+          - {cod_unidade_gestora: "1", nu_contrato: "fim antes do início", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2022-03-01", dt_fim: "2023-02-28", dt_fim_atual: "2021-03-01"}
+          - {cod_unidade_gestora: "1", nu_contrato: "fim em 3031", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-03-01", dt_fim: "3031-03-01", dt_fim_atual: "3031-03-01"}
+          - {cod_unidade_gestora: "1", nu_contrato: "não iniciado", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2024-12-20", dt_fim: "2025-12-19", dt_fim_atual: "2025-12-19"}
+          - {cod_unidade_gestora: "1", nu_contrato: "em curso", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2024-12-01", dt_fim: "2026-11-30", dt_fim_atual: "2026-11-30"}
+    expect:
+      rows:
+        - {nu_contrato: "um ano só", ano: 2021}
+        - {nu_contrato: "três anos", ano: 2021}
+        - {nu_contrato: "três anos", ano: 2022}
+        - {nu_contrato: "três anos", ano: 2023}
+        - {nu_contrato: "começa em 31/12", ano: 2021}
+        - {nu_contrato: "começa em 31/12", ano: 2022}
+        - {nu_contrato: "termina em 01/01", ano: 2021}
+        - {nu_contrato: "termina em 01/01", ano: 2022}
+        - {nu_contrato: "sem fim atual", ano: 2021}
+        - {nu_contrato: "sem fim atual", ano: 2022}
+        - {nu_contrato: "em curso", ano: 2024}

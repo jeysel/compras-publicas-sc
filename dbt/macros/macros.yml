@@ -67,3 +67,15 @@ macros:
       - name: origem
         type: string
         description: "Expressão SQL com a origem do valor (original, assinatura, final ou empenhado)."
+
+  - name: assinado_e_pago_por_ano
+    description: >
+      Uma linha por ano com o assinado, os contratos em vigência e o pago de cada empresa
+      ou órgão, sem pular ano (spec 059).
+    arguments:
+      - name: chave
+        type: string
+        description: "Coluna que identifica a página: cod_fornecedor ou cod_unidade_gestora."
+      - name: pagamentos
+        type: string
+        description: "Nome do modelo com o pago por ano da mesma chave."

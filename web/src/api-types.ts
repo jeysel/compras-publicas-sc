@@ -613,6 +613,17 @@ export interface components {
             /** Format: double */
             valor: number;
         };
+        AlteracoesAno: {
+            /** Format: int64 */
+            ano: number;
+            /** @description Sem repetir */
+            datas_das_alteracoes_de_prazo: string[];
+            /**
+             * Format: double
+             * @description Soma das alterações de valor, com sinal
+             */
+            valor: number;
+        };
         Ano: {
             /** Format: int64 */
             ano: number;
@@ -665,6 +676,33 @@ export interface components {
              * @description Menor ano_assinatura com contrato real
              */
             ano_min: number;
+        };
+        AssinadoPagoAno: {
+            /** Format: int64 */
+            ano: number;
+            /**
+             * Format: double
+             * @description Valor na assinatura dos contratos novos, sem obras
+             */
+            bens_e_servicos: number;
+            /**
+             * Format: int64
+             * @description Contratos assinados no ano
+             */
+            contratos: number;
+            /**
+             * Format: int64
+             * @description Contratos com a vigência publicada passando pelo ano. Não se soma entre anos
+             */
+            em_vigencia: number;
+            incompleto: boolean;
+            /** Format: double */
+            obras: number;
+            /**
+             * Format: double
+             * @description Pelo ano do pagamento. Nulo quando nenhum pagamento foi encontrado
+             */
+            pago: number | null;
         };
         BensServicos: {
             /** Format: int64 */
@@ -739,6 +777,8 @@ export interface components {
         };
         ContaAssinatura: {
             alteracoes: components["schemas"]["Alteracao"][];
+            /** @description Os anos somam soma_das_alteracoes */
+            alteracoes_por_ano: components["schemas"]["AlteracoesAno"][];
             /**
              * Format: double
              * @description Com sinal
@@ -1141,6 +1181,8 @@ export interface components {
         };
         FornecedorResumo: {
             anos: components["schemas"]["Ano"][];
+            /** @description Do primeiro ano com contrato ao ano em curso, sem pular nenhum */
+            assinado_e_pago_por_ano: components["schemas"]["AssinadoPagoAno"][];
             bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
             /** Format: int64 */
             contratos: number;
@@ -1414,6 +1456,8 @@ export interface components {
         };
         OrgaoResumo: {
             anos: components["schemas"]["Ano"][];
+            /** @description Do primeiro ano com contrato ao ano em curso, sem pular nenhum */
+            assinado_e_pago_por_ano: components["schemas"]["AssinadoPagoAno"][];
             ativo: boolean;
             bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
             /** Format: int64 */

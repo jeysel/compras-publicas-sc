@@ -164,6 +164,9 @@ from marts.mart_orgao as o where slug_orgao = $1`, slug).
 	if out.Pago, err = s.pagoPorAno(ctx, "mart_orgao_pagamento_ano", "cod_unidade_gestora", cod); err != nil {
 		return out, err
 	}
+	if out.PorAno, err = s.assinadoPagoPorAno(ctx, "mart_orgao_assinado_pago_ano", "cod_unidade_gestora", cod); err != nil {
+		return out, err
+	}
 	const doOrgao = "c.cod_unidade_gestora = $1"
 	if out.Anos, err = s.anosDe(ctx, doOrgao, cod); err != nil {
 		return out, err
@@ -299,6 +302,9 @@ from marts.mart_fornecedor where raiz_cnpj = $1 and cod_fornecedor = $1`, raiz).
 		return out, err
 	}
 	if out.Pago, err = s.pagoPorAno(ctx, "mart_fornecedor_pagamento_ano", "cod_fornecedor", raiz); err != nil {
+		return out, err
+	}
+	if out.PorAno, err = s.assinadoPagoPorAno(ctx, "mart_fornecedor_assinado_pago_ano", "cod_fornecedor", raiz); err != nil {
 		return out, err
 	}
 	const dele = "c.cod_fornecedor = $1"
