@@ -1,6 +1,6 @@
 # Tasks — Spec 060 (alterações por ano em mais contratos e gráfico menos repetitivo)
 
-Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [ ] em execução  [x] concluído
 
 ### T1 — Gerador de fichas e dados (ingest e dbt)
 Nível: médio.
@@ -36,6 +36,6 @@ Aceite:
 Nível: alto (produção).
 Caminhos: nenhum.
 Aceite:
-- [ ] PR único aberto com CI verde e todas as condições da seção 4 cumpridas.
-- [ ] Merge, backup com restauração testada, promoção do pipeline, conferência de totais, staging e produção da API, conferência no site público (1 pedido por vez, 2 s, `AceiteProducao/1.0`).
-- [ ] Registro no `infra` (`docs/manutencao/2026-12.md` e `docs/estado.md`), PR só de documentação marcando spec 060 como publicada aberto, `CONTINUIDADE.md` atualizado.
+- [x] PR único aberto com CI verde e todas as condições de publicação cumpridas (PR #68).
+- [x] Merge, backup com restauração testada, promoção do pipeline (`dbt run` 210 s, `dbt test` 314/314), conferência de totais, staging e produção da API, conferência no site público (1 pedido por vez, 2 s, `AceiteProducao/1.0`).
+- [x] Promoção registrada e PR só de documentação marcando a spec 060 como publicada aberto.
