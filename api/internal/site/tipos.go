@@ -6,12 +6,13 @@ import "time"
 
 // Corte diz até que dia os números valem, por sistema de origem.
 type Corte struct {
-	Ano    int    `json:"ano"`
-	Data   string `json:"data" doc:"Menor das duas datas de carga (AAAA-MM-DD)"`
-	Sigef  string `json:"sigef" doc:"Data da carga de bens e serviços"`
-	Sicop  string `json:"sicop" doc:"Data da carga de obras"`
-	Limite string `json:"data_ano_anterior" doc:"Mesmo dia, no ano anterior"`
-	Texto  string `json:"texto" doc:"As datas dos dados em uma frase, como o site mostra"`
+	Ano           int    `json:"ano"`
+	Data          string `json:"data" doc:"Menor das duas datas de carga (AAAA-MM-DD)"`
+	Sigef         string `json:"sigef" doc:"Data da carga de bens e serviços"`
+	Sicop         string `json:"sicop" doc:"Data da carga de obras"`
+	Limite        string `json:"data_ano_anterior" doc:"Mesmo dia, no ano anterior"`
+	Texto         string `json:"texto" doc:"As datas dos dados em uma frase, como o site mostra"`
+	SistemaSemAno string `json:"sistema_sem_ano,omitempty" doc:"Sistema que ainda não tem dados do ano do corte (obras ou bens_e_servicos, R51)"`
 }
 
 // texto diz até quando vão os dados. Com cargas em dias diferentes, mostra as

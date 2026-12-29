@@ -155,8 +155,12 @@ type ComparacaoAno struct {
 }
 
 func (s *Store) comparacao(ctx context.Context, ano int) (*ComparacaoAno, error) {
+	corte, err := s.Corte(ctx)
+	if err != nil {
+		return nil, err
+	}
 	var c ComparacaoAno
-	err := s.pool.QueryRow(ctx, `with total as (
+	err = s.pool.QueryRow(ctx, `with total as (
     select ano, sum(vl_original) as vl, sum(vl_original_mesmo_periodo) as vl_mesmo_periodo
     from marts.mart_ano where tipo_instrumento <> 'ata' group by ano
 )
@@ -174,7 +178,33 @@ where a.ano = $1`, ano).Scan(&c.Ano.Contratos, &c.Ano.Assinado, &c.Ano.Equivalen
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
 	}
-	return &c, err
+	if err != nil {
+		return nil, err
+	}
+	// No cenário B (ano > corte.Ano, ex.: /anos/2027 com SIGEF em jan/2027 e SICOP ainda em 2026),
+	// o mesmo período de 2026 deve usar o dia/mês exato do sistema que já tem dados no ano novo,
+	// nunca o ano anterior inteiro (spec 057, R49/R50).
+	if ano > corte.Ano {
+		err = s.pool.QueryRow(ctx, `select
+    coalesce(sum(c.vl_conta), 0)::float8,
+    coalesce(sum(c.vl_conta) filter (where c.fl_bens_servicos), 0)::float8,
+    coalesce(sum(c.vl_equivalente) filter (where c.fl_bens_servicos), 0)::float8
+from marts.mart_contrato as c
+cross join marts.mart_corte as corte
+where `+naSoma+` and c.ano_assinatura = $1 - 1
+    and case
+        when c.sistema_origem = 'SICOP' then
+            extract(year from corte.dt_carga_sicop)::int >= $1
+            and to_char(c.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sicop, 'MMDD')
+        else
+            extract(year from corte.dt_carga_sigef)::int >= $1
+            and to_char(c.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sigef, 'MMDD')
+    end`, ano).Scan(&c.TotalAnterior, &c.AssinadoAnterior, &c.EquivalenteAnterior)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return &c, nil
 }
 
 // PagoAno é o pago em um ano.

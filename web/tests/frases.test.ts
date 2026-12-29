@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { conferidos, perguntaDoCorte, aberturaFornecedores, aberturaOrgaos, apoio, manchete, origemDoRamo, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos, duracao, vigencia, prazoLongo, publicadoComAlteracoes, semPrazo } from "../src/frases.ts";
+import { avisoSistemaFaltando, conferidos, perguntaDoCorte, periodoPorExtenso, aberturaFornecedores, aberturaOrgaos, apoio, manchete, origemDoRamo, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos, duracao, vigencia, prazoLongo, publicadoComAlteracoes, semPrazo } from "../src/frases.ts";
 import type { Ano, Home, OrgaoHome, Periodo } from "../src/tipos.ts";
 
 const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
@@ -124,4 +124,14 @@ test("a ficha diz de onde veio o ramo", () => {
     "Classificação do Estado: Prestação de Serviços Terceirizados. O texto do contrato também foi usado para definir o ramo");
   assert.equal(origemDoRamo({ ramo_origem: "texto" }), "Classificação automática pelo texto do contrato");
   assert.equal(origemDoRamo({ ramo_origem: "obra" }), "Registro do sistema de obras do Estado");
+});
+
+test("virada de ano (cenários A, B, 31/03 e 01/04): aviso de sistema faltando e período", () => {
+  assert.equal(avisoSistemaFaltando({ ano: 2027, sigef: "2027-01-31", sicop: "2027-01-31" }), "");
+  assert.equal(periodoPorExtenso({ ano: 2027, data: "2027-01-31", sigef: "2027-01-31", sicop: "2027-01-31" }), "1º de janeiro a 31 de janeiro de 2027");
+  assert.equal(avisoSistemaFaltando({ ano: 2026, sigef: "2027-01-31", sicop: "2026-12-06" }), "");
+  assert.match(avisoSistemaFaltando({ ano: 2026, sigef: "2027-01-31", sicop: "2026-12-06" }, 2027), /Obras \(SICOP\) ainda não têm dados de 2027/);
+  assert.equal(avisoSistemaFaltando({ ano: 2026, sigef: "2027-03-31", sicop: "2026-12-06" }), "");
+  assert.match(avisoSistemaFaltando({ ano: 2027, sigef: "2027-04-01", sicop: "2026-12-06", sistema_sem_ano: "obras" }), /Obras \(SICOP\) ainda não têm dados de 2027/);
+  assert.match(avisoSistemaFaltando({ ano: 2027, sigef: "2026-12-27", sicop: "2027-04-01", sistema_sem_ano: "bens_e_servicos" }), /Bens e serviços \(SIGEF\) ainda não têm dados de 2027/);
 });

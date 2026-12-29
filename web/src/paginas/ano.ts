@@ -2,7 +2,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { contar, data, diaMes, numero, reais } from "../formato.ts";
-import { avisoDasObras, comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
+import { avisoDasObras, avisoSistemaFaltando, comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { secaoFormas } from "../partes/formas.ts";
 import { quadro } from "../partes/tabela.ts";
@@ -67,7 +67,9 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
   const grande = (rotulo: string, valor: string, nota: string): HTMLElement => h("div", {}, h("dt", {}, rotulo), h("dd", {}, valor, h("small", {}, nota)));
   const forte = (g: string, s: string): Filho => (g === "total" ? h("strong", {}, s) : s);
   const aviso = avisoDasObras(d);
+  const avisoSistema = avisoSistemaFaltando(d.corte, d.ano);
   trocar(corpo,
+    avisoSistema !== "" && h("p", { class: "observacao" }, avisoSistema),
     h("dl", { class: "numeros" },
       grande("Contratado", reais(total.contratado), `${contar(total.contratos, "contrato", "contratos")}, pelo valor na assinatura`),
       temPago && grande(`Pago até ${data(ate)}`, reais(total.pago ?? 0), `Nos mesmos contratos. ${numero(total.com_pagamento ?? 0)} têm pagamento encontrado`),

@@ -851,6 +851,66 @@ func TestIntegrationDatasDosDados(t *testing.T) {
 	}
 }
 
+// Virada de ano pela API (spec 057, R49-R51): cenários A, B (sem comparar jan/2027
+// com 2026 inteiro), 31/03 e 01/04 (sistema_sem_ano).
+func TestIntegrationViradaDeAnoCenariosABMarcoAbril(t *testing.T) {
+	t.Run("cenario_A_ambos_em_dia", func(t *testing.T) {
+		hA, _ := servidor(t, `update marts.mart_corte set dt_carga_sigef='2027-01-31', dt_carga_sicop='2027-01-31', dt_corte='2027-01-31', ano_corte=2027`)
+		cA := ler[struct {
+			Corte struct {
+				Ano           int    `json:"ano"`
+				SistemaSemAno string `json:"sistema_sem_ano"`
+			} `json:"corte"`
+		}](t, hA, "/api/v1/metodologia/resumo")
+		if cA.Corte.Ano != 2027 || cA.Corte.SistemaSemAno != "" {
+			t.Fatalf("cenário A = %+v", cA.Corte)
+		}
+	})
+
+	t.Run("cenario_B_anos_2027_mesmo_periodo_sigef", func(t *testing.T) {
+		hB, _ := servidor(t,
+			`update marts.mart_corte set dt_carga_sigef='2027-01-31', dt_carga_sicop='2026-12-06', dt_corte='2026-12-06', ano_corte=2026`,
+			`delete from marts.mart_contrato`,
+			`delete from marts.mart_ano`,
+			`delete from marts.mart_ano_equivalente`,
+			contratoTeste("2026-JAN", "vl_original, vl_conta, fl_bens_servicos, vl_equivalente", "100, 100, true, 100"),
+			contratoTeste("2026-JUN", "vl_original, vl_conta, fl_bens_servicos, vl_equivalente", "500, 500, true, 500"),
+			contratoTeste("2027-JAN", "vl_original, vl_conta, fl_bens_servicos, vl_equivalente", "120, 120, true, 120"),
+			`update marts.mart_contrato set dt_assinatura='2026-01-15', ano_assinatura=2026 where nu_contrato='2026-JAN'`,
+			`update marts.mart_contrato set dt_assinatura='2026-06-15', ano_assinatura=2026 where nu_contrato='2026-JUN'`,
+			`update marts.mart_contrato set dt_assinatura='2027-01-20', ano_assinatura=2027 where nu_contrato='2027-JAN'`,
+			`insert into marts.mart_ano (ano, tipo_instrumento, qt_contratos, vl_original, qt_mesmo_periodo, vl_original_mesmo_periodo, fl_incompleto) values
+			 (2026, 'contrato', 2, 600, 2, 600, true),
+			 (2027, 'contrato', 1, 120, 1, 120, true)`,
+			`insert into marts.mart_ano_equivalente (ano, qt_contratos, vl_assinado, vl_equivalente, qt_prazo_nao_confirmado, vl_prazo_longo, vl_assinado_mesmo_periodo, vl_equivalente_mesmo_periodo, fl_incompleto) values
+			 (2026, 2, 600, 600, 0, 0, 600, 600, true),
+			 (2027, 1, 120, 120, 0, 0, 120, 120, true)`,
+		)
+		ano2027 := ler[struct {
+			Comparacao *struct {
+				Total         float64 `json:"total"`
+				TotalAnterior float64 `json:"total_anterior"`
+			} `json:"comparacao"`
+		}](t, hB, "/api/v1/anos/2027/resumo")
+		if ano2027.Comparacao == nil || ano2027.Comparacao.Total != 120 || ano2027.Comparacao.TotalAnterior != 100 {
+			t.Fatalf("cenário B /anos/2027 comparou errado (esperava 120 vs 100 de jan/2026): %+v", ano2027.Comparacao)
+		}
+	})
+
+	t.Run("cenario_01_abril_sem_sicop", func(t *testing.T) {
+		hAbr, _ := servidor(t, `update marts.mart_corte set dt_carga_sigef='2027-04-01', dt_carga_sicop='2026-12-06', dt_corte='2026-12-06', ano_corte=2027`)
+		cAbr := ler[struct {
+			Corte struct {
+				Ano           int    `json:"ano"`
+				SistemaSemAno string `json:"sistema_sem_ano"`
+			} `json:"corte"`
+		}](t, hAbr, "/api/v1/metodologia/resumo")
+		if cAbr.Corte.Ano != 2027 || cAbr.Corte.SistemaSemAno != "obras" {
+			t.Fatalf("01/04 sem SICOP = %+v", cAbr.Corte)
+		}
+	})
+}
+
 // O valor na assinatura conferido entra na soma e na diferença; a ficha mantém o
 // original publicado e diz a fonte. O aviso sem troca não muda valor nenhum.
 func TestIntegrationValorNaAssinatura(t *testing.T) {

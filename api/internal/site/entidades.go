@@ -130,11 +130,25 @@ from %s where %s = $2 and ano = $1`, campo, tabela, coluna), ano, chave).Scan(&p
 	if err != nil {
 		return p, nil, err
 	}
-	// O mesmo período do ano anterior sai dos contratos, para valer igual nos dois.
+	// O mesmo período do ano anterior respeita a data de cada sistema (spec 057, R49).
 	err = s.pool.QueryRow(ctx, fmt.Sprintf(`select count(*), coalesce(sum(c.vl_conta), 0)::float8
 from marts.mart_contrato as c
+cross join marts.mart_corte as corte
 where %s and c.%s = $2 and c.ano_assinatura = $1 - 1
-    and c.dt_assinatura <= (select dt_corte_ano_anterior from marts.mart_corte)`, naSoma, coluna), ano, chave).
+    and case
+        when c.sistema_origem = 'SICOP' then
+            case
+                when extract(year from corte.dt_carga_sicop)::int > $1 then true
+                when extract(year from corte.dt_carga_sicop)::int < $1 then false
+                else to_char(c.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sicop, 'MMDD')
+            end
+        else
+            case
+                when extract(year from corte.dt_carga_sigef)::int > $1 then true
+                when extract(year from corte.dt_carga_sigef)::int < $1 then false
+                else to_char(c.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sigef, 'MMDD')
+            end
+    end`, naSoma, coluna), ano, chave).
 		Scan(&p.ContratosAnterior, &p.ValorAnterior)
 	return p, mediana, err
 }

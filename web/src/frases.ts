@@ -52,6 +52,20 @@ export function perguntaDoCorte(corte: Pick<Corte, "data" | "sigef" | "sicop">):
   return corte.sigef === "" || corte.sicop === "" || corte.sigef === corte.sicop ? "" : "Por que duas datas?";
 }
 
+/** Aviso quando apenas um sistema tem dados no ano exibido (virada de ano R50/R51). */
+export function avisoSistemaFaltando(corte: Pick<Corte, "ano" | "sigef" | "sicop" | "sistema_sem_ano">, anoExibido?: number): string {
+  const ano = anoExibido ?? corte.ano;
+  const anoSigef = corte.sigef ? Number(corte.sigef.slice(0, 4)) : 0;
+  const anoSicop = corte.sicop ? Number(corte.sicop.slice(0, 4)) : 0;
+  if (corte.sistema_sem_ano === "obras" || (anoSicop > 0 && anoSicop < ano)) {
+    return `Obras (SICOP) ainda não têm dados de ${ano}; os números abaixo incluem apenas bens e serviços (SIGEF).`;
+  }
+  if (corte.sistema_sem_ano === "bens_e_servicos" || (anoSigef > 0 && anoSigef < ano)) {
+    return `Bens e serviços (SIGEF) ainda não têm dados de ${ano}; os números abaixo incluem apenas obras (SICOP).`;
+  }
+  return "";
+}
+
 /** Quando os destaques foram conferidos; com datas diferentes, diz a mais recente. */
 export function conferidos(datas: string[]): string {
   const ultima = datas.reduce((a, b) => (b > a ? b : a), "");

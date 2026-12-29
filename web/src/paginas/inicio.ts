@@ -1,7 +1,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar } from "../dom.ts";
 import { diaMes, milhoes, reais, reaisPorExtenso } from "../formato.ts";
-import { apoio, conferidos, manchete, perguntaDoCorte, periodoPorExtenso, prazoLongo, tituloAnual, tituloOrgaos } from "../frases.ts";
+import { apoio, avisoSistemaFaltando, conferidos, manchete, perguntaDoCorte, periodoPorExtenso, prazoLongo, tituloAnual, tituloOrgaos } from "../frases.ts";
 import { graficoAnual } from "../partes/anual.ts";
 import { falha, limpar } from "../partes/estados.ts";
 import { mapaDoDinheiro } from "../partes/mapa.ts";
@@ -65,8 +65,10 @@ export function iniciar(): void {
       const home = await pedir<Home>("/api/v1/home/resumo");
       limpar(estado);
       const pergunta = perguntaDoCorte(home.corte);
+      const avisoFalta = avisoSistemaFaltando(home.corte);
       trocar(achar("periodo"), `Governo do Estado, ${periodoPorExtenso(home.corte)}`,
-        pergunta !== "" && ". ", pergunta !== "" && link("/metodologia#periodo", pergunta));
+        pergunta !== "" && ". ", pergunta !== "" && link("/metodologia#periodo", pergunta),
+        avisoFalta !== "" && " ", avisoFalta !== "" && avisoFalta);
       achar("manchete").textContent = manchete(home);
       achar("apoio").textContent = apoio(home);
       const longo = prazoLongo(home);
