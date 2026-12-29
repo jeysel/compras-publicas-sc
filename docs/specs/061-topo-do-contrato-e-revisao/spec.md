@@ -4,12 +4,15 @@
 [ ] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 Levar fornecedor, órgão e objeto para o topo da página do contrato, simplificar abas, avisos repetidos,
 lista de órgãos, gráfico anual e alinhamento dos números grandes, e corrigir textos desatualizados nas
 páginas do site.
+
+Em produção desde 29/12/2026 (`7dd3c2a`). Apenas telas e textos mudaram; o banco, a API e os totais não
+mudaram (57.660 contratos e R$ 37.717.739.826,28).
 
 ## Contexto
 Na página do contrato, o topo mostrava apenas o número do registro; fornecedor, órgão e objeto ficavam na
