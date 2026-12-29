@@ -36,6 +36,6 @@ Aceite:
 Nível: alto (produção).
 Caminhos: nenhum.
 Aceite:
-- [x] PR único aberto com CI verde e todas as condições da seção 4 cumpridas (PR #68).
-- [x] Merge, backup com restauração testada (`pre_pr68_20261229_084550.dump`), promoção do pipeline (`6305d84`, `dbt run` 210 s, `dbt test` 314/314), conferência de totais, staging e produção da API (`38ba210`), conferência no site público (1 pedido por vez, 2 s, `AceiteProducao/1.0`).
-- [x] Registro no `infra` (`docs/manutencao/2026-12.md` e `docs/estado.md`, commit `b712478`), PR só de documentação marcando spec 060 como publicada aberto.
+- [x] PR único aberto com CI verde e todas as condições de publicação cumpridas (PR #68).
+- [x] Merge, backup com restauração testada, promoção do pipeline (`dbt run` 210 s, `dbt test` 314/314), conferência de totais, staging e produção da API, conferência no site público (1 pedido por vez, 2 s, `AceiteProducao/1.0`).
+- [x] Promoção registrada e PR só de documentação marcando a spec 060 como publicada aberto.
