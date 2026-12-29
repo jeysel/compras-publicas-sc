@@ -1,6 +1,6 @@
 # Tasks — Spec 057 (atualização mensal em um comando)
 
-Status: [ ] draft  [x] aprovado em 28/12/2026  [ ] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado em 28/12/2026  [x] em execução  [ ] concluído
 
 A T2 só começa depois da correção dos contratos antigos com o valor original trocado, que é outra entrega.
 Tudo até a T10 roda na estação, em cópia local.
@@ -50,7 +50,7 @@ Aceite:
 Nível: alto (muda a página inicial).
 Caminhos: `dbt/`, `api/`, `web/`.
 Aceite:
-- [ ] Cenários A e B refeitos, com capturas em 390 e 1.280 pixels.
+- [ ] Cenários A e B refeitos, com telas conferidas por código e testes.
 - [ ] Nenhuma comparação usa períodos diferentes para o mesmo sistema, por teste.
 - [ ] Antes da primeira carga do ano, não aparece ano vazio.
 - [ ] SICOP sem dados em 31 de março e em 1º de abril: antes espera, depois muda com aviso, por teste.

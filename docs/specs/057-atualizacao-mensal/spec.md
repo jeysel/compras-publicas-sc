@@ -4,10 +4,9 @@
 [x] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[x] draft  [ ] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
 
-Spec e decisões aprovadas em 28/12/2026. A implementação vem depois da correção dos contratos antigos com o
-valor original trocado, que é outra entrega.
+Spec e decisões aprovadas em 28/12/2026 e atualizadas em 29/12/2026 após a publicação das specs 058 a 065.
 
 ## Resumo
 Um comando baixa os dados do mês, confere tudo em uma cópia local, mostra um resumo e, só depois de um
@@ -260,12 +259,41 @@ sistema em 31/01.
 ### Virada de ano
 - R48: Até a primeira carga do ano, o site continua no ano anterior, com a data dos dados. Não aparece ano
   vazio.
-- R49: Bens e serviços e obras são contados cada um até a sua própria data. A comparação com o ano anterior
-  usa, para cada sistema, o mesmo período do ano anterior. O site mostra as duas datas.
+- R49: Bens e serviços e obras são contados cada um até a sua própria data (data do download, vinda do banco).
+  A comparação com o ano anterior usa, para cada sistema, o mesmo período do ano anterior. O site mostra as
+  duas datas no rodapé, no topo da página inicial, na explicação do corte, na página do ano e na metodologia.
+  Páginas de ramo, parcela por ano, lista "Terminam em breve" e CSV seguem a mesma regra.
 - R50: A página inicial muda de ano quando os dois sistemas tiverem dados do ano novo. Antes disso, a página
   do ano novo mostra só o sistema que já tem dados e diz qual falta.
 - R51: IF um sistema continuar sem dados do ano novo depois de 31 de março, THEN a página inicial muda de ano
   com o outro sistema, com aviso do que falta. A regra vale para os dois sistemas.
+
+### Integração com regras das specs 058 a 065
+- R52: Todas as listas conferidas versionadas no dbt (fichas, conferências, exceções de valor, renovação com
+  valor total, recadastros conferidos e unidades sucessoras) continuam valendo após nova carga, mesmo que
+  mudem original, atualizado, situação ou fim. Contrato listado que mudar na fonte vai para "reconferir",
+  com valor antes e depois. Número novo para contrato já listado é mostrado sem aplicação automática.
+  Conferências novas aceitas no resumo vão para a tabela própria (R33), com motivo, fonte e data, sem exigir
+  mudança de código, e entram no backup e na volta; entre a lista versionada e a tabela, vale a mais recente.
+- R53: Regras automáticas de unidade sucessora (spec 062) e recadastro na mesma unidade (spec 064) rodam em
+  toda carga. O resumo mostra quem entrou ou saiu da soma por cada regra (com o motivo exibido em "Fora da
+  soma"), um por um os casos de R$ 1 milhão ou mais e o total dos demais, casos de renovação com valor total
+  (nunca corrigidos sozinhos, mostrando publicado, valor do período pela ficha e documentos disponíveis) e os
+  casos de `duvida` do maior para o menor valor.
+- R54: A cada carga, o comando procura pares candidatos de unidades sucessoras ainda fora da lista (unidade
+  nova, contrato antigo em unidade nova, unidade que parou de assinar), sem consulta externa. Com 3 ou mais
+  contratos em comum, pergunta sim/não/depois e guarda a resposta (um "não" não volta a perguntar); com 1 ou
+  2, apenas informa.
+- R55: O aviso de cadastro tardio passa do gerador estático em Go para cálculo no dbt em toda carga,
+  preservando as exceções confirmadas por documento e removendo o gerador antigo. Quando a vigência publicada
+  começar mais de 12 meses após a assinatura, o texto informa que o registro traz a data da assinatura do
+  contrato original e o período iniciado naquela data, contando no ano da assinatura.
+- R56: Destaques da página inicial só aparecem depois de conferidos. Quando uma carga trocar o maior contrato,
+  o maior fornecedor ou o maior aumento, o resumo indica o novo candidato e o que falta conferir; o texto e a
+  fonte podem ser gravados pelo próprio comando, sem mudança de código.
+- R57: Em contratos com prazo acima de 10 anos e 1 mês, o equivalente a 12 meses permanece inalterado nas
+  somas, mas o cartão "Equivalente a 12 meses" fica oculto na página do contrato, com uma frase explicando na
+  metodologia que eles seguem nas somas do equivalente pelo prazo publicado.
 
 ## Exemplo do resumo
 Ensaio com os dados de 28/12/2026 em cópia local, sem recarregar documentos. As somas ainda usam a data única
