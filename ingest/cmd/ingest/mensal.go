@@ -674,6 +674,15 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		fmt.Fprintf(stdout, "A execução %s já foi concluída anteriormente.\n", estado.ID)
 		return 0
 	}
+	if estado.Etapa == "falha_restauracao" {
+		fmt.Fprintln(stderr, "============================================================")
+		fmt.Fprintln(stderr, "ATENÇÃO: EXECUÇÃO BLOQUEADA POR FALHA ANTERIOR NA RESTAURAÇÃO")
+		fmt.Fprintf(stderr, "Erro registrado: %s\n", estado.Erro)
+		fmt.Fprintln(stderr, "Esta etapa NÃO é retomável automaticamente. O esquema backup_anterior foi mantido.")
+		fmt.Fprintf(stderr, "Próximo passo: confira o estado de raw.* e control.*, restaure manualmente de backup_anterior ou de %s/backup-antes.dump, e só então inicie um novo preparar.\n", pasta)
+		fmt.Fprintln(stderr, "============================================================")
+		return 1
+	}
 
 	cfg := sink.PostgresConfigFromEnv()
 	if strings.TrimSpace(*destinoDB) != "" {
@@ -780,8 +789,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		}
 		pgDestino, err := sink.NewPostgresSink(ctx, cfg)
 		if err != nil {
-			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
-			fmt.Fprintf(stderr, "ERRO ao abrir sink de destino: %v\n", err)
+			reverterAntesDaTroca(ctx, conn, pasta, &estado, stderr, "abrir sink de destino", err)
 			return 1
 		}
 		defer pgDestino.Close(ctx)
@@ -820,11 +828,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 			return nil
 		}()
 		if gravarErr != nil {
-			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
-			_ = mensal.DescartarEsquemasNovos(ctx, conn)
-			estado.Erro = gravarErr.Error()
-			_ = mensal.SalvarEstado(pasta, estado)
-			fmt.Fprintf(stderr, "ERRO na gravação (tabelas brutas restauradas): %v\n", gravarErr)
+			reverterAntesDaTroca(ctx, conn, pasta, &estado, stderr, "gravação", gravarErr)
 			return 1
 		}
 		estado.Etapa = "gravado"
@@ -845,12 +849,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 			cmpErr = mensal.CompararTotaisComResumo(ctx, conn, "marts_novo", manifesto)
 		}
 		if falhou := primeiroErro(runErr, testErr, cmpErr); falhou != nil {
-			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
-			_ = mensal.DescartarEsquemasNovos(ctx, conn)
-			estado.Etapa = "backup" // permite retomar após corrigir sem refazer o backup
-			estado.Erro = falhou.Error()
-			_ = mensal.SalvarEstado(pasta, estado)
-			fmt.Fprintf(stderr, "ERRO antes da troca (tabelas brutas restauradas e *_novo descartados; site intacto): %v\n", falhou)
+			reverterAntesDaTroca(ctx, conn, pasta, &estado, stderr, "dbt/comparação antes da troca", falhou)
 			return 1
 		}
 		estado.Etapa = "dbt_ok"
@@ -863,12 +862,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		fmt.Fprintln(stdout, "[4/5] Executando troca atômica dos esquemas...")
 		tTroca := time.Now()
 		if err := mensal.TrocarEsquemas(ctx, conn, manifesto.ExecucaoID, *papelLeitura, *lockTimeout); err != nil {
-			_, _ = mensal.RestaurarTabelasBrutas(ctx, conn)
-			_ = mensal.DescartarEsquemasNovos(ctx, conn)
-			estado.Etapa = "backup"
-			estado.Erro = err.Error()
-			_ = mensal.SalvarEstado(pasta, estado)
-			fmt.Fprintf(stderr, "ERRO na troca de esquemas (tabelas brutas restauradas; site intacto): %v\n", err)
+			reverterAntesDaTroca(ctx, conn, pasta, &estado, stderr, "troca de esquemas", err)
 			return 1
 		}
 		estado.Etapa = "trocado"
@@ -1217,6 +1211,32 @@ func primeiroErro(errs ...error) error {
 		}
 	}
 	return nil
+}
+
+// reverterAntesDaTroca tenta restaurar raw.* e control.* a partir de backup_anterior
+// após uma falha antes da troca. Se a restauração falhar, destaca o erro, mantém
+// backup_anterior intacto, orienta o próximo passo e marca a etapa como não retomável.
+func reverterAntesDaTroca(ctx context.Context, conn *pgx.Conn, pasta string, estado *mensal.EstadoExecucao, stderr io.Writer, motivo string, errOrig error) {
+	_, errRest := mensal.RestaurarTabelasBrutas(ctx, conn)
+	_ = mensal.DescartarEsquemasNovos(ctx, conn)
+	if errRest != nil {
+		estado.Etapa = "falha_restauracao"
+		estado.Erro = fmt.Sprintf("erro em %s: %v | FALHA AO RESTAURAR TABELAS BRUTAS: %v", motivo, errOrig, errRest)
+		_ = mensal.SalvarEstado(pasta, *estado)
+		fmt.Fprintln(stderr, "============================================================")
+		fmt.Fprintln(stderr, "ATENÇÃO: FALHA AO RESTAURAR TABELAS BRUTAS APÓS ERRO!")
+		fmt.Fprintf(stderr, "Erro original (%s): %v\n", motivo, errOrig)
+		fmt.Fprintf(stderr, "Erro na restauração: %v\n", errRest)
+		fmt.Fprintln(stderr, "O esquema backup_anterior foi mantido e esta etapa NÃO foi marcada como retomável.")
+		fmt.Fprintln(stderr, "Os esquemas ativos do site não foram trocados, mas raw.* e control.* podem estar parciais.")
+		fmt.Fprintf(stderr, "Próximo passo: restaure raw.* e control.* manualmente a partir de backup_anterior ou do arquivo %s/backup-antes.dump antes de rodar qualquer nova atualização.\n", pasta)
+		fmt.Fprintln(stderr, "============================================================")
+		return
+	}
+	estado.Etapa = "backup"
+	estado.Erro = errOrig.Error()
+	_ = mensal.SalvarEstado(pasta, *estado)
+	fmt.Fprintf(stderr, "ERRO em %s (tabelas brutas restauradas e *_novo descartados; site intacto): %v\n", motivo, errOrig)
 }
 
 func carregarEstadoPasta(pasta string) (mensal.EstadoExecucao, error) {
