@@ -35,6 +35,8 @@ inner join {{ ref('mart_contrato') }} as contratos
     and fichas.nu_contrato = contratos.nu_contrato
 where
     fichas.tipo = 'assinatura'
+    and fichas.alteracoes is not null
+    and fichas.conta is distinct from 'documento'
     and conferencia.tipo = 'assinatura'
     and conferencia.vl_conta = fichas.vl_assinatura
 

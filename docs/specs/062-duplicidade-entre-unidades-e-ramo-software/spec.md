@@ -34,8 +34,11 @@ publicaram quase todos os pagamentos sem número de contrato.
 
 ### Parte A — Mesmo contrato em duas unidades
 - R1: THE SYSTEM SHALL manter uma lista versionada (`stg_unidades_sucessoras`) de pares de unidades
-  gestoras que transferiram contratos, com origem, destino, período e prova (ao menos 3 contratos iguais
-  ou lei/decreto estadual), cobrindo também obras do SICOP e cadeias de três ou mais unidades.
+  gestoras que transferiram contratos, com origem, destino, período e prova (lei oficial conferida na
+  fonte com artigo e endereço, ou ao menos 3 contratos em comum entre as duas unidades), cobrindo também
+  obras do SICOP e cadeias de três ou mais unidades. Pares conferidos um a um sem regra geral (como
+  `520087/2026CT001965` como saldo de `520001/2024CT000746`) entram explicitamente em
+  `int_contratos_mudanca_unidade`.
 - R2: THE SYSTEM SHALL ligar em modelo próprio (`int_contratos_mudanca_unidade`), sem alterar a garantia
   de unidade única de `int_contratos_grupo`, registros de um par da lista quando todas estas condições
   forem verdadeiras:
@@ -58,18 +61,26 @@ publicaram quase todos os pagamentos sem número de contrato.
 - R7: Nenhum registro é apagado; a busca continua encontrando ambos.
 
 ### Parte B — Ramo de software (código 184)
-- R8: Para o código `184`, THE SYSTEM SHALL ler o objeto completo antes de decidir por resumo genérico,
-  reconhecer manutenção corretiva/adaptativa/evolutiva/preventiva e software como serviço (SaaS), manter
-  "Equipamentos e outros serviços de TI" apenas quando houver equipamento, infraestrutura, rede ou
-  conectividade explícitos, e manter "Saúde e medicamentos" apenas para o plano SC Saúde.
-- R9: `2021CT001654` SHALL ir para "Manutenção e suporte de software". O total do site não muda por causa
-  desta parte.
+- R8: Para o código `184`, THE SYSTEM SHALL ler o objeto completo antes de decidir por resumo genérico e
+  reclassificar para software apenas quando o objeto indicar com clareza desenvolvimento, manutenção ou
+  suporte de software/sistema, licença/assinatura/SaaS ou antivírus. Objetos genéricos permanecem no ramo
+  anterior (sem usar "Desenvolvimento de software" como padrão). Equipamentos, infraestrutura, garantia de
+  servidor/firewall, site de contingência, telefonia IP, rede, VPN, link de dados, backbone, certificado
+  digital, torno e cromatografia não vão para software.
+- R9: `2021CT001654` SHALL ir para "Manutenção e suporte de software"; `160097/2024CT000764` SHALL ficar
+  em "Equipamentos e outros serviços de TI"; `480091/2023CT005431` SHALL ficar em "Saúde e medicamentos".
+  O total do site não muda por causa desta parte.
 
-### Parte C — Aviso sobre pagamentos sem número de contrato
+### Parte C — Aviso sobre pagamentos sem número de contrato e cadastros tardios
 - R10: Para unidades em lista versionada cujo dado comprove quase todos os pagamentos publicados sem
   número de contrato até determinado ano (`480091` até 2022 e `150001` até 2019), THE SYSTEM SHALL exibir
   aviso neutro na página do órgão (junto do gráfico), na página do contrato assinado até esse ano (junto
   do pago) e na Metodologia, sem ligar pagamentos por texto livre.
+- R10b: Para contratos com cadastro muito posterior à assinatura que passaram nos testes de documento
+  assinado, THE SYSTEM SHALL aplicar o valor e a vigência do documento (`stg_ficha_assinatura` e
+  `stg_conferencia_registro`). Para os demais contratos com sinal concreto e sem documento que resolva,
+  THE SYSTEM SHALL manter o valor publicado e exibir aviso neutro na página do contrato a partir de lista
+  versionada gerada por script, explicando o caso na Metodologia sem citar quantidade.
 
 ### Compatibilidade e qualidade
 - R11: A API publicada antes desta entrega SHALL continuar funcionando com as tabelas novas.

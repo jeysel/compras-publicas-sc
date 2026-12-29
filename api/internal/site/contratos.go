@@ -481,6 +481,9 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 			}
 		}
 		f.AvisoPagamento = avisoPagamentoContrato(codUG, anoAss)
+		if f.Fora == nil {
+			f.AvisoCadastroTardio = avisoCadastroTardio(codUG, f.Numero)
+		}
 		return f, nil
 	})
 	if err != nil {

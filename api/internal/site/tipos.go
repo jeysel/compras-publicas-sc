@@ -242,8 +242,9 @@ type Ficha struct {
 	NovaLei        bool                 `json:"nova_lei" doc:"Bens e serviços pela Lei 14.133, com mais de 13 meses na assinatura"`
 	Conta          *ContaAssinatura     `json:"conta_da_assinatura,omitempty" doc:"Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha"`
 	Alteracoes     *AlteracoesFicha     `json:"alteracoes_da_ficha,omitempty" doc:"Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha"`
-	OrigemUnidade  *OrigemUnidade       `json:"origem_unidade,omitempty" doc:"Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão"`
-	AvisoPagamento string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
+	OrigemUnidade       *OrigemUnidade       `json:"origem_unidade,omitempty" doc:"Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão"`
+	AvisoPagamento      string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
+	AvisoCadastroTardio string               `json:"aviso_cadastro_tardio,omitempty" doc:"Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original"`
 }
 
 type TotalLista struct {

@@ -194,6 +194,7 @@ export function contrato(): void {
       d.origem_unidade && h("p", { class: "observacao" },
         `Este contrato continuou de outra unidade gestora (${d.origem_unidade.orgao}, registro `,
         link(d.origem_unidade.href, d.origem_unidade.numero), ")."),
+      d.aviso_cadastro_tardio && h("p", { class: "observacao" }, d.aviso_cadastro_tardio),
       d.origem_valor === "final" && !semOriginal && naSoma(d) !== null && h("p", { class: "observacao" },
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
       d.leitura && !d.conta_da_assinatura && h("p", { class: "observacao" }, d.leitura.tipo === "assinatura" ? `${publicadoComAlteracoes(d)} ` : `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `,

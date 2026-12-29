@@ -318,6 +318,41 @@ cadeia_2 as (
         and c.cod_unidade_destino_final = p3.cod_unidade_origem
         and c.nu_contrato_destino_final = p3.nu_contrato_origem
 
+),
+
+-- Par conferido um a um (sem regra geral entre 520001 e 520087):
+-- 520087/2026CT001965 é saldo do contrato 031/2024 que já conta inteiro em
+-- 520001/2024CT000746; o registro novo sai da soma e junta execução no antigo.
+pares_conferidos as (
+
+    select
+        novo.cod_unidade_gestora as cod_unidade_origem,
+        novo.cod_gestao as cod_gestao_origem,
+        novo.nu_contrato as nu_contrato_origem,
+        antigo.cod_unidade_gestora as cod_unidade_destino,
+        antigo.cod_gestao as cod_gestao_destino,
+        antigo.nu_contrato as nu_contrato_destino,
+        antigo.cod_unidade_gestora as cod_unidade_destino_final,
+        antigo.nu_contrato as nu_contrato_destino_final,
+        abs(novo.dt_assinatura - antigo.dt_assinatura)::integer as dias_entre_assinaturas,
+        novo.ano_assinatura as ano_origem,
+        antigo.ano_assinatura as ano_destino,
+        novo.vl_assinatura as vl_assinatura_origem,
+        novo.vl_atual as vl_atual_origem,
+        antigo.vl_assinatura as vl_assinatura_destino,
+        'repetido'::text as caso
+    from base as novo
+    inner join base as antigo
+        on novo.cod_unidade_gestora = '520087'
+        and novo.nu_contrato = '2026CT001965'
+        and antigo.cod_unidade_gestora = '520001'
+        and antigo.nu_contrato = '2024CT000746'
+    where
+        novo.fl_entra_na_soma
+        and antigo.fl_entra_na_soma
+
 )
 
 select * from cadeia_2
+union all
+select * from pares_conferidos

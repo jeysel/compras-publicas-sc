@@ -1070,6 +1070,8 @@ export interface components {
             /** @description Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha */
             alteracoes_da_ficha?: components["schemas"]["AlteracoesFicha"];
             assinatura: string;
+            /** @description Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original */
+            aviso_cadastro_tardio?: string;
             /** @description Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato */
             aviso_pagamento?: string;
             /** @description Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão */
@@ -1482,6 +1484,8 @@ export interface components {
             /** @description Do primeiro ano com contrato ao ano em curso, sem pular nenhum */
             assinado_e_pago_por_ano: components["schemas"]["AssinadoPagoAno"][];
             ativo: boolean;
+            /** @description Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original */
+            aviso_cadastro_tardio?: string;
             /** @description Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato */
             aviso_pagamento?: string;
             bens_e_servicos_no_ano: components["schemas"]["BensServicos"];

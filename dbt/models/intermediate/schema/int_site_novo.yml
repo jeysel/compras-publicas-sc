@@ -609,6 +609,10 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "HOSPEDAGEM-E-REFEICAO", sistema_origem: "SIGEF", ds_resumo_original: "Hospedagem e alimentação", ds_objeto_original: "x"}
           - {cod_unidade_gestora: "1", nu_contrato: "GLP", sistema_origem: "SIGEF", ds_resumo_original: "Aquisição de gás liquefeito de petróleo (GLP)", ds_objeto_original: "x"}
           - {cod_unidade_gestora: "1", nu_contrato: "GAS-LABORATORIO", sistema_origem: "SIGEF", ds_resumo_original: "Gases especiais para laboratório", ds_objeto_original: "x"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-BACKBONE", sistema_origem: "SIGEF", ds_resumo_original: "Contratação de links para backbone de dados fornecidos pelo CIASC", ds_objeto_original: "Contratação de links para backbone de dados fornecidos pelo CIASC"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-ANTIVIRUS", sistema_origem: "SIGEF", ds_resumo_original: "Solução corporativa de antivírus", ds_objeto_original: "Solução corporativa de antivírus para microcomputadores"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-MANUT-SOFT", sistema_origem: "SIGEF", ds_resumo_original: "Serviço na área de tecnologia", ds_objeto_original: "Prestação de serviços em manutenção corretiva, adaptativa e evolutiva de sistemas"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-GENERICO-TI", sistema_origem: "SIGEF", ds_resumo_original: "Serviço de tecnologia da informação e comunicação", ds_objeto_original: "Prestação de serviços especializados de tecnologia da informação e comunicação"}
       - input: ref('stg_contratos_classificacao')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "LIMPEZA-E-POSTOS", cod_classificacao: "161"}
@@ -628,6 +632,10 @@ unit_tests:
           - {cod_unidade_gestora: "1", nu_contrato: "HOSPEDAGEM-E-REFEICAO", cod_classificacao: "164"}
           - {cod_unidade_gestora: "1", nu_contrato: "GLP", cod_classificacao: "255"}
           - {cod_unidade_gestora: "1", nu_contrato: "GAS-LABORATORIO", cod_classificacao: "255"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-BACKBONE", cod_classificacao: "184"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-ANTIVIRUS", cod_classificacao: "184"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-MANUT-SOFT", cod_classificacao: "184"}
+          - {cod_unidade_gestora: "1", nu_contrato: "184-GENERICO-TI", cod_classificacao: "184"}
       - input: ref('stg_classificacao_ramo')
         rows:
           - {cod_classificacao: "161", nm_classificacao: "Prestação de Serviços Terceirizados", ramo: "Serviços terceirizados", ramos_do_texto: "Limpeza e higiene|Segurança pública|Saúde e medicamentos|Alimentação|Transporte e logística|Veículos e manutenção|Combustíveis e energia|Manutenção e suporte de software|Desenvolvimento de software|Meio ambiente e recursos hídricos|Agropecuária"}
@@ -655,6 +663,10 @@ unit_tests:
         - {nu_contrato: "HOSPEDAGEM-E-REFEICAO", ramo: "Alimentação", slug_ramo: "alimentacao", origem_ramo: "oficial"}
         - {nu_contrato: "GLP", ramo: "Combustíveis e energia", slug_ramo: "combustiveis-e-energia", origem_ramo: "oficial_e_texto"}
         - {nu_contrato: "GAS-LABORATORIO", ramo: "Saúde e medicamentos", slug_ramo: "saude-e-medicamentos", origem_ramo: "oficial"}
+        - {nu_contrato: "184-BACKBONE", ramo: "Equipamentos e outros serviços de TI", slug_ramo: "equipamentos-e-outros-servicos-de-ti", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "184-ANTIVIRUS", ramo: "Licenças de software", slug_ramo: "licencas-de-software", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "184-MANUT-SOFT", ramo: "Manutenção e suporte de software", slug_ramo: "manutencao-e-suporte-de-software", origem_ramo: "oficial_e_texto"}
+        - {nu_contrato: "184-GENERICO-TI", ramo: "Equipamentos e outros serviços de TI", slug_ramo: "equipamentos-e-outros-servicos-de-ti", origem_ramo: "oficial_e_texto"}
 
   - name: int_contratos_vigencia_ano_casos
     description: >
@@ -730,6 +742,9 @@ unit_tests:
           # 7. Anos diferentes (2021-12-28 vs 2022-01-05)
           - {cod_unidade_gestora: "U1", cod_gestao: "1", nu_contrato: "2021CT000007", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "77777777", dt_assinatura: "2021-12-28", ano_assinatura: 2021, dt_inicio: "2021-12-28", dt_fim: "2022-12-27", ds_situacao: "Vencido", vl_original: 1000, vl_atual: 1000, nu_documento_legal: "007/2021", nu_processo: "P7", nu_edital: "E7", ds_resumo: "Serviço G", ds_objeto: "Serviço G"}
           - {cod_unidade_gestora: "U2", cod_gestao: "1", nu_contrato: "2022CT000007", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "77777777", dt_assinatura: "2022-01-05", ano_assinatura: 2022, dt_inicio: "2022-01-05", dt_fim: "2023-01-04", ds_situacao: "Em Execução", vl_original: 1000, vl_atual: 1000, nu_documento_legal: "007/2021", nu_processo: "P7", nu_edital: "E7", ds_resumo: "Serviço G", ds_objeto: "Serviço G"}
+          # 8. Par conferido um a um (520087/2026CT001965 -> 520001/2024CT000746): novo sai da soma
+          - {cod_unidade_gestora: "520001", cod_gestao: "1", nu_contrato: "2024CT000746", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "19877285", dt_assinatura: "2024-06-01", ano_assinatura: 2024, dt_inicio: "2024-06-01", dt_fim: "2028-06-01", ds_situacao: "Em Execução Especial", vl_original: 60838147.02, vl_atual: 61441827.92, nu_documento_legal: "000031/2024", nu_processo: "P8", nu_edital: "E8", ds_resumo: "Serviço H", ds_objeto: "Serviço H"}
+          - {cod_unidade_gestora: "520087", cod_gestao: "52087", nu_contrato: "2026CT001965", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "19877285", dt_assinatura: "2024-05-13", ano_assinatura: 2024, dt_inicio: "2026-04-01", dt_fim: "2028-07-31", ds_situacao: "Em Execução Especial", vl_original: 34868848.54, vl_atual: 47822161.05, nu_documento_legal: "000031/2024", nu_processo: "P8", nu_edital: "E8", ds_resumo: "Serviço H", ds_objeto: "Serviço H"}
     expect:
       rows:
         - {cod_unidade_origem: "U1", nu_contrato_origem: "2021CT000001", cod_unidade_destino_final: "U2", nu_contrato_destino_final: "2022CT000001", caso: "repetido"}
@@ -739,3 +754,4 @@ unit_tests:
         - {cod_unidade_origem: "U1", nu_contrato_origem: "2020CT000005", cod_unidade_destino_final: "U3", nu_contrato_destino_final: "2022CT000005", caso: "repetido"}
         - {cod_unidade_origem: "U2", nu_contrato_origem: "2021CT000005", cod_unidade_destino_final: "U3", nu_contrato_destino_final: "2022CT000005", caso: "repetido"}
         - {cod_unidade_origem: "U1", nu_contrato_origem: "2021CT000007", cod_unidade_destino_final: "U2", nu_contrato_destino_final: "2022CT000007", caso: "anos_diferentes"}
+        - {cod_unidade_origem: "520087", nu_contrato_origem: "2026CT001965", cod_unidade_destino_final: "520001", nu_contrato_destino_final: "2024CT000746", caso: "repetido"}

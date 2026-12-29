@@ -18,6 +18,7 @@
     'digitador(?:es|as?)?|digitacao', 'apoio administrativo|(?:auxiliar|assistente)(?:es|s)? administrativos?',
 ] -%}
 {%- set sistema = '(?:sistemas?|softwares?|sotwares?|aplicativos?)' -%}
+{%- set bloqueio_184 = '(?:equipamentos?|hardwares?|site de contingencia|garantia (?:para|de|do|da)? ?(?:o )?servidores?|firewalls?|telefonia|voip|redes?|vpn|links?(?: de dados)?|backbones?|conectividade|fibras? (?:otica|optica)s?|govlink|certificados? digitai?s?|tornos?|cromatograf|notebooks?|computador(?:es)?|impressoras?|data ?center|storages?|switch(?:e?s)?|cabeamento|video ?conferencia|nobreaks?|climatizacao)' -%}
 case
     when
         {{ codigo }} = '161' and {{ texto }} ~ '\m(?:limpeza|serventes?)\M'
@@ -55,35 +56,32 @@ case
         then 'Combustíveis e energia'
     when
         {{ codigo }} = '184'
-        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
-        and {{ texto }} ~ '\m(?:plano de saude|sc saude|rede credenciada|segurados|beneficiarios)\M'
-        and {{ texto }} !~ '\m(?:sustentacao|manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva)|suporte tecnico|evolucao)\M'
-        then 'Saúde e medicamentos'
-    when
-        {{ codigo }} = '184'
-        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
-        and {{ texto }} ~ '\m(?:conectividade|fibras? (?:otica|optica)s?|govlink)\M'
-        then 'Equipamentos e outros serviços de TI'
-    when
-        {{ codigo }} = '184'
-        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
-        and {{ texto }} ~ '\m(?:saas|soft a service|software as a service|licencas?|licenciamentos?|subscric(?:ao|oes)|assinaturas?|cessao(?: do)? direito de uso)\M'
+        and {{ texto }} ~ '\mantivirus\M'
+        and {{ texto }} !~ '\m(?:equipamentos?|hardwares?|firewalls?)\M'
         then 'Licenças de software'
     when
         {{ codigo }} = '184'
+        and {{ texto }} !~ '\m{{ bloqueio_184 }}\M'
         and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
-        and {{ texto }} ~ '\m(?:manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva|preventiva)|sustentacao|suporte tecnico|suporte ao usuario|operacao assistida|evolucao(?: de)? (?:sistemas?|softwares?))\M'
+        and (
+            {{ texto }} ~ '\m(?:saas|soft a service|software as a service)\M'
+            or {{ texto }} ~ '\m(?:licencas?|licenciamentos?|subscric(?:ao|oes)|assinaturas?|cessao(?: do)? direito de uso)(?: [a-z0-9]+){0,6} (?:softwares?|sistemas?|aplicativos?|plataformas?|ferramentas? forenses?)\M'
+            or {{ texto }} ~ '\mferramentas? forenses?\M'
+        )
+        then 'Licenças de software'
+    when
+        {{ codigo }} = '184'
+        and {{ texto }} !~ '\m{{ bloqueio_184 }}\M'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m{{ sistema }}\M'
+        and {{ texto }} ~ '\m(?:manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva)|sustentacao|suporte tecnico|operacao assistida|evolucao)\M'
         then 'Manutenção e suporte de software'
     when
         {{ codigo }} = '184'
+        and {{ texto }} !~ '\m{{ bloqueio_184 }}\M'
         and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
-        and {{ texto }} ~ '\m(?:fabrica de softwares?|desenvolvimento de (?:sistemas?|softwares?|aplicativos?|soluc)|criacao de (?:sistemas?|softwares?|aplicativos?|portal|site)|implantacao de (?:sistemas?|softwares?))\M'
+        and {{ texto }} ~ '\m(?:fabrica de softwares?|(?:desenvolvimento|criacao) de (?:softwares?|sistemas?|aplicativos?))\M'
         then 'Desenvolvimento de software'
-    when
-        {{ codigo }} = '184'
-        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
-        and {{ texto }} ~ '\m(?:hardwares?|notebooks?|computador(?:es)?|impressoras?|data ?center|storage|switch(?:e?s)?|cabeamento|telefonia|video ?conferencia|servidores de|virtualizacao|nobreaks?|link de dados)\M'
-        then 'Equipamentos e outros serviços de TI'
     when
         {{ codigo }} in ('1', '161', '167', '174', '186', '214')
         and {{ ramo_do_texto }} not in ('Licenças de software', 'Manutenção e suporte de software')
