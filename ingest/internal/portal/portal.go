@@ -8,11 +8,14 @@ package portal
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
+	"os"
 	"regexp"
 	"time"
 )
@@ -105,6 +108,110 @@ func (c Cliente) pedir(ctx context.Context, endereco string) (corpo []byte, repe
 		return nil, false, fmt.Errorf("a resposta não é JSON: %w", ErrParar)
 	}
 	return corpo, false, nil
+}
+
+// Arquivo baixa um CSV ou arquivo binário para destPath de forma atômica,
+// aplicando as mesmas regras de pausa, parada imediata (401/403/429/444/CAPTCHA)
+// e até 3 tentativas para 5xx e falha de rede (spec 057, R13).
+func (c Cliente) Arquivo(ctx context.Context, endereco, destPath string, log *slog.Logger) (string, int64, error) {
+	var ultimo error
+	for tentativa := 1; tentativa <= TentativasPorPedido; tentativa++ {
+		if tentativa > 1 {
+			if err := esperar(ctx, c.Pausa*time.Duration(5*(tentativa-1))); err != nil {
+				return "", 0, err
+			}
+		}
+		hashHex, tamanho, repetir, err := c.pedirArquivo(ctx, endereco, destPath)
+		if errEspera := esperar(ctx, c.Pausa); errEspera != nil {
+			return "", 0, errEspera
+		}
+		if err == nil {
+			return hashHex, tamanho, nil
+		}
+		if !repetir {
+			return "", 0, err
+		}
+		ultimo = err
+		if log != nil {
+			log.Warn("download falhou", "tentativa", tentativa, "erro", err)
+		}
+	}
+	return "", 0, ultimo
+}
+
+func (c Cliente) pedirArquivo(ctx context.Context, endereco, destPath string) (hashHex string, tamanho int64, repetir bool, err error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endereco, nil)
+	if err != nil {
+		return "", 0, false, errors.New("endereço inválido")
+	}
+	req.Header.Set("User-Agent", c.Agente)
+	req.Header.Set("Accept", "text/csv,application/octet-stream,*/*")
+
+	cliente := *c.HTTP
+	cliente.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := cliente.Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return "", 0, false, ctx.Err()
+		}
+		return "", 0, true, errors.New("sem resposta da fonte")
+	}
+	defer resp.Body.Close()
+
+	switch s := resp.StatusCode; {
+	case s >= 500:
+		inicio, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		if verificaHumano.Match(inicio) {
+			return "", 0, false, fmt.Errorf("HTTP %d: %w", s, ErrParar)
+		}
+		return "", 0, true, fmt.Errorf("HTTP %d", s)
+	case s != http.StatusOK:
+		return "", 0, false, fmt.Errorf("HTTP %d: %w", s, ErrParar)
+	}
+
+	// Lê os primeiros bytes para detectar página de verificação humana retornada com HTTP 200.
+	amostra := make([]byte, 4096)
+	nAmostra, readErr := io.ReadFull(resp.Body, amostra)
+	if readErr != nil && !errors.Is(readErr, io.EOF) && !errors.Is(readErr, io.ErrUnexpectedEOF) {
+		return "", 0, true, errors.New("resposta interrompida")
+	}
+	amostra = amostra[:nAmostra]
+	if verificaHumano.Match(amostra) {
+		return "", 0, false, fmt.Errorf("verificação humana detectada: %w", ErrParar)
+	}
+
+	tmpPath := destPath + ".tmp"
+	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return "", 0, false, fmt.Errorf("erro ao criar arquivo temporário: %w", err)
+	}
+	h := sha256.New()
+	mw := io.MultiWriter(f, h)
+
+	n1, err := mw.Write(amostra)
+	if err != nil {
+		f.Close()
+		os.Remove(tmpPath)
+		return "", 0, false, fmt.Errorf("erro ao gravar arquivo: %w", err)
+	}
+	n2, err := io.Copy(mw, resp.Body)
+	if err != nil {
+		f.Close()
+		os.Remove(tmpPath)
+		if ctx.Err() != nil {
+			return "", 0, false, ctx.Err()
+		}
+		return "", 0, true, errors.New("resposta interrompida")
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(tmpPath)
+		return "", 0, false, fmt.Errorf("erro ao fechar arquivo: %w", err)
+	}
+	if err := os.Rename(tmpPath, destPath); err != nil {
+		os.Remove(tmpPath)
+		return "", 0, false, fmt.Errorf("erro ao mover arquivo baixado: %w", err)
+	}
+	return hex.EncodeToString(h.Sum(nil)), int64(n1) + n2, false, nil
 }
 
 func esperar(ctx context.Context, d time.Duration) error {

@@ -132,6 +132,7 @@ contratos as (
         valor.nu_contrato_seguinte,
         coalesce(conferencia.tipo = 'em_dobro', false) as fl_em_dobro,
         case when conferencia.tipo <> 'final' then conferencia.vl_original_mantido end as vl_assinatura_conferido,
+        mantido.vl_original_mantido as vl_original_mantido_carga,
         case when conferencia.tipo = 'em_dobro' then conferencia.nu_contrato_relacionado end as nu_contrato_principal,
         coalesce(conferencia.tipo = 'alteracao_unica', false) as fl_alteracao_unica,
         coalesce(conferencia.tipo in ('original_sem_final', 'assinatura_sem_final'), false) as fl_sem_final,
@@ -195,6 +196,10 @@ contratos as (
         and stg.cod_gestao is not distinct from ficha.cod_gestao
         and stg.nu_contrato = ficha.nu_contrato
         and ficha.tipo <> 'alteracoes'
+    left join {{ ref('stg_valor_original_mantido') }} as mantido
+        on stg.cod_unidade_gestora = mantido.cod_unidade_gestora
+        and stg.cod_gestao is not distinct from mantido.cod_gestao
+        and stg.nu_contrato = mantido.nu_contrato
 
 ),
 
@@ -352,7 +357,10 @@ select
     -- Marcações
     contratos.tipo_instrumento <> 'ata' and contratos.motivo_fora is null as fl_conta_no_total,
     contratos.motivo_fora,
-    contratos.dt_assinatura > corte.dt_corte as fl_depois_do_corte,
+    case
+        when contratos.sistema_origem = 'SICOP' then contratos.dt_assinatura > corte.dt_carga_sicop
+        else contratos.dt_assinatura > corte.dt_carga_sigef
+    end as fl_depois_do_corte,
     contratos.fl_inativo,
     contratos.fl_repetido_outro_sistema,
     contratos.cod_unidade_gestora_sicop as cod_unidade_gestora_outro_sistema,
@@ -384,7 +392,12 @@ select
     contratos.fl_prorrogado,
     case
         when contratos.tipo_instrumento <> 'ata'
-            then coalesce(contratos.vl_cadeia, contratos.vl_assinatura_conferido, contratos.vl_original)
+            then coalesce(
+                contratos.vl_cadeia,
+                contratos.vl_assinatura_conferido,
+                contratos.vl_original_mantido_carga,
+                contratos.vl_original
+            )
     end as vl_assinatura,
 
     -- Mudança de unidade gestora (spec 062)

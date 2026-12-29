@@ -35,13 +35,35 @@ export function manchete(h: Home): string {
   return `O Estado contratou ${reaisPorExtenso(h.total.valor)}${c === "" ? "" : `, ${c}`}`;
 }
 
-export function periodoPorExtenso(corte: { ano: number; data: string }): string {
+export function periodoPorExtenso(corte: { ano: number; data: string; sigef?: string; sicop?: string }): string {
+  if (corte.sigef && corte.sicop && corte.sigef !== corte.sicop) {
+    const anoSigef = Number(corte.sigef.slice(0, 4));
+    const anoSicop = Number(corte.sicop.slice(0, 4));
+    if (anoSigef === corte.ano && anoSicop === corte.ano) {
+      return `bens e serviços até ${diaMes(corte.sigef)} e obras até ${diaMes(corte.sicop)} de ${corte.ano}`;
+    }
+    return `bens e serviços até ${data(corte.sigef)} e obras até ${data(corte.sicop)}`;
+  }
   return `1º de janeiro a ${diaMes(corte.data)} de ${corte.ano}`;
 }
 
 /** Pergunta que leva à explicação do corte; vazia quando os dois sistemas têm a mesma data. */
 export function perguntaDoCorte(corte: Pick<Corte, "data" | "sigef" | "sicop">): string {
-  return corte.sigef === "" || corte.sicop === "" || corte.sigef === corte.sicop ? "" : `Por que até ${diaMes(corte.data)}?`;
+  return corte.sigef === "" || corte.sicop === "" || corte.sigef === corte.sicop ? "" : "Por que duas datas?";
+}
+
+/** Aviso quando apenas um sistema tem dados no ano exibido (virada de ano R50/R51). */
+export function avisoSistemaFaltando(corte: Pick<Corte, "ano" | "sigef" | "sicop" | "sistema_sem_ano">, anoExibido?: number): string {
+  const ano = anoExibido ?? corte.ano;
+  const anoSigef = corte.sigef ? Number(corte.sigef.slice(0, 4)) : 0;
+  const anoSicop = corte.sicop ? Number(corte.sicop.slice(0, 4)) : 0;
+  if ((corte.sistema_sem_ano === "obras" && ano === corte.ano) || (anoSicop > 0 && anoSicop < ano)) {
+    return `Obras (SICOP) ainda não têm dados de ${ano}; os números abaixo incluem apenas bens e serviços (SIGEF).`;
+  }
+  if ((corte.sistema_sem_ano === "bens_e_servicos" && ano === corte.ano) || (anoSigef > 0 && anoSigef < ano)) {
+    return `Bens e serviços (SIGEF) ainda não têm dados de ${ano}; os números abaixo incluem apenas obras (SICOP).`;
+  }
+  return "";
 }
 
 /** Quando os destaques foram conferidos; com datas diferentes, diz a mais recente. */

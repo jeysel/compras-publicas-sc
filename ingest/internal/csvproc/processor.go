@@ -40,8 +40,14 @@ func ReadTextDecoded(path string, encoding string) (string, error) {
 			return "", fmt.Errorf("erro ao decodificar %s como %s: %w", path, encoding, err)
 		}
 		text = string(decoded)
+	case "windows-1252", "cp1252", "win1252":
+		decoded, err := charmap.Windows1252.NewDecoder().Bytes(raw)
+		if err != nil {
+			return "", fmt.Errorf("erro ao decodificar %s como %s: %w", path, encoding, err)
+		}
+		text = string(decoded)
 	default:
-		return "", fmt.Errorf("encoding não suportado: %q (use utf-8 ou iso-8859-1)", encoding)
+		return "", fmt.Errorf("encoding não suportado: %q (use utf-8, windows-1252 ou iso-8859-1)", encoding)
 	}
 
 	text = strings.TrimPrefix(text, utf8BOM)

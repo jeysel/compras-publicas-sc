@@ -43,6 +43,22 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runGerarAssinatura(args[1:], stdout, stderr)
 	case "carregar-documentos":
 		return runCarregarDocumentos(args[1:], stdout, stderr, logger)
+	case "preparar":
+		return runPreparar(args[1:], stdin, stdout, stderr, logger)
+	case "aplicar":
+		return runAplicar(args[1:], stdin, stdout, stderr, logger)
+	case "atualizar-mensal":
+		return runAtualizarMensal(args[1:], stdin, stdout, stderr, logger)
+	case "desfazer":
+		return runDesfazer(args[1:], stdin, stdout, stderr)
+	case "registrar-conferencia":
+		return runRegistrarConferencia(args[1:], stdout, stderr)
+	case "decidir-unidade":
+		return runDecidirUnidade(args[1:], stdout, stderr)
+	case "inicializar-acervo":
+		return runInicializarAcervo(args[1:], stdout, stderr)
+	case "limpar-execucoes":
+		return runLimparExecucoes(args[1:], stdin, stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "subcomando desconhecido: %q\n\n", args[0])
 		printUsage(stderr)
@@ -74,6 +90,30 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  gerar-assinatura --fichas <jsonl> --base <csv> [--documentos <csv>] --modelo <sql> --relatorio <csv>")
 	fmt.Fprintln(w, "      Calcula o valor na assinatura e grava o modelo do dbt (spec 058).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  preparar --raiz <pasta> --copia-db <banco> --dbt-cmd <cmd> [--csv <arquivo>] [--base <url>] [--classificar] [--ler-fichas] [--docs-manifesto <json>]")
+	fmt.Fprintln(w, "      Prepara a atualização mensal em cópia local, roda o dbt e monta o resumo real sem tocar na origem (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  aplicar --raiz <pasta> --pasta <pasta-execucao> [--destino-db <banco>] [--producao] --dbt-cmd <cmd> [--site-url <url>]")
+	fmt.Fprintln(w, "      Aplica uma execução preparada após confirmação \"sim\": backup, gravação, dbt *_novo, troca atômica e conferência (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  atualizar-mensal --raiz <pasta> --copia-db <banco> --dbt-cmd <cmd> [--csv <arquivo>] [--base <url>] [--so-resumo]")
+	fmt.Fprintln(w, "      Executa preparar e aplicar em sequência (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  desfazer [--destino-db <banco>] [--acervo <pasta>] [--papel-leitura <role>]")
+	fmt.Fprintln(w, "      Reverte a última atualização mensal inteira em uma única transação: esquemas, tabelas brutas, datas e acervo (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  registrar-conferencia --tipo <tipo> [--ug <ug> --gestao <g> --contrato <num>] [--chave <chave>] [--valor <vl>] --texto <txt> --fonte <fonte> [--url <url>]")
+	fmt.Fprintln(w, "      Registra uma conferência aceita ou destaque sem mudança de código (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  decidir-unidade --origem <ug> --destino <ug> --decisao sim|nao|depois [--contratos N] [--periodo <p>] [--prova <txt>]")
+	fmt.Fprintln(w, "      Guarda a decisão sobre um par candidato de unidades sucessoras (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  inicializar-acervo --raiz <pasta> --origem <pasta>")
+	fmt.Fprintln(w, "      Copia os arquivos iniciais para <raiz>/acervo conferindo SHA-256 e mantendo os originais (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  limpar-execucoes --raiz <pasta>")
+	fmt.Fprintln(w, "      Lista execuções concluídas além das duas últimas e apaga somente após confirmação \"sim\" (spec 057).")
 }
 
 func runGenSeed(args []string, stdout, stderr io.Writer, logger *slog.Logger) int {

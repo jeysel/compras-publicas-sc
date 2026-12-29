@@ -4,7 +4,23 @@
 -- Fonte: raw.contratos (Transparência SC — 2016 a 2026)
 -- ─────────────────────────────────────────────────────────────────────────────
  
-with com_acentos as (
+with brutos_unicos as (
+
+    -- Se o mesmo (unidade gestora, número) chegar com outra gestão (spec 057, R35),
+    -- raw.contratos preserva os dois registros e o resumo lista o caso para decisão;
+    -- no site, mantém-se o registro anterior (menor dtinclusao/cdgestao) para não
+    -- alterar o contrato existente nem quebrar o índice único de mart_contrato.
+    select distinct on (cdunidadegestora, nucontrato) *
+    from {{ source('raw', 'contratos') }}
+    order by
+        cdunidadegestora asc,
+        nucontrato asc,
+        cast(dtinclusao as date) asc nulls last,
+        cdgestao asc nulls last
+
+),
+
+com_acentos as (
 
     select
         contratos.*,
@@ -13,7 +29,7 @@ with com_acentos as (
         {{ corrigir_acentos('contratos.objeto') }} as objeto_com_acento,
         {{ corrigir_acentos('contratos.resumo') }} as resumo_com_acento,
         {{ corrigir_acentos('contratos.nmlocalexecucao') }} as local_execucao_corrigido
-    from {{ source('raw', 'contratos') }} as contratos
+    from brutos_unicos as contratos
     left join {{ ref('stg_codigo_pessoa_fisica') }} as pessoa_fisica
         on contratos.idcontratado = pessoa_fisica.id_origem
 

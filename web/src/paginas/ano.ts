@@ -2,7 +2,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { contar, data, diaMes, numero, reais } from "../formato.ts";
-import { avisoDasObras, comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
+import { avisoDasObras, avisoSistemaFaltando, comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { secaoFormas } from "../partes/formas.ts";
 import { quadro } from "../partes/tabela.ts";
@@ -21,11 +21,15 @@ function secaoComparacao(d: AnoResumo): Filho {
     const p: Periodo = { contratos: 0, contratos_anterior: 0, valor: agora, valor_anterior: antes };
     return [h("span", {}, nome, rumo(p) !== "sem-base" && h("span", { class: "sub" }, comparacao(p, d.ano))), reais(agora), ...(comAnterior ? [reais(antes)] : [])];
   };
+  const duasDatas = d.corte.sigef !== "" && d.corte.sicop !== "" && d.corte.sigef !== d.corte.sicop;
+  const legenda = parcial && comAnterior
+    ? (duasDatas ? `No mesmo período de cada sistema (${periodoPorExtenso(d.corte)})` : `De 1º de janeiro a ${diaMes(d.corte.data)} de cada ano`)
+    : "Valor na assinatura";
   return h("section", { class: "bloco-pagina" },
     h("h2", {}, comAnterior ? `Assinado em ${d.ano} e em ${d.ano - 1}` : `Assinado em ${d.ano}`),
     h("p", { class: "nota" }, `Um contrato assinado por 5 anos tem valor para 5 anos. O equivalente a 12 meses permite comparar contratos de prazos diferentes. ${CONTA_DO_SITE} `,
       link("/metodologia#equivalente", "Como calculamos")),
-    quadro(parcial && comAnterior ? `De 1º de janeiro a ${diaMes(d.corte.data)} de cada ano` : "Valor na assinatura", ["Valor", String(d.ano), ...(comAnterior ? [String(d.ano - 1)] : [])], [
+    quadro(legenda, ["Valor", String(d.ano), ...(comAnterior ? [String(d.ano - 1)] : [])], [
       linha("Total assinado", c.total, c.total_anterior),
       linha("Bens e serviços, sem o ramo de obras", b.valor_na_assinatura, c.bens_e_servicos_anterior),
       linha("Os mesmos, no equivalente a 12 meses", b.equivalente_12_meses, c.equivalente_12_meses_anterior)]),
@@ -63,7 +67,9 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
   const grande = (rotulo: string, valor: string, nota: string): HTMLElement => h("div", {}, h("dt", {}, rotulo), h("dd", {}, valor, h("small", {}, nota)));
   const forte = (g: string, s: string): Filho => (g === "total" ? h("strong", {}, s) : s);
   const aviso = avisoDasObras(d);
+  const avisoSistema = avisoSistemaFaltando(d.corte, d.ano);
   trocar(corpo,
+    avisoSistema !== "" && h("p", { class: "observacao" }, avisoSistema),
     h("dl", { class: "numeros" },
       grande("Contratado", reais(total.contratado), `${contar(total.contratos, "contrato", "contratos")}, pelo valor na assinatura`),
       temPago && grande(`Pago até ${data(ate)}`, reais(total.pago ?? 0), `Nos mesmos contratos. ${numero(total.com_pagamento ?? 0)} têm pagamento encontrado`),

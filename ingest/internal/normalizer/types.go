@@ -66,7 +66,7 @@ var ExpectedColumns = []string{
 	"diasatuais",
 }
 
-var KeyColumns = []string{"cdunidadegestora", "nucontrato"}
+var KeyColumns = []string{"cdunidadegestora", "cdgestao", "nucontrato"}
 
 var NumericColumns = map[string]bool{
 	"vloriginal":     true,
@@ -105,10 +105,11 @@ var timestampLayouts = []string{
 
 // ParseStats resume o resultado da leitura e deduplicação do CSV para upsert.
 type ParseStats struct {
-	TotalLidas           int
-	Reparadas            int
+	TotalLidas            int
+	Reparadas             int
 	DuplicadasDescartadas int
-	Prontas              int
+	Prontas               int
+	ColunasExtras         []string
 }
 
 // Row representa uma linha normalizada pronta para pgx.CopyFrom (51 valores tipados).
@@ -123,7 +124,7 @@ func ParseNumeric(raw, col string, lineNum int) (pgtype.Numeric, error) {
 	normalized := strings.ReplaceAll(text, ",", ".")
 	var num pgtype.Numeric
 	if err := num.Scan(normalized); err != nil || !num.Valid || num.NaN || num.InfinityModifier != pgtype.Finite {
-		return pgtype.Numeric{}, fmt.Errorf("linha %d, coluna %q: valor numérico inválido: %q", lineNum, col, raw)
+		return pgtype.Numeric{}, fmt.Errorf("linha %d, coluna %q: valor numérico inválido", lineNum, col)
 	}
 	return num, nil
 }
@@ -136,7 +137,7 @@ func ParseInteger(raw, col string, lineNum int) (*int64, error) {
 	}
 	v, err := strconv.ParseInt(text, 10, 64)
 	if err != nil {
-		return nil, fmt.Errorf("linha %d, coluna %q: valor inteiro inválido: %q", lineNum, col, raw)
+		return nil, fmt.Errorf("linha %d, coluna %q: valor inteiro inválido", lineNum, col)
 	}
 	return &v, nil
 }
@@ -152,7 +153,7 @@ func ParseTimestamp(raw, col string, lineNum int) (*time.Time, error) {
 			return &t, nil
 		}
 	}
-	return nil, fmt.Errorf("linha %d, coluna %q: data/timestamp inválido: %q", lineNum, col, raw)
+	return nil, fmt.Errorf("linha %d, coluna %q: data/timestamp inválido", lineNum, col)
 }
 
 // ConvertRow converte um registro CSV bruto (51 campos) em uma Row tipada para o Postgres.
@@ -196,13 +197,15 @@ func ConvertRow(rawRow []string, lineNum int) (Row, error) {
 
 type compositeKey struct {
 	ug       string
+	gestao   string
 	contrato string
 }
 
-// LoadAndPrepareCSV lê, valida cabeçalho, repara aspas, converte tipos e deduplica por (cdunidadegestora, nucontrato).
+// LoadAndPrepareCSV lê, valida cabeçalho, repara aspas, converte tipos e deduplica por (cdunidadegestora, cdgestao, nucontrato).
+// Coluna ausente impede a leitura; coluna extra é aceita e devolvida em ParseStats.ColunasExtras (R20).
 func LoadAndPrepareCSV(csvPath, encoding string) ([]Row, ParseStats, error) {
 	if encoding == "" {
-		encoding = "iso-8859-1"
+		encoding = "windows-1252"
 	}
 	text, err := csvproc.ReadTextDecoded(csvPath, encoding)
 	if err != nil {
@@ -217,48 +220,57 @@ func LoadAndPrepareCSV(csvPath, encoding string) ([]Row, ParseStats, error) {
 	if err != nil {
 		return nil, ParseStats{}, fmt.Errorf("arquivo sem cabeçalho (%s): %w", csvPath, err)
 	}
-	if err := validateExactHeader(header); err != nil {
+	colMap, extras, err := mapHeaderColumns(header)
+	if err != nil {
 		return nil, ParseStats{}, err
 	}
 
 	idxUG := ColumnIndex("cdunidadegestora")
+	idxGestao := ColumnIndex("cdgestao")
 	idxCT := ColumnIndex("nucontrato")
 
 	dedup := make(map[compositeKey]Row)
 	order := make([]compositeKey, 0, max(0, len(lines)-1))
-	var stats ParseStats
+	stats := ParseStats{ColunasExtras: extras}
 
+	nColsHeader := len(header)
 	nExpected := len(ExpectedColumns)
 	for i := 1; i < len(lines); {
 		lineNum := i + 1
 		stats.TotalLidas++
 
-		rec, repaired, next, parseErr := csvproc.NextRecord(lines, i, nExpected)
-		if parseErr != nil || len(rec) != nExpected {
+		rec, repaired, next, parseErr := csvproc.NextRecord(lines, i, nColsHeader)
+		if parseErr != nil || len(rec) != nColsHeader {
 			return nil, ParseStats{}, fmt.Errorf(
 				"linha %d: contagem de campos inválida (esperado %d, obtido %d)",
-				lineNum, nExpected, len(rec),
+				lineNum, nColsHeader, len(rec),
 			)
 		}
 		if repaired {
 			stats.Reparadas++
 		}
 
-		converted, err := ConvertRow(rec, lineNum)
+		mapped := make([]string, nExpected)
+		for j, srcIdx := range colMap {
+			mapped[j] = rec[srcIdx]
+		}
+
+		converted, err := ConvertRow(mapped, lineNum)
 		if err != nil {
 			return nil, ParseStats{}, err
 		}
 
 		ug, _ := converted[idxUG].(string)
+		gestao, _ := converted[idxGestao].(string)
 		ct, _ := converted[idxCT].(string)
 		if ug == "" || ct == "" {
 			return nil, ParseStats{}, fmt.Errorf(
-				"linha %d: chave composta (cdunidadegestora, nucontrato) vazia: (%q, %q)",
-				lineNum, ug, ct,
+				"linha %d: chave composta (cdunidadegestora, nucontrato) vazia",
+				lineNum,
 			)
 		}
 
-		k := compositeKey{ug: ug, contrato: ct}
+		k := compositeKey{ug: ug, gestao: gestao, contrato: ct}
 		if _, exists := dedup[k]; exists {
 			stats.DuplicadasDescartadas++
 		} else {
@@ -281,34 +293,27 @@ func LoadAndPrepareCSV(csvPath, encoding string) ([]Row, ParseStats, error) {
 	return rows, stats, nil
 }
 
-func validateExactHeader(header []string) error {
+func mapHeaderColumns(header []string) ([]int, []string, error) {
+	headerIdx := make(map[string]int, len(header))
 	headerLower := make([]string, len(header))
-	headerSet := make(map[string]bool, len(header))
 	for i, c := range header {
 		norm := strings.ToLower(strings.TrimSpace(c))
 		headerLower[i] = norm
-		headerSet[norm] = true
-	}
-
-	same := len(headerLower) == len(ExpectedColumns)
-	if same {
-		for i, col := range ExpectedColumns {
-			if headerLower[i] != col {
-				same = false
-				break
-			}
+		if _, dup := headerIdx[norm]; !dup {
+			headerIdx[norm] = i
 		}
-	}
-	if same {
-		return nil
 	}
 
 	expectedSet := make(map[string]bool, len(ExpectedColumns))
+	colMap := make([]int, len(ExpectedColumns))
 	var missing []string
-	for _, c := range ExpectedColumns {
+	for i, c := range ExpectedColumns {
 		expectedSet[c] = true
-		if !headerSet[c] {
+		idx, ok := headerIdx[c]
+		if !ok {
 			missing = append(missing, c)
+		} else {
+			colMap[i] = idx
 		}
 	}
 	var extras []string
@@ -317,16 +322,16 @@ func validateExactHeader(header []string) error {
 			extras = append(extras, c)
 		}
 	}
-	if len(missing) > 10 {
-		missing = missing[:10]
+	if len(missing) > 0 {
+		if len(missing) > 10 {
+			missing = missing[:10]
+		}
+		return nil, nil, fmt.Errorf(
+			"cabeçalho incompatível (%d colunas; esperado ao menos %d). Faltando=%v",
+			len(headerLower), len(ExpectedColumns), missing,
+		)
 	}
-	if len(extras) > 10 {
-		extras = extras[:10]
-	}
-	return fmt.Errorf(
-		"cabeçalho incompatível (%d colunas; esperado %d). Faltando=%v Extras=%v",
-		len(headerLower), len(ExpectedColumns), missing, extras,
-	)
+	return colMap, extras, nil
 }
 
 // ColumnIndex retorna o índice de uma coluna em ExpectedColumns (-1 se não existir).

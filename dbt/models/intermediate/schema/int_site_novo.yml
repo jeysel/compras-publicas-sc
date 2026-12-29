@@ -292,6 +292,8 @@ unit_tests:
         rows: []
       - input: ref('stg_renovacao_valor_total')
         rows: []
+      - input: ref('stg_valor_original_mantido')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000001", cod_grupo: "A", exercicio: 2023}
@@ -406,6 +408,32 @@ unit_tests:
         - {nu_contrato: "2023CT000029", vl_conta: "300.00", origem_valor: "assinatura", sinal: "conferido", nu_contrato_seguinte: null}
         - {nu_contrato: "2023CT000030", vl_conta: "50.00", origem_valor: "assinatura", sinal: "conferido", nu_contrato_seguinte: null}
         - {nu_contrato: "2023CT000031", vl_conta: "100.00", origem_valor: "final", sinal: "conferido", nu_contrato_seguinte: null}
+
+  - name: int_contratos_valor_original_mantido
+    description: >
+      Quando a fonte troca o valor original em uma carga nova, o valor mantido
+      anterior prevalece em vl_conta (spec 057, R29).
+    model: int_contratos_valor
+    given:
+      - input: ref('int_contratos_mudanca_unidade')
+        rows: []
+      - input: ref('int_contratos_recadastro')
+        rows: []
+      - input: ref('stg_renovacao_valor_total')
+        rows: []
+      - input: ref('int_contratos_grupo')
+        rows: []
+      - input: ref('int_conferencia_registro')
+        rows: []
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "9", cod_gestao: "1", nu_contrato: "2026CT000999", vl_original: 1500.00, vl_atual: 1500.00, ds_situacao: "Em Execução"}
+      - input: ref('stg_valor_original_mantido')
+        rows:
+          - {cod_unidade_gestora: "9", cod_gestao: "1", nu_contrato: "2026CT000999", vl_original_mantido: 1000.00, vl_original_publicado: 1500.00, dt_evento: "2026-12-29"}
+    expect:
+      rows:
+        - {cod_unidade_gestora: "9", nu_contrato: "2026CT000999", vl_conta: "1000.00", origem_valor: "original", sinal: "original_mantido"}
 
   - name: int_conferencia_registro_nao_se_desfaz
     description: >
@@ -680,7 +708,7 @@ unit_tests:
     given:
       - input: ref('mart_corte')
         rows:
-          - {dt_corte: "2024-12-06", ano_corte: 2024}
+          - {dt_corte: "2024-12-06", dt_carga_sigef: "2024-12-06", dt_carga_sicop: "2024-12-06", ano_corte: 2024}
       - input: ref('mart_contrato')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "um ano só", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2020-12-15", ano_assinatura: 2020, dt_inicio: "2021-02-01", dt_fim: "2021-11-30", dt_fim_atual: "2021-11-30"}

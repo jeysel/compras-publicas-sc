@@ -14,10 +14,9 @@ contratos as (
         count(*) as qt,
         sum(contratos.vl_conta) as vl
     from {{ ref('mart_contrato') }} as contratos
-    cross join corte
     where
         contratos.fl_conta_no_total
-        and contratos.dt_assinatura <= corte.dt_corte
+        and not contratos.fl_depois_do_corte
     group by contratos.ano_assinatura
 
 ),

@@ -27,14 +27,42 @@
     ('920021', '270030', '2016-2017', '10 contratos em comum (Porto de São Francisco do Sul)')
 ] %}
 
-select
-    cod_unidade_origem::varchar as cod_unidade_origem,
-    cod_unidade_destino::varchar as cod_unidade_destino,
-    periodo::text as periodo,
-    prova::text as prova
-from (
-    values
-    {%- for orig, dest, periodo, prova in pares %}
-    ('{{ orig }}', '{{ dest }}', '{{ periodo }}', '{{ prova }}'){{ ',' if not loop.last }}
-    {%- endfor %}
-) as t (cod_unidade_origem, cod_unidade_destino, periodo, prova)
+{% set decisoes = adapter.get_relation(
+    database=target.database, schema='control', identifier='unidades_sucessoras_decisao'
+) if execute else none %}
+
+with todos as (
+
+    select
+        cod_unidade_origem::varchar as cod_unidade_origem,
+        cod_unidade_destino::varchar as cod_unidade_destino,
+        periodo::text as periodo,
+        prova::text as prova
+    from (
+        values
+        {%- for orig, dest, periodo, prova in pares %}
+        ('{{ orig }}', '{{ dest }}', '{{ periodo }}', '{{ prova }}'){{ ',' if not loop.last }}
+        {%- endfor %}
+    ) as t (cod_unidade_origem, cod_unidade_destino, periodo, prova)
+    {% if decisoes is not none %}
+
+    union all
+
+    select
+        cod_unidade_origem::varchar,
+        cod_unidade_destino::varchar,
+        coalesce(periodo, '')::text,
+        coalesce(prova, '')::text
+    from {{ decisoes }}
+    where decisao = 'sim'
+    {% endif %}
+
+)
+
+select distinct on (cod_unidade_origem, cod_unidade_destino)
+    cod_unidade_origem,
+    cod_unidade_destino,
+    periodo,
+    prova
+from todos
+order by cod_unidade_origem asc, cod_unidade_destino asc

@@ -142,11 +142,11 @@ func TestTextoDasDatas(t *testing.T) {
 		quero string
 	}{
 		{Corte{Data: "2026-12-06", Sigef: "2026-12-27", Sicop: "2026-12-06"},
-			"Bens e serviços até 27/12/2026. Obras até 06/12/2026, última carga com obras. As somas vão até 06/12 para comparar os dois."},
+			"Bens e serviços até 27/12/2026. Obras até 06/12/2026. Cada sistema conta até a própria data."},
 		{Corte{Data: "2026-12-06", Sigef: "2026-12-06", Sicop: "2026-12-27"},
-			"Bens e serviços até 06/12/2026, última carga com bens e serviços. Obras até 27/12/2026. As somas vão até 06/12 para comparar os dois."},
+			"Bens e serviços até 06/12/2026. Obras até 27/12/2026. Cada sistema conta até a própria data."},
 		{Corte{Data: "2026-12-06", Sigef: "2027-01-10", Sicop: "2026-12-06"},
-			"Bens e serviços até 10/01/2027. Obras até 06/12/2026, última carga com obras. As somas vão até 06/12/2026 para comparar os dois."},
+			"Bens e serviços até 10/01/2027. Obras até 06/12/2026. Cada sistema conta até a própria data."},
 		{Corte{Data: "2026-12-27", Sigef: "2026-12-27", Sicop: "2026-12-27"}, "Dados até 27/12/2026."},
 		{Corte{Data: "2026-12-27", Sigef: "2026-12-27"}, "Dados até 27/12/2026."},
 	} {

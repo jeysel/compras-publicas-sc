@@ -238,3 +238,163 @@ func TestUpsertAvisaSistemaAusente(t *testing.T) {
 		t.Errorf("só SICOP: %s", got)
 	}
 }
+
+func TestUpsertOriginalTrocadoEOutraGestao(t *testing.T) {
+	ctx := context.Background()
+	s := novaBase(t, "_orig_gestao")
+
+	makeRow := func(gestao, orig, atual, dtAss, dtFim, dtInc string) normalizer.Row {
+		raw := make([]string, len(normalizer.ExpectedColumns))
+		raw[normalizer.ColumnIndex("cdunidadegestora")] = "150001"
+		raw[normalizer.ColumnIndex("cdgestao")] = gestao
+		raw[normalizer.ColumnIndex("nucontrato")] = "2026CT000100"
+		raw[normalizer.ColumnIndex("vloriginal")] = orig
+		raw[normalizer.ColumnIndex("vlatual")] = atual
+		raw[normalizer.ColumnIndex("dtassinatura")] = dtAss
+		raw[normalizer.ColumnIndex("dtfim")] = dtFim
+		raw[normalizer.ColumnIndex("dtinclusao")] = dtInc
+		row, err := normalizer.ConvertRow(raw, 2)
+		if err != nil {
+			t.Fatalf("ConvertRow: %v", err)
+		}
+		return row
+	}
+
+	// Carga inicial
+	if _, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "1000,00", "1000,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-01-11 00:00:00"),
+	}, UpsertOptions{}); err != nil {
+		t.Fatalf("carga inicial: %v", err)
+	}
+
+	// Carga 2: fonte troca o valor original para 1500,00
+	r2, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "1500,00", "1500,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-02-01 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 2: %v", err)
+	}
+	if len(r2.Preview.OriginaisTrocados) != 1 || r2.Preview.OriginaisTrocados[0].VlMantido != "1000.00" {
+		t.Fatalf("esperava 1 original trocado mantendo 1000.00, deu %+v", r2.Preview.OriginaisTrocados)
+	}
+
+	// Carga 3: fonte troca de novo para 2000,00 -> mantém o primeiro mantido (1000,00)
+	r3, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "2000,00", "2000,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-03-01 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 3: %v", err)
+	}
+	if len(r3.Preview.OriginaisTrocados) != 1 || r3.Preview.OriginaisTrocados[0].VlMantido != "1000.00" {
+		t.Fatalf("esperava manter o primeiro original 1000.00, deu %+v", r3.Preview.OriginaisTrocados)
+	}
+
+	// Carga 4: fonte volta para 1000,00 -> sai da pendência
+	r4, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "1000,00", "2000,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-03-01 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 4: %v", err)
+	}
+	if r4.Preview.VoltaramOriginal != 1 || len(r4.Preview.OriginaisTrocados) != 0 {
+		t.Fatalf("esperava 1 retorno ao original, deu voltaram=%d trocados=%d", r4.Preview.VoltaramOriginal, len(r4.Preview.OriginaisTrocados))
+	}
+
+	// Carga 5: mesmo UG e número com outra gestão (R35) -> não sobrescreve
+	r5, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("2", "500,00", "500,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-01-11 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 5: %v", err)
+	}
+	if len(r5.Preview.OutraGestao) != 1 || r5.TotalFinal != 2 {
+		t.Fatalf("esperava 1 outra gestão e 2 linhas, deu outra=%+v total=%d", r5.Preview.OutraGestao, r5.TotalFinal)
+	}
+}
+
+func TestDataDeCadaSistemaR21aR25(t *testing.T) {
+	ctx := context.Background()
+
+	// Repete os cinco casos em data comum e em 31 de janeiro (T3).
+	for _, dataDL := range []string{"2026-12-28", "2027-01-31"} {
+		t.Run("download_"+dataDL, func(t *testing.T) {
+			sufixo := "_t3_" + strings.ReplaceAll(dataDL, "-", "")
+			s := novaBase(t, sufixo)
+
+			linha := func(numero, dtAss string) normalizer.Row {
+				raw := make([]string, len(normalizer.ExpectedColumns))
+				raw[normalizer.ColumnIndex("cdunidadegestora")] = "150001"
+				raw[normalizer.ColumnIndex("cdgestao")] = "1"
+				raw[normalizer.ColumnIndex("nucontrato")] = numero
+				raw[normalizer.ColumnIndex("dtassinatura")] = dtAss + " 00:00:00"
+				raw[normalizer.ColumnIndex("vloriginal")] = "1000,00"
+				raw[normalizer.ColumnIndex("vlatual")] = "1000,00"
+				row, err := normalizer.ConvertRow(raw, 2)
+				if err != nil {
+					t.Fatalf("ConvertRow: %v", err)
+				}
+				return row
+			}
+			lerData := func(chave string) string {
+				var v string
+				_ = s.conn.QueryRow(ctx, `SELECT valor FROM control.pipeline_metadata WHERE chave = $1`, chave).Scan(&v)
+				return v
+			}
+
+			// 1. Carga inicial com os dois sistemas até o dia do download -> ambos avançam para dataDL (R21, R24)
+			if _, err := s.Upsert(ctx, []normalizer.Row{
+				linha("2026CT000001", "2026-06-01"),
+				linha("CT-00001/2026/SIE", "2026-06-01"),
+			}, UpsertOptions{DataDownload: dataDL, PeriodoAte: dataDL}); err != nil {
+				t.Fatalf("carga 1: %v", err)
+			}
+			if got := lerData("carga_sigef"); got != dataDL {
+				t.Fatalf("carga_sigef = %q, quer %q", got, dataDL)
+			}
+			if got := lerData("carga_sicop"); got != dataDL {
+				t.Fatalf("carga_sicop = %q, quer %q", got, dataDL)
+			}
+
+			// 2. Sistema vazio (só SIGEF no dia seguinte) -> SICOP não avança e obra continua na base (R22, R26)
+			proxDia := "2026-12-29"
+			if dataDL == "2027-01-31" {
+				proxDia = "2027-02-01"
+			}
+			if _, err := s.Upsert(ctx, []normalizer.Row{
+				linha("2026CT000002", "2026-06-02"),
+			}, UpsertOptions{DataDownload: proxDia, PeriodoAte: proxDia}); err != nil {
+				t.Fatalf("carga 2: %v", err)
+			}
+			if got := lerData("carga_sigef"); got != proxDia {
+				t.Fatalf("carga_sigef = %q, quer %q", got, proxDia)
+			}
+			if got := lerData("carga_sicop"); got != dataDL {
+				t.Fatalf("carga_sicop avançou sem obras: %q, quer %q", got, dataDL)
+			}
+			var obras int
+			_ = s.conn.QueryRow(ctx, `SELECT count(*) FROM raw.contratos WHERE nucontrato = 'CT-00001/2026/SIE'`).Scan(&obras)
+			if obras != 1 {
+				t.Fatalf("obra sumiu: count=%d", obras)
+			}
+
+			// 3. Arquivo só de anos anteriores (PeriodoAte < DataDownload) -> atualiza contratos, não avança data (R23)
+			if _, err := s.Upsert(ctx, []normalizer.Row{
+				linha("2024CT000001", "2024-05-01"),
+				linha("CT-00001/2024/SIE", "2024-05-01"),
+			}, UpsertOptions{DataDownload: "2027-03-10", PeriodoAte: "2024-12-31"}); err != nil {
+				t.Fatalf("carga 3: %v", err)
+			}
+			if got := lerData("carga_sigef"); got != proxDia {
+				t.Fatalf("arquivo antigo avançou carga_sigef para %q", got)
+			}
+			if got := lerData("carga_sicop"); got != dataDL {
+				t.Fatalf("arquivo antigo avançou carga_sicop para %q", got)
+			}
+			var antigos int
+			_ = s.conn.QueryRow(ctx, `SELECT count(*) FROM raw.contratos WHERE nucontrato IN ('2024CT000001', 'CT-00001/2024/SIE')`).Scan(&antigos)
+			if antigos != 2 {
+				t.Fatalf("contratos antigos não gravados: %d", antigos)
+			}
+		})
+	}
+}

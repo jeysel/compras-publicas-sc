@@ -48,6 +48,16 @@ func TestCalcular(t *testing.T) {
 		{"todas até a inclusão, com redução e uma posterior", exemplo(1250, 1650,
 			alt("2022-01-01", "Quantidade", 300), alt("2022-06-01", "Quantidade", -50), alt("2024-01-01", "Quantidade", 400)),
 			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
+		{"2026CT000965 fecha pela primeira conta em 132.919,56 com ajuste após inclusão", Ficha{
+			Chave: Chave{"450001", "1", "2026CT000965"}, Lida: "2026-12-28",
+			Original: 13471396, Atual: 13470397, Situacao: "Em Execução",
+			Assinatura: "2026-01-10", Inicio: "2026-01-10", Fim: "2026-12-31", FimAtual: "2026-12-31",
+			Inclusao: "2026-06-15",
+			Alteracoes: []Alteracao{
+				alt("2026-05-01", "Quantidade", 179440),
+				alt("2026-07-01", "Quantidade", -999),
+			},
+		}, c(13291956), nil, nil, Corrigir, ContaTodasAteInclusao, "", 13291956},
 		{"na data da inclusão também conta", exemplo(1300, 1300, alt("2023-10-17", "Quantidade", 300)),
 			nil, nil, nil, Corrigir, ContaTodasAteInclusao, "", 1000},
 		{"só as positivas", exemplo(1300, 1250, alt("2022-01-01", "Quantidade", 300), alt("2022-06-01", "Quantidade", -50)),

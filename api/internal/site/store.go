@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -72,6 +73,12 @@ func (s *Store) Corte(ctx context.Context) (Corte, error) {
 from marts.mart_corte`).Scan(&c.Ano, &c.Data, &c.Sigef, &c.Sicop, &c.Limite)
 		if err == nil {
 			c.Texto = c.texto()
+			anoStr := strconv.Itoa(c.Ano)
+			if len(c.Sicop) >= 4 && c.Sicop[:4] < anoStr {
+				c.SistemaSemAno = "obras"
+			} else if len(c.Sigef) >= 4 && c.Sigef[:4] < anoStr {
+				c.SistemaSemAno = "bens_e_servicos"
+			}
 		}
 		return c, err
 	})

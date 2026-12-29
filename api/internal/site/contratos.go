@@ -488,7 +488,7 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		return Ficha{}, err
 	}
 	var grupo string
-	var codUGFicha string
+	var codUGFicha, origUGFicha, origNumFicha string
 	var prazoLongo bool
 	f, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Ficha, error) {
 		f := Ficha{Corte: corte}
@@ -505,7 +505,7 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		if err != nil {
 			return f, err
 		}
-		codUGFicha = codUG
+		codUGFicha, origUGFicha, origNumFicha = codUG, origUG, origNum
 		f.Contrato, f.DetalheOficial = c, detalhe
 		f.PessoaFisica = c.Fornecedor == "Pessoa física"
 		f.ObjetoCompleto = limparTexto(f.ObjetoCompleto)
@@ -524,20 +524,20 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 			}
 		}
 		f.AvisoPagamento = avisoPagamentoContrato(codUG, anoAss)
-		if f.Fora == nil {
-			switch f.OrigemValorCadeia {
-			case "maior_cadastro", "renovacao_periodo_novo":
-				f.AvisoCadastroTardio = ""
-			case "primeiro_cadastro":
-				f.AvisoCadastroTardio = avisoCadastroTardio(origUG, origNum)
-			default:
-				f.AvisoCadastroTardio = avisoCadastroTardio(codUG, f.Numero)
-			}
-		}
 		return f, nil
 	})
 	if err != nil {
 		return f, err
+	}
+	if f.Fora == nil {
+		switch f.OrigemValorCadeia {
+		case "maior_cadastro", "renovacao_periodo_novo":
+			f.AvisoCadastroTardio = ""
+		case "primeiro_cadastro":
+			f.AvisoCadastroTardio = s.avisoCadastroTardioDB(ctx, origUGFicha, origNumFicha)
+		default:
+			f.AvisoCadastroTardio = s.avisoCadastroTardioDB(ctx, codUGFicha, f.Numero)
+		}
 	}
 	if f.Registros, err = s.doMesmoContrato(ctx, grupo, slugContrato); err != nil {
 		return f, err
@@ -561,6 +561,30 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		}
 	}
 	return f, err
+}
+
+func (s *Store) avisoCadastroTardioDB(ctx context.Context, codUG, nuContrato string) string {
+	if codUG == "" || nuContrato == "" {
+		return ""
+	}
+	var flPosterior bool
+	var dtInicio string
+	err := s.pool.QueryRow(ctx, `
+		SELECT fl_vigencia_posterior_assinatura, coalesce(to_char(dt_inicio, 'DD/MM/YYYY'), '')
+		FROM marts.mart_contrato_cadastro_tardio
+		WHERE cod_unidade_gestora = $1 AND nu_contrato = $2
+	`, codUG, nuContrato).Scan(&flPosterior, &dtInicio)
+	if err != nil {
+		return ""
+	}
+	return formatarAvisoCadastroTardio(flPosterior, dtInicio)
+}
+
+func formatarAvisoCadastroTardio(vigenciaPosterior bool, dtInicioBR string) string {
+	if vigenciaPosterior && dtInicioBR != "" {
+		return fmt.Sprintf("Este registro traz a data da assinatura do contrato original e um período que começa em %s. Ele conta no ano da assinatura.", dtInicioBR)
+	}
+	return "Este contrato entrou na base muito tempo depois da assinatura. O valor pode já incluir renovações."
 }
 
 // doMesmoContrato lista os outros registros do grupo, do primeiro ao último.
