@@ -50,6 +50,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	classificar := fs.Bool("classificar", false, "Lê classificação dos meses com contratos SIGEF novos no portal (1 pedido/2s)")
 	classificacaoDir := fs.String("classificacao-dir", "", "Pasta de classificação já baixada para carregar na cópia")
 	lerFichasFlag := fs.Bool("ler-fichas", false, "Lê fichas dos contratos com valor original trocado no portal (1 pedido/2s)")
+	fichasDirFlag := fs.String("fichas-dir", "", "Pasta de fichas já baixadas para avaliar sem consultar o portal")
 	maxFichas := fs.Int("max-fichas", 20, "Limite máximo de fichas a consultar no portal neste preparo")
 	docsManifesto := fs.String("docs-manifesto", "", "Manifesto JSON de empenhos/pagamentos para carregar na cópia (opcional)")
 	retomar := fs.Bool("retomar", true, "Retoma execução interrompida do mesmo dia (R8)")
@@ -230,13 +231,15 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 
 	// 4. Opcionalmente consultar fichas dos originais trocados e classificação dos meses novos no portal
 	notasFicha := map[string]string{}
+	fichasFechadas := map[string]fichaFechadaCandidata{}
+	fichasDirFinal := strings.TrimSpace(*fichasDirFlag)
 	if *lerFichasFlag && len(dryRes.Preview.OriginaisTrocados) > 0 {
 		if strings.TrimSpace(*baseURL) == "" {
 			fmt.Fprintln(stderr, "ERRO: --ler-fichas exige --base (ou PORTAL_API_BASE)")
 			return "", 1
 		}
 		fmt.Fprintf(stdout, "[4/7] Consultando fichas de %d contrato(s) com valor original trocado...\n", len(dryRes.Preview.OriginaisTrocados))
-		fichasDir := filepath.Join(pasta, "fichas")
+		fichasDirFinal = filepath.Join(pasta, "fichas")
 		chaves := make([]fichas.Chave, 0, len(dryRes.Preview.OriginaisTrocados))
 		for i, o := range dryRes.Preview.OriginaisTrocados {
 			if i >= *maxFichas {
@@ -251,7 +254,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		leitorF := &fichas.Leitor{
 			Cliente: portal.Cliente{Agente: "leitura-dados-publicos/1.0", Pausa: pausaMinima, HTTP: &http.Client{Timeout: 90 * time.Second}},
 			Base:    strings.TrimRight(*baseURL, "/"),
-			Pasta:   fichasDir,
+			Pasta:   fichasDirFinal,
 			Log:     logger,
 			Agora:   time.Now,
 		}
@@ -261,9 +264,13 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			fmt.Fprintf(stderr, "ERRO ao ler fichas: %v\n", err)
 			return "", 2
 		}
-		notasFicha = resumirFichasOriginais(fichasDir, dryRes.Preview.OriginaisTrocados)
+	} else if fichasDirFinal != "" {
+		fmt.Fprintf(stdout, "[4/7] Avaliando fichas já guardadas em %s...\n", fichasDirFinal)
 	} else {
 		fmt.Fprintln(stdout, "[4/7] Leitura de fichas no portal: não solicitada ou sem originais trocados.")
+	}
+	if fichasDirFinal != "" && len(dryRes.Preview.OriginaisTrocados) > 0 {
+		notasFicha, fichasFechadas = resumirFichasOriginais(fichasDirFinal, dryRes.Preview.OriginaisTrocados)
 	}
 
 	classDirFinal := strings.TrimSpace(*classificacaoDir)
@@ -438,13 +445,99 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 
 	// Decisões interativas no fim do preparar (Item 1.1: gravadas na cópia e no manifesto)
 	var decisoesUnidades []sink.DecisaoUnidadeSucessora
+	var conferenciasAceitas []sink.ConferenciaAceita
 	recalcularResumo := false
 	if !*naoInterativo {
+		dataPadrao := hoje.Format("2006-01-02")
+		// 1) Fichas cuja conta fechou
+		for _, o := range dryRes.Preview.OriginaisTrocados {
+			k := o.CodUnidadeGestora + "|" + o.CodGestao + "|" + o.NuContrato
+			fc, ok := fichasFechadas[k]
+			if !ok {
+				continue
+			}
+			fmt.Fprintf(stdout, "Ficha UG %s %s fechou em %.2f (%s). Aceitar valor na assinatura? [sim/depois] (Enter = decidir depois): ",
+				fc.CodUG, fc.NuContrato, fc.ValorFechado, fc.Nota)
+			if !lerConfirmacaoSimScanner(sc) {
+				continue
+			}
+			fmt.Fprint(stdout, "  Fonte oficial [Ficha oficial do Portal da Transparência SC]: ")
+			fonte := lerLinhaPadraoScanner(sc, "Ficha oficial do Portal da Transparência SC")
+			fmt.Fprintf(stdout, "  Data da conferência [%s]: ", dataPadrao)
+			dtConf := lerLinhaPadraoScanner(sc, dataPadrao)
+			vlStr := fmt.Sprintf("%.2f", fc.ValorFechado)
+			origStr := fc.VlOriginal
+			atualStr := fc.VlAtual
+			conf := sink.ConferenciaAceita{
+				Tipo:                "assinatura",
+				CodUnidadeGestora:   fc.CodUG,
+				CodGestao:           fc.CodGestao,
+				NuContrato:          fc.NuContrato,
+				VlConta:             &vlStr,
+				VlOriginalConferido: strPtrOpt(origStr),
+				VlAtualConferido:    strPtrOpt(atualStr),
+				Texto:               "Valor na assinatura confirmado pela conta da ficha oficial (" + fc.Nota + ")",
+				Fonte:               fonte,
+				DtConferencia:       dtConf,
+			}
+			if fc.DtAssinatura != "" {
+				dtA := fc.DtAssinatura
+				conf.DtAssinaturaConferida = &dtA
+			}
+			if err := pgCopia.RegistrarConferenciaAceita(ctx, conf); err != nil {
+				fmt.Fprintf(stderr, "AVISO: erro ao gravar conferência de ficha na cópia: %v\n", err)
+			} else {
+				conferenciasAceitas = append(conferenciasAceitas, conf)
+				recalcularResumo = true
+			}
+		}
+
+		// 2) Destaques sem conferência
+		for _, d := range resumo.DestaquesNovos {
+			if !d.FaltaConf {
+				continue
+			}
+			fmt.Fprintf(stdout, "Novo destaque sem conferência (%s): %s (%.2f). Aceitar agora? [sim/depois] (Enter = decidir depois): ",
+				d.Tipo, d.Chave, d.Valor)
+			if !lerConfirmacaoSimScanner(sc) {
+				continue
+			}
+			fmt.Fprint(stdout, "  Texto do destaque (Enter = decidir depois): ")
+			texto := lerLinhaPadraoScanner(sc, "")
+			if texto == "" {
+				continue
+			}
+			fmt.Fprint(stdout, "  Fonte oficial (Enter = decidir depois): ")
+			fonte := lerLinhaPadraoScanner(sc, "")
+			if fonte == "" {
+				continue
+			}
+			fmt.Fprint(stdout, "  URL da fonte (opcional): ")
+			urlFonte := lerLinhaPadraoScanner(sc, "")
+			fmt.Fprintf(stdout, "  Data da conferência [%s]: ", dataPadrao)
+			dtConf := lerLinhaPadraoScanner(sc, dataPadrao)
+			conf := sink.ConferenciaAceita{
+				Tipo:          d.Tipo,
+				Chave:         d.Chave,
+				Texto:         texto,
+				Fonte:         fonte,
+				URLFonte:      urlFonte,
+				DtConferencia: dtConf,
+			}
+			if err := pgCopia.RegistrarConferenciaAceita(ctx, conf); err != nil {
+				fmt.Fprintf(stderr, "AVISO: erro ao gravar conferência de destaque na cópia: %v\n", err)
+			} else {
+				conferenciasAceitas = append(conferenciasAceitas, conf)
+				recalcularResumo = true
+			}
+		}
+
+		// 3) Pares candidatos de unidades sucessoras
 		for _, p := range resumo.ParesUnidades {
 			if p.QtContratos < 3 {
 				continue
 			}
-			fmt.Fprintf(stdout, "Par candidato %s -> %s (%d contratos em comum, %s). São a mesma unidade sucessora? [sim/nao/depois]: ",
+			fmt.Fprintf(stdout, "Par candidato %s -> %s (%d contratos em comum, %s). São a mesma unidade sucessora? [sim/nao/depois] (Enter = decidir depois): ",
 				p.CodOrigem, p.CodDestino, p.QtContratos, p.Sinal)
 			dec := lerDecisaoUnidadeScanner(sc)
 			if dec == "sim" || dec == "nao" {
@@ -503,20 +596,21 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	}
 
 	manifesto := mensal.ManifestoPreparar{
-		ExecucaoID:         estado.ID,
-		DataDownload:       dlData,
-		PeriodoAte:         perAte,
-		Encoding:           *encoding,
-		CSVContratos:       csvPath,
-		CSVContratosSHA256: csvHash,
-		ClassificacaoDir:   classDirFinal,
-		DocsManifesto:      docsManifestoAbs,
-		DocsManifestoSHA:   docsManifestoSHA,
-		OrigemFingerprint:  fpOrigem,
-		EsperadoTotalQt:    resumo.TotalDepoisQt,
-		EsperadoTotalVl:    resumo.TotalDepoisVl,
-		EsperadoPorAno:     resumo.SomasPorAno,
-		DecisoesUnidades:   decisoesUnidades,
+		ExecucaoID:          estado.ID,
+		DataDownload:        dlData,
+		PeriodoAte:          perAte,
+		Encoding:            *encoding,
+		CSVContratos:        csvPath,
+		CSVContratosSHA256:  csvHash,
+		ClassificacaoDir:    classDirFinal,
+		DocsManifesto:       docsManifestoAbs,
+		DocsManifestoSHA:    docsManifestoSHA,
+		OrigemFingerprint:   fpOrigem,
+		EsperadoTotalQt:     resumo.TotalDepoisQt,
+		EsperadoTotalVl:     resumo.TotalDepoisVl,
+		EsperadoPorAno:      resumo.SomasPorAno,
+		ConferenciasAceitas: conferenciasAceitas,
+		DecisoesUnidades:    decisoesUnidades,
 	}
 	if err := mensal.SalvarManifestoPreparar(pasta, manifesto); err != nil {
 		fmt.Fprintf(stderr, "ERRO ao salvar manifesto-preparar.json: %v\n", err)
@@ -1090,6 +1184,25 @@ func lerDecisaoUnidadeScanner(sc *bufio.Scanner) string {
 	return "depois"
 }
 
+func lerLinhaPadraoScanner(sc *bufio.Scanner, padrao string) string {
+	if !sc.Scan() {
+		return padrao
+	}
+	v := strings.TrimSpace(sc.Text())
+	if v == "" {
+		return padrao
+	}
+	return v
+}
+
+func strPtrOpt(s string) *string {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return nil
+	}
+	return &s
+}
+
 func formatarDataBR(iso string) string {
 	if t, err := time.Parse("2006-01-02", strings.TrimSpace(iso)); err == nil {
 		return t.Format("02/01/2006")
@@ -1226,11 +1339,23 @@ func contratoNaSoma(ctx context.Context, conn *pgx.Conn, ug, num string) bool {
 	return ok
 }
 
-func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) map[string]string {
+type fichaFechadaCandidata struct {
+	CodUG        string
+	CodGestao    string
+	NuContrato   string
+	ValorFechado float64
+	VlOriginal   string
+	VlAtual      string
+	DtAssinatura string
+	Nota         string
+}
+
+func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) (map[string]string, map[string]fichaFechadaCandidata) {
 	out := map[string]string{}
+	fechadas := map[string]fichaFechadaCandidata{}
 	entries, err := os.ReadDir(fichasDir)
 	if err != nil {
-		return out
+		return out, fechadas
 	}
 	porChave := map[string]fichas.Ficha{}
 	for _, e := range entries {
@@ -1258,21 +1383,48 @@ func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) m
 		}
 		vlMant, _ := strconv.ParseFloat(o.VlMantido, 64)
 		vlNovo, _ := strconv.ParseFloat(o.VlNovo, 64)
-		var somaAlt int64
-		for _, a := range f.Alteracoes {
-			somaAlt += int64(a.Valor)
+		vlAtual, _ := strconv.ParseFloat(o.VlAtual, 64)
+		base := fichas.Base{
+			Chave:    fichas.Chave{UnidadeGestora: o.CodUnidadeGestora, Gestao: o.CodGestao, Numero: o.NuContrato},
+			Original: fichas.Centavos(math.Round(vlNovo * 100)),
+			Atual:    fichas.Centavos(math.Round(vlAtual * 100)),
 		}
-		fechado := float64(int64(f.Atual)-somaAlt) / 100.0
+		calc := fichas.Calcular(f, base, nil)
+		fechado := float64(calc.Calculado) / 100.0
 		switch {
-		case math.Abs(fechado-vlMant) < 0.01:
-			out[k] = fmt.Sprintf("fecha em %.2f (%d alterações), igual ao mantido", fechado, len(f.Alteracoes))
-		case math.Abs(fechado-vlNovo) < 0.01:
+		case calc.Situacao == fichas.Corrigir:
+			nota := fmt.Sprintf("conta %s fechou em %.2f (%d alterações)", calc.Conta, float64(calc.Assinatura)/100.0, len(f.Alteracoes))
+			out[k] = nota
+			fechadas[k] = fichaFechadaCandidata{
+				CodUG:        o.CodUnidadeGestora,
+				CodGestao:    o.CodGestao,
+				NuContrato:   o.NuContrato,
+				ValorFechado: float64(calc.Assinatura) / 100.0,
+				VlOriginal:   o.VlNovo,
+				VlAtual:      o.VlAtual,
+				DtAssinatura: f.Assinatura,
+				Nota:         nota,
+			}
+		case math.Abs(fechado-vlMant) < 0.01 && fechado > 0:
+			nota := fmt.Sprintf("fecha em %.2f (%d alterações), igual ao mantido", fechado, len(f.Alteracoes))
+			out[k] = nota
+			fechadas[k] = fichaFechadaCandidata{
+				CodUG:        o.CodUnidadeGestora,
+				CodGestao:    o.CodGestao,
+				NuContrato:   o.NuContrato,
+				ValorFechado: fechado,
+				VlOriginal:   o.VlNovo,
+				VlAtual:      o.VlAtual,
+				DtAssinatura: f.Assinatura,
+				Nota:         nota,
+			}
+		case math.Abs(fechado-vlNovo) < 0.01 && fechado > 0:
 			out[k] = fmt.Sprintf("fecha em %.2f (%d alterações), igual ao publicado", fechado, len(f.Alteracoes))
 		default:
-			out[k] = fmt.Sprintf("%d alterações; atual=%.2f, fechado=%.2f (conferir)", len(f.Alteracoes), float64(f.Atual)/100.0, fechado)
+			out[k] = fmt.Sprintf("%d alterações; atual=%.2f, fechado=%.2f (conferir: %s)", len(f.Alteracoes), float64(f.Atual)/100.0, fechado, calc.Motivo)
 		}
 	}
-	return out
+	return out, fechadas
 }
 
 func carregarDocumentosNoBanco(ctx context.Context, pg *sink.PostgresSink, manifestoPath string, logger *slog.Logger) (string, error) {
