@@ -55,10 +55,17 @@ type SistemaAusente struct {
 	UltimaCarga string
 }
 
-// UpsertOptions controla o comportamento de dry-run e confirmação interativa.
+// UpsertOptions controla o comportamento de dry-run, confirmação e datas da carga.
 type UpsertOptions struct {
 	DryRun  bool
 	Confirm func(preview UpsertPreview) bool
+	// DataDownload (AAAA-MM-DD) é a data em que o arquivo foi baixado do portal (R24).
+	// Se vazio, usa a data atual em America/Sao_Paulo.
+	DataDownload string
+	// PeriodoAte (AAAA-MM-DD) é a data final do período pedido ao portal (R21/R23).
+	// Se informado e anterior a DataDownload, os contratos são atualizados mas a data
+	// do sistema não avança (arquivo só de anos anteriores).
+	PeriodoAte string
 }
 
 // UpsertResult resume o resultado real da operação de carga/upsert.

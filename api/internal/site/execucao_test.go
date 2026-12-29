@@ -55,26 +55,12 @@ func TestMotivoOutroNumero(t *testing.T) {
 }
 
 func TestAvisoCadastroTardio(t *testing.T) {
-	const esperado = "Este contrato entrou na base muito tempo depois da assinatura. O valor pode já incluir renovações."
-	if got := avisoCadastroTardio("480091", "2018CT015481"); got != esperado {
-		t.Errorf("avisoCadastroTardio(480091, 2018CT015481) = %q", got)
+	const esperadoPadrao = "Este contrato entrou na base muito tempo depois da assinatura. O valor pode já incluir renovações."
+	if got := formatarAvisoCadastroTardio(false, "01/11/2018"); got != esperadoPadrao {
+		t.Errorf("formatarAvisoCadastroTardio(false) = %q", got)
 	}
-	// Corrigidos por documento (item 2), confirmados (470001/2023CT000346, 160099/2024CT000635, 520002/2017CT014356)
-	// e fora da soma (520087/2026CT001965) não recebem o aviso.
-	for _, k := range [][2]string{
-		{"480091", "2019CT006066"},
-		{"480091", "2018CT015466"},
-		{"480091", "2020CT005391"},
-		{"160020", "2022CT000713"},
-		{"480091", "2020CT005379"},
-		{"470001", "2023CT000346"},
-		{"160099", "2024CT000635"},
-		{"520002", "2017CT014356"},
-		{"520087", "2026CT001965"},
-		{"520001", "2021CT001654"},
-	} {
-		if got := avisoCadastroTardio(k[0], k[1]); got != "" {
-			t.Errorf("avisoCadastroTardio(%s, %s) = %q, quero vazio", k[0], k[1], got)
-		}
+	const esperadoPosterior = "Este registro traz a data da assinatura do contrato original e um período que começa em 27/11/2026. Ele conta no ano da assinatura."
+	if got := formatarAvisoCadastroTardio(true, "27/11/2026"); got != esperadoPosterior {
+		t.Errorf("formatarAvisoCadastroTardio(true, 27/11/2026) = %q", got)
 	}
 }

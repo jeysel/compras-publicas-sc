@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -72,6 +73,31 @@ func (s *PostgresSink) Close(ctx context.Context) error {
 	return s.conn.Close(ctx)
 }
 
+// DeveAvancarData decide se a data do sistema em control.pipeline_metadata deve
+// avançar (R21/R23): exige que o período pedido inclua o ano corrente até o dia
+// do download (ou que PeriodoAte não tenha sido restringido).
+func DeveAvancarData(dataDownload, periodoAte string) bool {
+	if strings.TrimSpace(periodoAte) == "" {
+		return true
+	}
+	dl, err1 := time.Parse("2006-01-02", strings.TrimSpace(dataDownload))
+	pa, err2 := time.Parse("2006-01-02", strings.TrimSpace(periodoAte))
+	if err1 != nil || err2 != nil {
+		return false
+	}
+	return !pa.Before(dl)
+}
+
+func dataDownloadEfetiva(dataDownload string) string {
+	if d := strings.TrimSpace(dataDownload); d != "" {
+		return d
+	}
+	loc, err := time.LoadLocation("America/Sao_Paulo")
+	if err != nil {
+		return time.Now().Format("2006-01-02")
+	}
+	return time.Now().In(loc).Format("2006-01-02")
+}
 // chaveDaCarga diz de que sistema é cada registro, pelo formato do número.
 const chaveDaCarga = `CASE WHEN nucontrato ~ '^[0-9]{4}CT[0-9]' THEN 'carga_sigef' ELSE 'carga_sicop' END`
 
@@ -253,20 +279,24 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 			return nil, fmt.Errorf("erro ao atualizar control.pipeline_metadata: %w", err)
 		}
 
-		// Data da carga de cada sistema de origem, só dos que vieram no arquivo:
-		// é dela que sai o corte das comparações entre anos (dbt mart_corte).
-		if _, err := tx.Exec(ctx, `
-			INSERT INTO control.pipeline_metadata (chave, valor, atualizado_em)
-			SELECT DISTINCT
-				`+chaveDaCarga+`,
-				to_char(now() AT TIME ZONE 'America/Sao_Paulo', 'YYYY-MM-DD'),
-				now()
-			FROM tmp_contratos_upsert
-			ON CONFLICT (chave) DO UPDATE
-				SET valor = EXCLUDED.valor,
-					atualizado_em = EXCLUDED.atualizado_em
-		`); err != nil {
-			return nil, fmt.Errorf("erro ao gravar a data da carga por sistema: %w", err)
+		// Data da carga de cada sistema de origem, só dos que vieram no arquivo e
+		// somente quando o período pedido inclui o ano corrente até a data do download
+		// (R21 a R24). A data registrada é a do download, não a da gravação.
+		dataDL := dataDownloadEfetiva(opts.DataDownload)
+		if DeveAvancarData(dataDL, opts.PeriodoAte) {
+			if _, err := tx.Exec(ctx, `
+				INSERT INTO control.pipeline_metadata (chave, valor, atualizado_em)
+				SELECT DISTINCT
+					`+chaveDaCarga+`,
+					$1,
+					now()
+				FROM tmp_contratos_upsert
+				ON CONFLICT (chave) DO UPDATE
+					SET valor = EXCLUDED.valor,
+						atualizado_em = EXCLUDED.atualizado_em
+			`, dataDL); err != nil {
+				return nil, fmt.Errorf("erro ao gravar a data da carga por sistema: %w", err)
+			}
 		}
 	}
 
