@@ -67,10 +67,11 @@ type ResumoAtualizacao struct {
 	SemCodigoNovos      int64
 	CodigosSemRamo      int64
 
-	DocsRecarregados bool
-	DocsResumo       string
-	DocsSemLigacaoQt int64
-	DocsSemLigacaoVl float64
+	DocsRecarregados  bool
+	DocsResumo        string
+	DocsSemLigacaoQt  int64
+	DocsSemLigacaoVl  float64
+	AlertasDocumentos []string
 
 	TestesMedidos   bool
 	ModelosMontados int
@@ -198,6 +199,9 @@ func FormatarResumo(r ResumoAtualizacao) string {
 		if p.QtContratos >= 3 {
 			alertas = append(alertas, fmt.Sprintf("  Par candidato de unidades sucessoras: %s -> %s (%d contratos em comum; pede decisão).", p.CodOrigem, p.CodDestino, p.QtContratos))
 		}
+	}
+	for _, ad := range r.AlertasDocumentos {
+		alertas = append(alertas, "  "+ad)
 	}
 
 	b.WriteString("CONFIRA PRIMEIRO\n")

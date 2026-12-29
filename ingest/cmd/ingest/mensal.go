@@ -53,6 +53,9 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	fichasDirFlag := fs.String("fichas-dir", "", "Pasta de fichas já baixadas para avaliar sem consultar o portal")
 	maxFichas := fs.Int("max-fichas", 20, "Limite máximo de fichas a consultar no portal neste preparo")
 	docsManifesto := fs.String("docs-manifesto", "", "Manifesto JSON de empenhos/pagamentos para carregar na cópia (opcional)")
+	baixarDocs := fs.Bool("baixar-docs", false, "Baixa empenhos e pagamentos do portal pelos meses da R15, valida, monta manifesto e compara com o acervo")
+	docsAnoAnterior := fs.Bool("docs-ano-anterior", false, "Inclui todos os meses do ano anterior ao baixar documentos (R15)")
+	docsMeses := fs.String("docs-meses", "", "Lista de meses AAAA-MM separados por vírgula para baixar documentos (substitui R15)")
 	retomar := fs.Bool("retomar", true, "Retoma execução interrompida do mesmo dia (R8)")
 	naoInterativo := fs.Bool("nao-interativo", false, "Não faz perguntas interativas de decisão ao fim do resumo")
 	ignorarJanela := fs.Bool("ignorar-janela-contabil", false, "Prossegue sem aviso na janela de encerramento contábil (20/12 a 15/01)")
@@ -361,6 +364,52 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	docsRecarregados := false
 	docsResumoTxt := ""
 	var docsManifestoAbs, docsManifestoSHA string
+	var alertasDocs []mensal.AlertaDocumentoQueda
+	if *baixarDocs && strings.TrimSpace(*docsManifesto) == "" {
+		if strings.TrimSpace(*baseURL) == "" {
+			fmt.Fprintln(stderr, "ERRO: --baixar-docs exige --base (ou PORTAL_API_BASE)")
+			return "", 1
+		}
+		var meses []string
+		if strings.TrimSpace(*docsMeses) != "" {
+			for _, m := range strings.Split(*docsMeses, ",") {
+				if m = strings.TrimSpace(m); m != "" {
+					meses = append(meses, m)
+				}
+			}
+		} else {
+			meses = mensal.MesesDocumentos(hoje, *docsAnoAnterior)
+		}
+		fmt.Fprintf(stdout, "  Baixando e validando empenhos e pagamentos para %d mês(es): %s...\n", len(meses), strings.Join(meses, ", "))
+		refsDocs, err := mensal.CarregarReferenciasDocumentosBanco(ctx, connOrigem)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao ler referências de documentos na origem: %v\n", err)
+			return "", 1
+		}
+		baseDocs, err := pgCopia.BaseDeContratos(ctx)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao ler base de contratos da cópia para validar documentos: %v\n", err)
+			return "", 1
+		}
+		cliDocs := portal.Cliente{
+			Agente: "ComprasPublicasSC/1.0",
+			Pausa:  2 * time.Second,
+			HTTP:   &http.Client{Timeout: 3 * time.Minute},
+		}
+		pastaDocs := filepath.Join(pasta, "documentos")
+		manPath, alertasQ, nBaix, nReap, err := mensal.BaixarEMontarManifestoDocumentos(
+			ctx, cliDocs, *baseURL, pastaDocs, meses, hoje, baseDocs, refsDocs, logger,
+		)
+		if err != nil {
+			estado.Erro = err.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO nos documentos: %v\n", err)
+			return "", 2
+		}
+		fmt.Fprintf(stdout, "  Documentos: %d baixado(s), %d reaproveitado(s), %d alerta(s) de queda.\n", nBaix, nReap, len(alertasQ))
+		alertasDocs = alertasQ
+		*docsManifesto = manPath
+	}
 	if strings.TrimSpace(*docsManifesto) != "" {
 		docsManifestoAbs, err = filepath.Abs(strings.TrimSpace(*docsManifesto))
 		if err != nil {
@@ -447,6 +496,9 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		}
 		r.DocsRecarregados = docsRecarregados
 		r.DocsResumo = docsResumoTxt
+		for _, ad := range alertasDocs {
+			r.AlertasDocumentos = append(r.AlertasDocumentos, ad.Mensagem)
+		}
 		r.TestesMedidos = true
 		r.ModelosMontados = rRun.Pass
 		r.TestesPassaram = rTest.Pass
@@ -467,6 +519,22 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 
 	fmt.Fprintln(stdout)
 	fmt.Fprintln(stdout, mensal.FormatarResumo(resumo))
+
+	if len(alertasDocs) > 0 {
+		fmt.Fprintln(stdout, "ATENÇÃO: um ou mais arquivos de documentos vieram bem menores que os guardados:")
+		for _, ad := range alertasDocs {
+			fmt.Fprintf(stdout, "  - %s\n", ad.Mensagem)
+		}
+		if *naoInterativo {
+			fmt.Fprintln(stderr, "ERRO: queda brusca em documentos exige confirmação interativa.")
+			return "", 1
+		}
+		fmt.Fprint(stdout, `Deseja aceitar esses arquivos mesmo assim? Digite "sim" para continuar: `)
+		if !lerConfirmacaoSimScanner(sc) {
+			fmt.Fprintln(stdout, "Preparo cancelado por queda em documentos.")
+			return "", 0
+		}
+	}
 
 	// Decisões interativas no fim do preparar (Item 1.1: gravadas na cópia e no manifesto)
 	var decisoesUnidades []sink.DecisaoUnidadeSucessora
