@@ -368,57 +368,65 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	estado.Tempos["dbt_preparar"] = time.Since(tDBT).Round(time.Millisecond).String()
 
 	// 7. Coletar resumo real comparando origem vs cópia local
+	montarResumo := func(rRun, rTest mensal.ResultadoDBT) (mensal.ResumoAtualizacao, error) {
+		r, err := mensal.ColetarResumoBanco(ctx, connOrigem, connCopia, "marts", "marts", "intermediate")
+		if err != nil {
+			return r, err
+		}
+		r.DataReferencia = formatarDataBR(dlData)
+		r.NadaGravadoAinda = true
+		r.ColunasExtras = stats.ColunasExtras
+		r.ContratosMedidos = true
+		r.SigefNovos = sigefNovos
+		r.SigefAlterados = sigefAlt
+		r.SigefAusentes = sigefAus
+		r.SicopNovos = sicopNovos
+		r.SicopAlterados = sicopAlt
+		r.SicopAusentes = sicopAus
+		r.MudancasDatas = dryRes.Preview.MudancasDatas
+		r.VoltaramOriginal = dryRes.Preview.VoltaramOriginal
+		r.OutraGestao = dryRes.Preview.OutraGestao
+		for _, aus := range dryRes.Preview.Ausentes {
+			if strings.Contains(aus.Nome, "SICOP") {
+				r.SicopVeioVazio = true
+			}
+			if strings.Contains(aus.Nome, "SIGEF") {
+				r.SigefVeioVazio = true
+			}
+		}
+		for _, o := range dryRes.Preview.OriginaisTrocados {
+			vlMant, _ := strconv.ParseFloat(o.VlMantido, 64)
+			vlNovo, _ := strconv.ParseFloat(o.VlNovo, 64)
+			naSoma := contratoNaSoma(ctx, connCopia, o.CodUnidadeGestora, o.NuContrato)
+			r.DiffOriginalTotal += vlNovo - vlMant
+			if naSoma {
+				r.DiffOriginalSoma += vlNovo - vlMant
+			}
+			k := o.CodUnidadeGestora + "|" + o.CodGestao + "|" + o.NuContrato
+			r.OriginaisTrocados = append(r.OriginaisTrocados, mensal.OriginalResumo{
+				CodUG:      o.CodUnidadeGestora,
+				CodGestao:  o.CodGestao,
+				NuContrato: o.NuContrato,
+				VlMantido:  vlMant,
+				VlNovo:     vlNovo,
+				NaSoma:     naSoma,
+				NotaFicha:  notasFicha[k],
+			})
+		}
+		r.DocsRecarregados = docsRecarregados
+		r.DocsResumo = docsResumoTxt
+		r.TestesMedidos = true
+		r.ModelosMontados = rRun.Pass
+		r.TestesPassaram = rTest.Pass
+		return r, nil
+	}
+
 	fmt.Fprintln(stdout, "[6/7] Montando resumo real comparando origem x cópia local...")
-	resumo, err := mensal.ColetarResumoBanco(ctx, connOrigem, connCopia, "marts", "marts", "intermediate")
+	resumo, err := montarResumo(resRun, resTest)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO ao montar resumo: %v\n", err)
 		return "", 1
 	}
-	resumo.DataReferencia = formatarDataBR(dlData)
-	resumo.NadaGravadoAinda = true
-	resumo.ColunasExtras = stats.ColunasExtras
-	resumo.ContratosMedidos = true
-	resumo.SigefNovos = sigefNovos
-	resumo.SigefAlterados = sigefAlt
-	resumo.SigefAusentes = sigefAus
-	resumo.SicopNovos = sicopNovos
-	resumo.SicopAlterados = sicopAlt
-	resumo.SicopAusentes = sicopAus
-	resumo.MudancasDatas = dryRes.Preview.MudancasDatas
-	resumo.VoltaramOriginal = dryRes.Preview.VoltaramOriginal
-	resumo.OutraGestao = dryRes.Preview.OutraGestao
-	for _, aus := range dryRes.Preview.Ausentes {
-		if strings.Contains(aus.Nome, "SICOP") {
-			resumo.SicopVeioVazio = true
-		}
-		if strings.Contains(aus.Nome, "SIGEF") {
-			resumo.SigefVeioVazio = true
-		}
-	}
-	for _, o := range dryRes.Preview.OriginaisTrocados {
-		vlMant, _ := strconv.ParseFloat(o.VlMantido, 64)
-		vlNovo, _ := strconv.ParseFloat(o.VlNovo, 64)
-		naSoma := contratoNaSoma(ctx, connCopia, o.CodUnidadeGestora, o.NuContrato)
-		resumo.DiffOriginalTotal += vlNovo - vlMant
-		if naSoma {
-			resumo.DiffOriginalSoma += vlNovo - vlMant
-		}
-		k := o.CodUnidadeGestora + "|" + o.CodGestao + "|" + o.NuContrato
-		resumo.OriginaisTrocados = append(resumo.OriginaisTrocados, mensal.OriginalResumo{
-			CodUG:      o.CodUnidadeGestora,
-			CodGestao:  o.CodGestao,
-			NuContrato: o.NuContrato,
-			VlMantido:  vlMant,
-			VlNovo:     vlNovo,
-			NaSoma:     naSoma,
-			NotaFicha:  notasFicha[k],
-		})
-	}
-	resumo.DocsRecarregados = docsRecarregados
-	resumo.DocsResumo = docsResumoTxt
-	resumo.TestesMedidos = true
-	resumo.ModelosMontados = resRun.Pass
-	resumo.TestesPassaram = resTest.Pass
 
 	if err := mensal.SalvarDetalhesResumo(pasta, resumo); err != nil {
 		fmt.Fprintf(stderr, "ERRO ao salvar resumo e detalhes: %v\n", err)
@@ -430,6 +438,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 
 	// Decisões interativas no fim do preparar (Item 1.1: gravadas na cópia e no manifesto)
 	var decisoesUnidades []sink.DecisaoUnidadeSucessora
+	recalcularResumo := false
 	if !*naoInterativo {
 		for _, p := range resumo.ParesUnidades {
 			if p.QtContratos < 3 {
@@ -450,9 +459,47 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 					fmt.Fprintf(stderr, "AVISO: erro ao gravar decisão na cópia: %v\n", err)
 				} else {
 					decisoesUnidades = append(decisoesUnidades, d)
+					if dec == "sim" {
+						recalcularResumo = true
+					}
 				}
 			}
 		}
+	}
+
+	if recalcularResumo {
+		qtAntes := resumo.TotalDepoisQt
+		vlAntes := resumo.TotalDepoisVl
+		fmt.Fprintf(stdout, "Reexecutando dbt na cópia local (%s) após decisões que alteram valores...\n", cfgCopia.DBName)
+		tRecalc := time.Now()
+		resRun2, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "run", filepath.Join(pasta, "dbt-preparar-decisoes-run.log"))
+		if err != nil {
+			estado.Erro = err.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO: %v\n", err)
+			return "", 1
+		}
+		resTest2, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "test", filepath.Join(pasta, "dbt-preparar-decisoes-test.log"))
+		if err != nil {
+			estado.Erro = err.Error()
+			_ = mensal.SalvarEstado(pasta, estado)
+			fmt.Fprintf(stderr, "ERRO: %v\n", err)
+			return "", 1
+		}
+		estado.Tempos["dbt_preparar_decisoes"] = time.Since(tRecalc).Round(time.Millisecond).String()
+		resumo, err = montarResumo(resRun2, resTest2)
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO ao remontar resumo após decisões: %v\n", err)
+			return "", 1
+		}
+		if err := mensal.SalvarDetalhesResumo(pasta, resumo); err != nil {
+			fmt.Fprintf(stderr, "ERRO ao salvar resumo atualizado: %v\n", err)
+			return "", 1
+		}
+		fmt.Fprintf(stdout, "\nDiferença após decisões: %d -> %d contrato(s) (%+d), %.2f -> %.2f (%+.2f)\n\n",
+			qtAntes, resumo.TotalDepoisQt, resumo.TotalDepoisQt-qtAntes,
+			vlAntes, resumo.TotalDepoisVl, resumo.TotalDepoisVl-vlAntes)
+		fmt.Fprintln(stdout, mensal.FormatarResumo(resumo))
 	}
 
 	manifesto := mensal.ManifestoPreparar{
