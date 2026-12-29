@@ -4,12 +4,16 @@
 [ ] Nova feature  [x] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 Evitar contagem dupla na soma do site quando um contrato acompanha a mudança de unidade gestora do órgão,
 corrigir a classificação de software no código oficial 184 e avisar quando um órgão publicou quase todos
 os pagamentos de anos anteriores sem o número do contrato.
+
+Em produção desde 29/12/2026 (`e625225`, pipeline e API). Totais atualizados para 57.445 contratos e
+R$ 37.238.409.793,05, mantendo o pago total inalterado (R$ 32.745.112.011,34 na soma e
+R$ 33.923.604.442,33 em todos).
 
 ## Contexto
 Reformas administrativas mudaram o código de unidade gestora de diversos órgãos estaduais (ex.: Detran

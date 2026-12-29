@@ -4,13 +4,16 @@
 [x] Nova feature  [x] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 Corrigir o cálculo da diferença de valor nos contratos que reúnem cadastros de outras unidades gestoras,
 criar páginas dedicadas para os 21 ramos de contratação (`/ramos` e `/ramos/{slug}`), adicionar a aba
 "Terminam em breve" na lista de contratos e exibir a divisão por forma de contratação nas páginas de ano,
 órgão, ramo e no filtro da lista.
+
+Em produção desde 29/12/2026 (`1b937a7`, pipeline e API). Totais mantidos em 57.445 contratos e
+R$ 37.238.409.793,05, com pago inalterado (R$ 32.745.112.011,34 na soma e R$ 33.923.604.442,33 em todos).
 
 ## Contexto
 1. **Diferença em cadastros reunidos:** quando um contrato mudou de unidade gestora e teve seus registros
