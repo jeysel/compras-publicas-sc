@@ -76,7 +76,7 @@ pagos_mes as materialized (
         fl_ligado
         and etapa = 'pagamento'
         and vl_documentos > 0
-    group by 1, 2
+    group by cod_ug_contrato, nu_contrato
 
 ),
 
@@ -91,7 +91,7 @@ emp_mes as materialized (
         fl_ligado
         and etapa = 'empenho'
         and vl_documentos > 0
-    group by 1, 2
+    group by cod_ug_contrato, nu_contrato
 
 ),
 
@@ -194,7 +194,14 @@ grupos_candidatos as (
     where
         numero_documento is not null
         and empresa_chave is not null
-    group by 1, 2, 3, 4, 5, 6, 7
+    group by
+        cod_unidade_gestora,
+        cod_gestao_chave,
+        empresa_chave,
+        numero_documento,
+        ano_documento,
+        dt_assinatura,
+        dt_inicio
     having
         count(*) between 2 and 3
         and (
@@ -314,7 +321,14 @@ sobreposicao_grupo as (
         and a.dt_inicio = b.dt_inicio
         and a.ord < b.ord
     where a.qt_membros >= 2
-    group by 1, 2, 3, 4, 5, 6, 7
+    group by
+        a.cod_unidade_gestora,
+        a.cod_gestao_chave,
+        a.empresa_chave,
+        a.numero_documento,
+        a.ano_documento,
+        a.dt_assinatura,
+        a.dt_inicio
 
 ),
 
@@ -367,7 +381,15 @@ resumo_grupo as (
         and m.dt_assinatura = ov.dt_assinatura
         and m.dt_inicio = ov.dt_inicio
     where m.qt_membros >= 2
-    group by 1, 2, 3, 4, 5, 6, 7, ov.max_meses_juntos
+    group by
+        m.cod_unidade_gestora,
+        m.cod_gestao_chave,
+        m.empresa_chave,
+        m.numero_documento,
+        m.ano_documento,
+        m.dt_assinatura,
+        m.dt_inicio,
+        ov.max_meses_juntos
 
 ),
 
