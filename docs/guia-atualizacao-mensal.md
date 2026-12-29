@@ -6,22 +6,23 @@
 - **Se o portal retornar 401, 403, 429, 444 ou verificação humana:** o comando para imediatamente sem nova tentativa. Não insista no mesmo dia.
 - **Nunca rode `dbt seed` em base real:** a trava `PERMITE_SEED_CONTRATOS` impede sobrescrita de `raw.contratos`.
 
-## Como rodar (dois passos ou um comando)
+## Como rodar (ordem completa)
 1. Configure a pasta raiz fora de qualquer repositório git com permissão `0700` (`export ATUALIZACAO_RAIZ=<pasta>`) e o comando do dbt (`export ATUALIZACAO_DBT_CMD=<script>`).
-2. **Preparar (sempre em cópia local — nunca grava na origem):** baixa/valida o CSV, lê fichas dos originais trocados (`--ler-fichas`) e classificação dos meses novos (`--classificar`), grava na cópia local, roda `dbt run` + `dbt test` e gera o resumo real + CSVs de detalhe sem PII na pasta `AAAA-MM-DD/`:
+2. **Prepare duas cópias locais a partir de um backup recente** (uma no papel de origem somente leitura e outra como cópia de trabalho): o `preparar` recusa qualquer banco de origem que não seja local, para nunca travar tabelas do banco de produção.
+3. **Preparar (sempre em cópia local — nunca grava na origem):** baixa/valida o CSV, lê fichas dos originais trocados (`--ler-fichas`) e classificação dos meses novos (`--classificar`), grava na cópia local, roda `dbt run` + `dbt test` e gera o resumo real + CSVs de detalhe sem PII na pasta `AAAA-MM-DD/`:
    ```bash
-   ingest preparar --raiz "$ATUALIZACAO_RAIZ" --origem-db <origem> --copia-db <copia_local> \
+   ingest preparar --raiz "$ATUALIZACAO_RAIZ" --origem-db <copia_origem_local> --copia-db <copia_trabalho_local> \
      --dbt-cmd "$ATUALIZACAO_DBT_CMD" --base "$PORTAL_API_BASE" --classificar --ler-fichas
    ```
-   (Para usar um CSV já baixado, passe `--csv <arquivo> --data-download AAAA-MM-DD --periodo-ate AAAA-MM-DD`; para documentos, `--docs-manifesto <manifesto.json>`.)
-3. Leia `AAAA-MM-DD/resumo.txt` inteiro e os CSVs de detalhe (`detalhes-originais.csv`, `detalhes-regras.csv`, `detalhes-reconferir.csv`, `detalhes-duvidas.csv`).
-4. **Aplicar (após revisar o resumo):** confere os hashes dos arquivos e a impressão digital do banco de destino, exibe o resumo e exige `sim` exato (qualquer outra resposta ou Enter vazio cancela sem gravar). Faz backup testado (`pg_dump` + SHA-256 + `pg_restore --list`), guarda `raw.*`/`control.*`, grava os dados, roda `dbt run`/`test` nos esquemas `*_novo`, confere os totais no centavo, faz a troca atômica e testa o site:
+   (Para usar um CSV já baixado, passe `--csv <arquivo> --data-download AAAA-MM-DD --periodo-ate AAAA-MM-DD`; para documentos, `--docs-manifesto <manifesto.json>` ou `--baixar-docs`.)
+4. Leia `AAAA-MM-DD/resumo.txt` inteiro e os CSVs de detalhe (`detalhes-originais.csv`, `detalhes-regras.csv`, `detalhes-reconferir.csv`, `detalhes-duvidas.csv`). Se aceitar decisões interativas (fichas fechadas, destaques ou unidades sucessoras), o `preparar` reexecuta o dbt na cópia e mostra o resumo atualizado antes de salvar o manifesto.
+5. **Aplicar (após revisar o resumo):** confere os hashes dos arquivos e a impressão digital do banco de destino, exibe o resumo e exige `sim` exato (qualquer outra resposta ou Enter vazio cancela sem gravar). Faz backup testado (`pg_dump` + SHA-256 + restauração em banco temporário local), guarda `raw.*`/`control.*`, grava os dados, roda `dbt run`/`test` nos esquemas `*_novo`, confere os totais no centavo (total, por ano e pago), faz a troca atômica e testa o site:
    ```bash
    ingest aplicar --raiz "$ATUALIZACAO_RAIZ" --pasta "$ATUALIZACAO_RAIZ/AAAA-MM-DD" \
      --destino-db <destino> --dbt-cmd "$ATUALIZACAO_DBT_CMD" --site-url <url>
    ```
-   (Para produção real, adicione `--producao`.)
-5. **Atalho em um comando:** `ingest atualizar-mensal` executa `preparar` e `aplicar` em sequência com as mesmas opções (`--so-resumo` para no `preparar`).
+   (Para produção real ou qualquer destino não local, adicione `--producao` e `--site-url` obrigatório.)
+6. **Atalho em um comando:** `ingest atualizar-mensal` executa `preparar` e `aplicar` em sequência com as mesmas opções (`--so-resumo` para no `preparar`).
 
 ## O que olhar no resumo
 - **CONFIRA PRIMEIRO (topo):**

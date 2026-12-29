@@ -76,6 +76,10 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	if strings.TrimSpace(*origemDB) != "" {
 		cfgOrigem.DBName = strings.TrimSpace(*origemDB)
 	}
+	if !mensal.EhHostLocal(cfgOrigem.Host) {
+		fmt.Fprintf(stderr, "ERRO: a origem do preparar deve ser sempre uma cópia local (host atual: %q). Restaure um backup recente em duas cópias locais antes de rodar o preparar.\n", cfgOrigem.Host)
+		return "", 1
+	}
 	if strings.TrimSpace(*copiaDB) == "" {
 		fmt.Fprintln(stderr, "ERRO: informe --copia-db (ou ATUALIZACAO_COPIA_DB); o preparo nunca grava no banco de origem")
 		return "", 1
