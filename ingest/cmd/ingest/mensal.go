@@ -767,12 +767,13 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		return 1
 	}
 
-	// 6. Backup testado com pg_dump + SHA-256 + pg_restore --list (R40)
+	// 6. Backup testado com pg_dump + SHA-256 + restauração em banco local temporário (R40)
 	if estado.Etapa == "preparado" {
-		fmt.Fprintln(stdout, "[1/5] Gerando e testando backup (pg_dump + SHA-256 + pg_restore --list)...")
+		fmt.Fprintln(stdout, "[1/5] Gerando e testando backup (pg_dump + SHA-256 + restauração em banco temporário)...")
 		tBkp := time.Now()
 		dumpPath := filepath.Join(pasta, "backup-antes.dump")
-		hashBkp, tamBkp, err := mensal.FazerETestarBackup(ctx, cfg, dumpPath)
+		cfgLocal := sink.PostgresConfigFromEnv()
+		hashBkp, tamBkp, err := mensal.FazerETestarBackup(ctx, conn, cfg, cfgLocal, dumpPath)
 		if err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)

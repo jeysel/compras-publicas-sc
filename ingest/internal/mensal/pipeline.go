@@ -383,18 +383,20 @@ func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 	return nil
 }
 
-// FazerETestarBackup executa pg_dump em formato customizado, calcula SHA-256 e
-// valida o arquivo com pg_restore --list (R40).
-func FazerETestarBackup(ctx context.Context, cfg sink.PostgresConfig, dumpPath string) (string, int64, error) {
+// FazerETestarBackup executa pg_dump em formato customizado, calcula SHA-256,
+// valida o índice com pg_restore --list, restaura o dump em um banco local
+// temporário e compara quantidade e hash de todas as tabelas raw.* e control.*
+// com o banco original, apagando o temporário ao fim (R40).
+func FazerETestarBackup(ctx context.Context, connOrig *pgx.Conn, cfgDestino, cfgLocal sink.PostgresConfig, dumpPath string) (string, int64, error) {
 	cmd := exec.CommandContext(ctx, "pg_dump",
-		"-h", cfg.Host, "-p", cfg.Port, "-U", cfg.User, "-d", cfg.DBName,
+		"-h", cfgDestino.Host, "-p", cfgDestino.Port, "-U", cfgDestino.User, "-d", cfgDestino.DBName,
 		"-Fc", "-f", dumpPath,
 	)
-	cmd.Env = append(os.Environ(), "PGPASSWORD="+cfg.Password)
+	cmd.Env = append(os.Environ(), "PGPASSWORD="+cfgDestino.Password)
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
 	if err := cmd.Run(); err != nil {
-		return "", 0, fmt.Errorf("pg_dump falhou: %w", err)
+		return "", 0, fmt.Errorf("pg_dump falhou: %w (%s)", err, strings.TrimSpace(errBuf.String()))
 	}
 	hashHex, tam, err := HashArquivo(dumpPath)
 	if err != nil {
@@ -403,10 +405,106 @@ func FazerETestarBackup(ctx context.Context, cfg sink.PostgresConfig, dumpPath s
 	if err := os.WriteFile(dumpPath+".sha256", []byte(hashHex+"\n"), 0o600); err != nil {
 		return "", 0, err
 	}
-	// Valida integridade estrutural do dump com pg_restore --list
-	chk := exec.CommandContext(ctx, "pg_restore", "--list", dumpPath)
-	if err := chk.Run(); err != nil {
-		return "", 0, fmt.Errorf("validação do backup (pg_restore --list) falhou: %w", err)
+	if err := VerificarBackupPorRestauracao(ctx, connOrig, cfgLocal, dumpPath); err != nil {
+		return "", 0, err
 	}
 	return hashHex, tam, nil
+}
+
+// VerificarBackupPorRestauracao valida um arquivo de backup (.dump) listando
+// seu índice, restaurando-o em um banco temporário local e comparando
+// quantidade e hash de todas as tabelas raw.* e control.* com connOrig.
+func VerificarBackupPorRestauracao(ctx context.Context, connOrig *pgx.Conn, cfgLocal sink.PostgresConfig, dumpPath string) error {
+	chk := exec.CommandContext(ctx, "pg_restore", "--list", dumpPath)
+	if out, err := chk.CombinedOutput(); err != nil {
+		return fmt.Errorf("validação do backup (pg_restore --list) falhou: %w (%s)", err, strings.TrimSpace(string(out)))
+	}
+
+	// Lista e calcula hash das tabelas brutas (raw.* e control.*) no banco original.
+	type tabelaHash struct {
+		schema, tabela, hash string
+		qt                   int64
+	}
+	var originais []tabelaHash
+	for _, sch := range []string{"raw", "control"} {
+		rows, err := connOrig.Query(ctx, `
+			SELECT table_name
+			FROM information_schema.tables
+			WHERE table_schema = $1 AND table_type = 'BASE TABLE'
+			ORDER BY table_name
+		`, sch)
+		if err != nil {
+			return fmt.Errorf("erro ao listar tabelas de %s no banco original: %w", sch, err)
+		}
+		var nomes []string
+		for rows.Next() {
+			var nome string
+			if err := rows.Scan(&nome); err != nil {
+				rows.Close()
+				return err
+			}
+			nomes = append(nomes, nome)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		for _, tbl := range nomes {
+			h, n, err := HashTabela(ctx, connOrig, sch, tbl)
+			if err != nil {
+				return fmt.Errorf("erro ao calcular hash de %s.%s no original: %w", sch, tbl, err)
+			}
+			originais = append(originais, tabelaHash{schema: sch, tabela: tbl, hash: h, qt: n})
+		}
+	}
+
+	// Cria banco local temporário para restaurar o dump.
+	cfgAdmin := cfgLocal
+	cfgAdmin.DBName = "postgres"
+	adminConn, err := pgx.Connect(ctx, cfgAdmin.DSN())
+	if err != nil {
+		return fmt.Errorf("erro ao conectar ao Postgres local para testar backup: %w", err)
+	}
+	defer adminConn.Close(ctx)
+
+	tmpDB := fmt.Sprintf("tmp_bkp_verify_%d", time.Now().UnixNano())
+	if _, err := adminConn.Exec(ctx, fmt.Sprintf(`CREATE DATABASE %s`, pgx.Identifier{tmpDB}.Sanitize())); err != nil {
+		return fmt.Errorf("erro ao criar banco temporário de verificação do backup: %w", err)
+	}
+	defer func() {
+		dropCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		_, _ = adminConn.Exec(dropCtx, fmt.Sprintf(`DROP DATABASE IF EXISTS %s WITH (FORCE)`, pgx.Identifier{tmpDB}.Sanitize()))
+	}()
+
+	rest := exec.CommandContext(ctx, "pg_restore",
+		"-h", cfgLocal.Host, "-p", cfgLocal.Port, "-U", cfgLocal.User, "-d", tmpDB,
+		"--no-owner", "--no-privileges", "--exit-on-error", dumpPath,
+	)
+	rest.Env = append(os.Environ(), "PGPASSWORD="+cfgLocal.Password)
+	var restErr bytes.Buffer
+	rest.Stderr = &restErr
+	if err := rest.Run(); err != nil {
+		return fmt.Errorf("restauração de teste do backup falhou: %w (%s)", err, strings.TrimSpace(restErr.String()))
+	}
+
+	cfgTmp := cfgLocal
+	cfgTmp.DBName = tmpDB
+	tmpConn, err := pgx.Connect(ctx, cfgTmp.DSN())
+	if err != nil {
+		return fmt.Errorf("erro ao conectar ao banco temporário restaurado: %w", err)
+	}
+	defer tmpConn.Close(ctx)
+
+	for _, o := range originais {
+		h, n, err := HashTabela(ctx, tmpConn, o.schema, o.tabela)
+		if err != nil {
+			return fmt.Errorf("erro ao verificar %s.%s no backup restaurado: %w", o.schema, o.tabela, err)
+		}
+		if n != o.qt || h != o.hash {
+			return fmt.Errorf("backup restaurado diverge em %s.%s: obtido %d linhas (%s), esperado %d (%s)",
+				o.schema, o.tabela, n, h, o.qt, o.hash)
+		}
+	}
+	return nil
 }
