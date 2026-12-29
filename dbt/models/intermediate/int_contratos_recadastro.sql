@@ -400,6 +400,9 @@ confirmados as (
     where
         fl_todos_tem_fim
         and min_dt_fim = max_dt_fim
+        -- Prazo original acima de 5 anos fica fora da regra automática (spec 064):
+        -- em contratos de 10 ou 30 anos, o fim igual não prova recadastro.
+        and min_dt_fim <= dt_inicio + interval '5 years'
         and fl_antigos_sem_prorrogacao
         and not fl_todos_encerrados_final
         and max_meses_juntos <= 2
@@ -419,6 +422,54 @@ confirmados as (
         )
         and greatest(vl_assinatura_primeiro, vl_original_primeiro) > 0
         and vl_assinatura_ultimo <= 1.15 * greatest(vl_assinatura_primeiro, vl_original_primeiro)
+
+),
+
+-- Lista versionada de recadastros conferidos cujo número novo mudou dentro do
+-- primeiro ano e depois recebeu o valor acumulado no original publicado (spec 064).
+conferidos_recadastro as (
+
+    select
+        lista.cod_unidade_gestora,
+        lista.cod_gestao,
+        lista.nu_contrato_origem,
+        lista.nu_contrato_destino_final,
+        lista.nu_contrato_origem as nu_contrato_primeiro,
+        lista.cod_unidade_gestora as cod_unidade_valor,
+        lista.nu_contrato_origem as nu_contrato_valor,
+        lista.vl_recadastro,
+        'primeiro_cadastro'::text as origem_valor_recadastro,
+        'recadastro'::text as caso
+    from (
+        values
+            -- 134/SAP/2020: 2021CT001332 pagou a partir de mar/2021 (8 meses antes da
+            -- renovação de 11/11/2021); 2020CT004883 pagou 1 mês e registra o 1º ano.
+            ('540096'::text, '54096'::text, '2020CT004883'::text, '2021CT001332'::text, 50355570.41::numeric(18, 2)),
+            -- 127/SAP/2020: 2021CT001308 pagou a partir de mar/2021 (8 meses antes da
+            -- renovação de 11/11/2021); 2020CT005001 pagou 1 mês e registra o 1º ano.
+            ('540096'::text, '54096'::text, '2020CT005001'::text, '2021CT001308'::text, 17652256.37::numeric(18, 2))
+    ) as lista (
+        cod_unidade_gestora,
+        cod_gestao,
+        nu_contrato_origem,
+        nu_contrato_destino_final,
+        vl_recadastro
+    )
+    where
+        exists (
+            select 1
+            from {{ ref('stg_contratos') }} as orig
+            where
+                orig.cod_unidade_gestora = lista.cod_unidade_gestora
+                and orig.nu_contrato = lista.nu_contrato_origem
+        )
+        and exists (
+            select 1
+            from {{ ref('stg_contratos') }} as dest
+            where
+                dest.cod_unidade_gestora = lista.cod_unidade_gestora
+                and dest.nu_contrato = lista.nu_contrato_destino_final
+        )
 
 )
 
@@ -442,4 +493,16 @@ inner join confirmados as c
     and m.ano_documento = c.ano_documento
     and m.dt_assinatura = c.dt_assinatura
     and m.dt_inicio = c.dt_inicio
-where m.ord < m.qt_membros
+where
+    m.ord < m.qt_membros
+    and not exists (
+        select 1
+        from conferidos_recadastro as cr
+        where
+            cr.cod_unidade_gestora = m.cod_unidade_gestora
+            and cr.nu_contrato_origem = m.nu_contrato
+    )
+
+union all
+
+select * from conferidos_recadastro

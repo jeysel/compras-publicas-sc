@@ -265,6 +265,27 @@ recadastros_valor as (
         rec.cod_unidade_gestora asc,
         rec.nu_contrato_destino_final asc
 
+),
+
+renovacoes_periodo_novo as (
+
+    select
+        r.cod_unidade_gestora,
+        r.cod_gestao,
+        r.nu_contrato,
+        r.vl_periodo_novo::numeric(18, 2) as vl_conta,
+        'assinatura'::text as origem_valor,
+        'renovacao_periodo_novo'::text as sinal,
+        r.nu_contrato_primeiro as nu_contrato_seguinte
+    from {{ ref('stg_renovacao_valor_total') }} as r
+    where exists (
+        select 1
+        from {{ ref('stg_contratos') }} as stg
+        where
+            stg.cod_unidade_gestora = r.cod_unidade_gestora
+            and stg.nu_contrato = r.nu_contrato
+    )
+
 )
 
 select finais.*
@@ -275,9 +296,13 @@ left join cadeias_valor as cv
 left join recadastros_valor as rv
     on finais.cod_unidade_gestora = rv.cod_unidade_gestora
     and finais.nu_contrato = rv.nu_contrato
+left join renovacoes_periodo_novo as rpn
+    on finais.cod_unidade_gestora = rpn.cod_unidade_gestora
+    and finais.nu_contrato = rpn.nu_contrato
 where
     cv.nu_contrato is null
     and rv.nu_contrato is null
+    and rpn.nu_contrato is null
 
 union all
 
@@ -319,6 +344,10 @@ where rv.nu_contrato is null
 union all
 
 select * from recadastros_valor
+
+union all
+
+select * from renovacoes_periodo_novo
 
 union all
 
@@ -378,11 +407,15 @@ left join {{ ref('int_contratos_mudanca_unidade') }} as cadeia
 left join recadastros_valor as rv
     on conferencia.cod_unidade_gestora = rv.cod_unidade_gestora
     and conferencia.nu_contrato = rv.nu_contrato
+left join renovacoes_periodo_novo as rpn
+    on conferencia.cod_unidade_gestora = rpn.cod_unidade_gestora
+    and conferencia.nu_contrato = rpn.nu_contrato
 where
     conferencia.tipo in ('assinatura', 'assinatura_sem_final')
     and finais.nu_contrato is null
     and cadeia.nu_contrato_destino_final is null
     and rv.nu_contrato is null
+    and rpn.nu_contrato is null
 
 union all
 
@@ -406,9 +439,13 @@ left join {{ ref('int_contratos_mudanca_unidade') }} as cadeia
 left join recadastros_valor as rv
     on conferencia.cod_unidade_gestora = rv.cod_unidade_gestora
     and conferencia.nu_contrato = rv.nu_contrato
+left join renovacoes_periodo_novo as rpn
+    on conferencia.cod_unidade_gestora = rpn.cod_unidade_gestora
+    and conferencia.nu_contrato = rpn.nu_contrato
 where
     conferencia.tipo in ('original', 'original_sem_final', 'original_alterado', 'alteracao_unica')
     and conferencia.fl_mudou_original
     and finais.nu_contrato is null
     and cadeia.nu_contrato_destino_final is null
     and rv.nu_contrato is null
+    and rpn.nu_contrato is null

@@ -31,16 +31,20 @@ contando.
   diferente ou data de inclusão com mais de 60 dias de diferença).
 
 ### 2. Classificação
-- **`recadastro`:** mesmo objeto, mesma data de fim original (`dt_fim`), sem prorrogação prévia registrada
+- **`recadastro`:** mesmo objeto, mesma data de fim original (`dt_fim`) com prazo original de até 5 anos
+  (prazos acima de 5 anos ficam fora da regra automática, como `duvida`), sem prorrogação prévia registrada
   no cadastro antigo (`dt_fim_atual <= dt_fim`), sem pagamento paralelo por mais de 2 meses, sem que o
   cadastro antigo tenha exaurido o valor original em pagamentos (`< 90%`), e com valor do cadastro novo
   compatível com o valor na assinatura do primeiro cadastro ou com o saldo dele (até 115% do primeiro).
   Quando um registro não tem empenho nem pagamento ao lado de outro que paga, só é `recadastro` se objeto,
-  vigência (original e atual) e valor forem idênticos.
+  vigência (original e atual) e valor forem idênticos. Casos conferidos em que o número mudou dentro do
+  primeiro ano e o novo recebeu o valor acumulado entram em lista versionada com prova.
 - **`renovacao`:** fim original maior no número novo, ou cada número cobrindo um período/exercício com valor
   próximo do pago nele. Todos continuam contando.
 - **`renovacao_com_total`:** o número novo surgiu em renovação (fim original maior), mas o valor publicado
-  soma também períodos anteriores. Não é alterado nesta spec; fica documentado para decisão posterior.
+  soma também períodos anteriores. Nunca é corrigido por regra automática: casos conferidos entram na lista
+  versionada (`stg_renovacao_valor_total`) contando apenas o valor e o prazo do período novo, com diferença
+  omitida e ligação para o primeiro cadastro.
 - **`lote`:** objeto, lote, regional ou local diferente, grupos com mais de 3 registros (viaturas/unidades),
   ou pagamentos simultâneos por mais de 2 meses. Todos continuam contando.
 - **`duvida`:** falta prova suficiente para classificar como `recadastro`. Não é alterado.

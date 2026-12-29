@@ -290,6 +290,8 @@ unit_tests:
         rows: []
       - input: ref('int_contratos_recadastro')
         rows: []
+      - input: ref('stg_renovacao_valor_total')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "2023CT000001", cod_grupo: "A", exercicio: 2023}

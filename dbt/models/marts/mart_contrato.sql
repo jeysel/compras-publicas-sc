@@ -100,11 +100,12 @@ contratos as (
         recad_para.nu_contrato_destino_final is not null as fl_outro_numero,
         coalesce(mudou_para.cod_unidade_destino_final, recad_para.cod_unidade_gestora) as cod_unidade_destino_final,
         coalesce(mudou_para.nu_contrato_destino_final, recad_para.nu_contrato_destino_final) as nu_contrato_destino_final,
-        coalesce(veio_recad.cod_unidade_gestora, veio_de.cod_unidade_origem) as cod_unidade_origem_mudanca,
-        coalesce(veio_recad.nu_contrato_primeiro, veio_de.nu_contrato_origem) as nu_contrato_origem_mudanca,
+        coalesce(veio_recad.cod_unidade_gestora, renov.cod_unidade_gestora, veio_de.cod_unidade_origem) as cod_unidade_origem_mudanca,
+        coalesce(veio_recad.nu_contrato_primeiro, renov.nu_contrato_primeiro, veio_de.nu_contrato_origem) as nu_contrato_origem_mudanca,
         veio_recad.nu_contrato_primeiro is not null as fl_recadastrado,
         (
             veio_recad.nu_contrato_primeiro is not null
+            or renov.nu_contrato is not null
             or (
                 veio_de.nu_contrato_origem is not null
                 and not (
@@ -113,8 +114,14 @@ contratos as (
                 )
             )
         ) as fl_juntou_cadastros,
-        coalesce(veio_recad.vl_recadastro, veio_de.vl_cadeia) as vl_cadeia,
-        coalesce(veio_recad.origem_valor_recadastro, veio_de.origem_valor_cadeia) as origem_valor_cadeia,
+        coalesce(veio_recad.vl_recadastro, renov.vl_periodo_novo, veio_de.vl_cadeia) as vl_cadeia,
+        coalesce(
+            veio_recad.origem_valor_recadastro,
+            case when renov.nu_contrato is not null then 'renovacao_periodo_novo' end,
+            veio_de.origem_valor_cadeia
+        ) as origem_valor_cadeia,
+        renov.dt_inicio_periodo as dt_inicio_periodo_novo,
+        renov.dt_fim_periodo as dt_fim_periodo_novo,
         stg_valor.dt_inicio as dt_inicio_valor_cadeia,
         stg_valor.dt_fim as dt_fim_valor_cadeia,
         ficha_valor.nu_contrato is not null as fl_ficha_valor_cadeia,
@@ -156,6 +163,9 @@ contratos as (
     left join veio_de_recadastro as veio_recad
         on stg.cod_unidade_gestora = veio_recad.cod_unidade_gestora
         and stg.nu_contrato = veio_recad.nu_contrato_destino_final
+    left join {{ ref('stg_renovacao_valor_total') }} as renov
+        on stg.cod_unidade_gestora = renov.cod_unidade_gestora
+        and stg.nu_contrato = renov.nu_contrato
     left join {{ ref('stg_contratos') }} as stg_valor
         on coalesce(veio_recad.cod_unidade_valor, veio_de.cod_unidade_valor) = stg_valor.cod_unidade_gestora
         and coalesce(veio_recad.nu_contrato_valor, veio_de.nu_contrato_valor) = stg_valor.nu_contrato
@@ -225,10 +235,12 @@ com_valores as (
         end as motivo_fora,
         {{ slug('contratos.nu_contrato') }} as slug_numero,
         case
+            when contratos.dt_inicio_periodo_novo is not null then contratos.dt_inicio_periodo_novo
             when contratos.origem_valor_cadeia is not null then contratos.dt_inicio_valor_cadeia
             else contratos.dt_inicio
         end as dt_inicio_prazo,
         case
+            when contratos.dt_fim_periodo_novo is not null then contratos.dt_fim_periodo_novo
             when contratos.origem_valor_cadeia is not null then
                 case
                     when contratos.fl_ficha_valor_cadeia then contratos.dt_fim_lido_valor_cadeia
@@ -385,6 +397,8 @@ select
     -- Diferença omitida em cadastros reunidos e forma de contratação (spec 063)
     contratos.fl_juntou_cadastros,
     contratos.fl_recadastrado,
+    contratos.dt_inicio_periodo_novo,
+    contratos.dt_fim_periodo_novo,
     {{ forma_contratacao('contratos.nm_modalidade') }} as forma_contratacao,
     {{ slug(forma_contratacao('contratos.nm_modalidade')) }} as slug_forma_contratacao
 from com_prazo as contratos

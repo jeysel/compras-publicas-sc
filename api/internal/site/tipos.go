@@ -248,9 +248,11 @@ type Ficha struct {
 	OrigemUnidade       *OrigemUnidade       `json:"origem_unidade,omitempty" doc:"Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão"`
 	AvisoPagamento      string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
 	AvisoCadastroTardio string               `json:"aviso_cadastro_tardio,omitempty" doc:"Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original"`
-	OrigemValorCadeia   string               `json:"origem_valor_cadeia,omitempty" enum:"primeiro_cadastro,maior_cadastro" doc:"Quando o contrato veio de outra unidade com a mesma data de assinatura e o mesmo documento, indica se o valor vem do primeiro cadastro ou do maior"`
+	OrigemValorCadeia   string               `json:"origem_valor_cadeia,omitempty" enum:"primeiro_cadastro,maior_cadastro,renovacao_periodo_novo" doc:"Indica quando o valor na assinatura vem do primeiro cadastro, do maior cadastro da cadeia ou só do período novo de uma renovação"`
 	DiferencaOmitidaCadastros bool           `json:"diferenca_omitida_cadastros,omitempty" doc:"Verdadeiro quando o contrato reúne cadastros anteriores e o valor atualizado não cobre o mesmo período da assinatura"`
 	Recadastrado              bool           `json:"recadastrado,omitempty" doc:"Verdadeiro quando o contrato foi recadastrado com outro número na mesma unidade gestora e conta pelo primeiro cadastro"`
+	InicioPeriodoNovo         string         `json:"inicio_periodo_novo,omitempty" doc:"Início do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
+	FimPeriodoNovo            string         `json:"fim_periodo_novo,omitempty" doc:"Fim do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
 }
 
 type TotalLista struct {

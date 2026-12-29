@@ -66,6 +66,14 @@ unit_tests:
           - {cod_unidade_gestora: "280001", cod_gestao: "1", nu_contrato: "2023CT000070", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "88888888", id_contratado: "88888888000100", nu_documento_legal: "3/2022", dt_assinatura: "2022-03-17", ano_assinatura: 2022, dt_inicio: "2022-03-17", dt_fim: "2024-03-17", dt_fim_atual: "2024-03-17", dt_inclusao: "2023-08-21", ds_situacao: "Em Execução", vl_original: 1575991.62, vl_atual: 1575991.62, ds_objeto: "Hospedagem de equipamentos", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
           - {cod_unidade_gestora: "280001", cod_gestao: "1", nu_contrato: "2023CT000071", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "88888888", id_contratado: "88888888000100", nu_documento_legal: "3/2022", dt_assinatura: "2022-03-17", ano_assinatura: 2022, dt_inicio: "2022-03-17", dt_fim: "2024-03-17", dt_fim_atual: "2024-03-17", dt_inclusao: "2023-12-05", ds_situacao: "A Empenhar", vl_original: 1511474.58, vl_atual: 1511474.58, ds_objeto: "Hospedagem de equipamentos", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
 
+          # 9. Prazo original acima de 5 anos (30 anos -> fora da regra automática)
+          - {cod_unidade_gestora: "260001", cod_gestao: "1", nu_contrato: "2025CT001104", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "99999999", id_contratado: "99999999000100", nu_documento_legal: "393/2024", dt_assinatura: "2024-10-18", ano_assinatura: 2024, dt_inicio: "2024-12-01", dt_fim: "2054-12-01", dt_fim_atual: "2054-12-01", dt_inclusao: "2025-02-26", ds_situacao: "Em Execução Especial", vl_original: 259999.95, vl_atual: 259999.95, ds_objeto: "Fornecimento de água potável", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "260001", cod_gestao: "1", nu_contrato: "2025CT001345", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "99999999", id_contratado: "99999999000100", nu_documento_legal: "393/2024", dt_assinatura: "2024-10-18", ano_assinatura: 2024, dt_inicio: "2024-12-01", dt_fim: "2054-12-01", dt_fim_atual: "2054-12-01", dt_inclusao: "2025-11-28", ds_situacao: "Em Execução Especial", vl_original: 200000.00, vl_atual: 200000.00, ds_objeto: "Fornecimento de água potável", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
+
+          # 10. Recadastro da lista versionada com fim original diferente (134/SAP/2020)
+          - {cod_unidade_gestora: "540096", cod_gestao: "54096", nu_contrato: "2020CT004883", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "10101010", id_contratado: "10101010000100", nu_documento_legal: "134/SAP/2020", dt_assinatura: "2020-11-23", ano_assinatura: 2020, dt_inicio: "2020-11-23", dt_fim: "2021-11-22", dt_fim_atual: "2021-11-22", dt_inclusao: "2020-12-02", ds_situacao: "Encerrado", vl_original: 50355570.41, vl_atual: 1850567.19, ds_objeto: "Cogestão do complexo penitenciário", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
+          - {cod_unidade_gestora: "540096", cod_gestao: "54096", nu_contrato: "2021CT001332", sistema_origem: "SIGEF", tipo_instrumento: "contrato", raiz_cnpj: "10101010", id_contratado: "10101010000100", nu_documento_legal: "134/SAP/2020", dt_assinatura: "2020-11-23", ano_assinatura: 2020, dt_inicio: "2020-11-23", dt_fim: "2022-11-22", dt_fim_atual: "2026-11-22", dt_inclusao: "2022-11-21", ds_situacao: "Vencido", vl_original: 108516020.86, vl_atual: 406200599.66, ds_objeto: "Cogestão do complexo penitenciário", fl_inativo: false, fl_em_edicao: false, fl_sem_execucao: false, fl_teste: false, fl_valor_suspeito: false}
+
       - input: ref('int_contratos_repetidos')
         rows: []
       - input: ref('int_conferencia_registro')
@@ -102,6 +110,9 @@ unit_tests:
           - {cod_ug_contrato: "450001", nu_contrato: "2025CT000061", mes: "2025-04-01", etapa: "pagamento", vl_documentos: 50000.00, fl_ligado: true}
           # Caso 8: só o primeiro pagou
           - {cod_ug_contrato: "280001", nu_contrato: "2023CT000070", mes: "2023-09-01", etapa: "pagamento", vl_documentos: 100000.00, fl_ligado: true}
+          # Caso 9: contrato de 30 anos (fora da regra automática mesmo com passagem limpa)
+          - {cod_ug_contrato: "260001", nu_contrato: "2025CT001104", mes: "2025-03-01", etapa: "empenho", vl_documentos: 50000.00, fl_ligado: true}
+          - {cod_ug_contrato: "260001", nu_contrato: "2025CT001345", mes: "2025-12-01", etapa: "pagamento", vl_documentos: 50000.00, fl_ligado: true}
     expect:
       rows:
         - {cod_unidade_gestora: "480091", nu_contrato_origem: "2025CT000001", nu_contrato_destino_final: "2026CT000002", nu_contrato_primeiro: "2025CT000001", cod_unidade_valor: "480091", nu_contrato_valor: "2025CT000001", vl_recadastro: "6791980.08", caso: "recadastro"}
@@ -109,12 +120,13 @@ unit_tests:
         - {cod_unidade_gestora: "270025", nu_contrato_origem: "2024CT000020", nu_contrato_destino_final: "2025CT000022", nu_contrato_primeiro: "2024CT000020", cod_unidade_valor: "270025", nu_contrato_valor: "2024CT000020", vl_recadastro: "807364.56", caso: "recadastro"}
         - {cod_unidade_gestora: "270025", nu_contrato_origem: "2024CT000021", nu_contrato_destino_final: "2025CT000022", nu_contrato_primeiro: "2024CT000020", cod_unidade_valor: "270025", nu_contrato_valor: "2024CT000020", vl_recadastro: "807364.56", caso: "recadastro"}
         - {cod_unidade_gestora: "160020", nu_contrato_origem: "2022CT000030", nu_contrato_destino_final: "2023CT000031", nu_contrato_primeiro: "2022CT000030", cod_unidade_valor: "410012", nu_contrato_valor: "2020CT000030", vl_recadastro: "150000.00", caso: "recadastro"}
+        - {cod_unidade_gestora: "540096", nu_contrato_origem: "2020CT004883", nu_contrato_destino_final: "2021CT001332", nu_contrato_primeiro: "2020CT004883", cod_unidade_valor: "540096", nu_contrato_valor: "2020CT004883", vl_recadastro: "50355570.41", caso: "recadastro"}
 
   - name: int_contratos_valor_recadastro_com_saldo
     description: >
       Quando o recadastro envolve um contrato antes tratado por saldo/empenhado,
-      o destino final conta pelo valor na assinatura do primeiro cadastro sem
-      duplicar regra de saldo.
+      o destino final conta pelo valor na assinatura do primeiro cadastro; e na
+      renovação com valor total da lista versionada, conta só o período novo.
     model: int_contratos_valor
     given:
       - input: ref('int_contratos_mudanca_unidade')
@@ -122,6 +134,9 @@ unit_tests:
       - input: ref('int_contratos_recadastro')
         rows:
           - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato_origem: "2025CT004574", nu_contrato_destino_final: "2026CT003949", nu_contrato_primeiro: "2025CT004574", vl_recadastro: 22192238.81, origem_valor_recadastro: "primeiro_cadastro", caso: "recadastro"}
+      - input: ref('stg_renovacao_valor_total')
+        rows:
+          - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2026CT005491", nu_contrato_primeiro: "2023CT003549", vl_periodo_novo: 12308824.89}
       - input: ref('int_contratos_grupo')
         rows:
           - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2025CT004574", cod_grupo: "G1", exercicio: 2025}
@@ -130,6 +145,7 @@ unit_tests:
         rows:
           - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2025CT004574", vl_original: 22192238.81, vl_atual: 22192238.81, ds_situacao: "Em Alteração"}
           - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2026CT003949", vl_original: 16056697.33, vl_atual: 16056697.33, ds_situacao: "Em Execução Especial"}
+          - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2026CT005491", vl_original: 45586805.40, vl_atual: 50696555.87, ds_situacao: "Em Execução Especial"}
       - input: ref('int_conferencia_registro')
         rows:
           - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2025CT004574", tipo: "empenhado", vl_conta: 7756003.37, nu_contrato_relacionado: "2026CT003949"}
@@ -137,3 +153,4 @@ unit_tests:
       rows:
         - {cod_unidade_gestora: "480091", nu_contrato: "2025CT004574", vl_conta: "7756003.37", origem_valor: "empenhado", sinal: "conferido"}
         - {cod_unidade_gestora: "480091", nu_contrato: "2026CT003949", vl_conta: "22192238.81", origem_valor: "assinatura", sinal: "primeiro_cadastro"}
+        - {cod_unidade_gestora: "480091", nu_contrato: "2026CT005491", vl_conta: "12308824.89", origem_valor: "assinatura", sinal: "renovacao_periodo_novo"}

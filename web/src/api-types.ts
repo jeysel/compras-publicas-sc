@@ -1081,7 +1081,7 @@ export interface components {
             /** @description Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão */
             origem_unidade?: components["schemas"]["OrigemUnidade"];
             /** @description Quando o contrato veio de outra unidade com a mesma data de assinatura e o mesmo documento, indica se o valor vem do primeiro cadastro ou do maior */
-            origem_valor_cadeia?: "primeiro_cadastro" | "maior_cadastro";
+            origem_valor_cadeia?: "primeiro_cadastro" | "maior_cadastro" | "renovacao_periodo_novo";
             /** @description Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida */
             classificacao?: components["schemas"]["Classificacao"];
             /** @description Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha */
@@ -1173,6 +1173,8 @@ export interface components {
             /** Format: double */
             valor_pago?: number | null;
             diferenca_omitida_cadastros?: boolean;
+            fim_periodo_novo?: string;
+            inicio_periodo_novo?: string;
             recadastrado?: boolean;
         };
         Filtros: {
