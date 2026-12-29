@@ -38,7 +38,7 @@ with conferidos as (
         grupo.nu_contrato,
         grupo.cod_grupo,
         grupo.exercicio,
-        coalesce(conferencia.vl_original_mantido, stg.vl_original) as vl_original,
+        coalesce(conferencia.vl_original_mantido, mantido.vl_original_mantido, stg.vl_original) as vl_original,
         stg.vl_atual,
         stg.ds_situacao,
         coalesce(conferencia.tipo, '') as tipo
@@ -51,6 +51,10 @@ with conferidos as (
         on grupo.cod_unidade_gestora = conferencia.cod_unidade_gestora
         and grupo.cod_gestao is not distinct from conferencia.cod_gestao
         and grupo.nu_contrato = conferencia.nu_contrato
+    left join {{ ref('stg_valor_original_mantido') }} as mantido
+        on grupo.cod_unidade_gestora = mantido.cod_unidade_gestora
+        and grupo.cod_gestao is not distinct from mantido.cod_gestao
+        and grupo.nu_contrato = mantido.nu_contrato
 
 ),
 
@@ -449,3 +453,45 @@ where
     and cadeia.nu_contrato_destino_final is null
     and rv.nu_contrato is null
     and rpn.nu_contrato is null
+
+union all
+
+-- Valor original mantido quando a fonte trocou o original em carga nova (spec 057, R29).
+select
+    mantido.cod_unidade_gestora,
+    mantido.cod_gestao,
+    mantido.nu_contrato,
+    mantido.vl_original_mantido,
+    'original',
+    'original_mantido',
+    null
+from {{ ref('stg_valor_original_mantido') }} as mantido
+inner join {{ ref('stg_contratos') }} as stg
+    on mantido.cod_unidade_gestora = stg.cod_unidade_gestora
+    and mantido.cod_gestao is not distinct from stg.cod_gestao
+    and mantido.nu_contrato = stg.nu_contrato
+left join finais
+    on mantido.cod_unidade_gestora = finais.cod_unidade_gestora
+    and mantido.cod_gestao is not distinct from finais.cod_gestao
+    and mantido.nu_contrato = finais.nu_contrato
+left join {{ ref('int_contratos_mudanca_unidade') }} as cadeia
+    on mantido.cod_unidade_gestora = cadeia.cod_unidade_destino_final
+    and mantido.nu_contrato = cadeia.nu_contrato_destino_final
+    and cadeia.caso = 'cadeia_mesma_data'
+left join recadastros_valor as rv
+    on mantido.cod_unidade_gestora = rv.cod_unidade_gestora
+    and mantido.nu_contrato = rv.nu_contrato
+left join renovacoes_periodo_novo as rpn
+    on mantido.cod_unidade_gestora = rpn.cod_unidade_gestora
+    and mantido.nu_contrato = rpn.nu_contrato
+left join {{ ref('int_conferencia_registro') }} as conf
+    on mantido.cod_unidade_gestora = conf.cod_unidade_gestora
+    and mantido.cod_gestao is not distinct from conf.cod_gestao
+    and mantido.nu_contrato = conf.nu_contrato
+where
+    stg.vl_original is distinct from mantido.vl_original_mantido
+    and finais.nu_contrato is null
+    and cadeia.nu_contrato_destino_final is null
+    and rv.nu_contrato is null
+    and rpn.nu_contrato is null
+    and conf.nu_contrato is null

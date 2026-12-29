@@ -238,3 +238,76 @@ func TestUpsertAvisaSistemaAusente(t *testing.T) {
 		t.Errorf("só SICOP: %s", got)
 	}
 }
+
+func TestUpsertOriginalTrocadoEOutraGestao(t *testing.T) {
+	ctx := context.Background()
+	s := novaBase(t, "_orig_gestao")
+
+	makeRow := func(gestao, orig, atual, dtAss, dtFim, dtInc string) normalizer.Row {
+		raw := make([]string, len(normalizer.ExpectedColumns))
+		raw[normalizer.ColumnIndex("cdunidadegestora")] = "150001"
+		raw[normalizer.ColumnIndex("cdgestao")] = gestao
+		raw[normalizer.ColumnIndex("nucontrato")] = "2026CT000100"
+		raw[normalizer.ColumnIndex("vloriginal")] = orig
+		raw[normalizer.ColumnIndex("vlatual")] = atual
+		raw[normalizer.ColumnIndex("dtassinatura")] = dtAss
+		raw[normalizer.ColumnIndex("dtfim")] = dtFim
+		raw[normalizer.ColumnIndex("dtinclusao")] = dtInc
+		row, err := normalizer.ConvertRow(raw, 2)
+		if err != nil {
+			t.Fatalf("ConvertRow: %v", err)
+		}
+		return row
+	}
+
+	// Carga inicial
+	if _, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "1000,00", "1000,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-01-11 00:00:00"),
+	}, UpsertOptions{}); err != nil {
+		t.Fatalf("carga inicial: %v", err)
+	}
+
+	// Carga 2: fonte troca o valor original para 1500,00
+	r2, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "1500,00", "1500,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-02-01 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 2: %v", err)
+	}
+	if len(r2.Preview.OriginaisTrocados) != 1 || r2.Preview.OriginaisTrocados[0].VlMantido != "1000.00" {
+		t.Fatalf("esperava 1 original trocado mantendo 1000.00, deu %+v", r2.Preview.OriginaisTrocados)
+	}
+
+	// Carga 3: fonte troca de novo para 2000,00 -> mantém o primeiro mantido (1000,00)
+	r3, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "2000,00", "2000,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-03-01 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 3: %v", err)
+	}
+	if len(r3.Preview.OriginaisTrocados) != 1 || r3.Preview.OriginaisTrocados[0].VlMantido != "1000.00" {
+		t.Fatalf("esperava manter o primeiro original 1000.00, deu %+v", r3.Preview.OriginaisTrocados)
+	}
+
+	// Carga 4: fonte volta para 1000,00 -> sai da pendência
+	r4, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("1", "1000,00", "2000,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-03-01 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 4: %v", err)
+	}
+	if r4.Preview.VoltaramOriginal != 1 || len(r4.Preview.OriginaisTrocados) != 0 {
+		t.Fatalf("esperava 1 retorno ao original, deu voltaram=%d trocados=%d", r4.Preview.VoltaramOriginal, len(r4.Preview.OriginaisTrocados))
+	}
+
+	// Carga 5: mesmo UG e número com outra gestão (R35) -> não sobrescreve
+	r5, err := s.Upsert(ctx, []normalizer.Row{
+		makeRow("2", "500,00", "500,00", "2026-01-10 00:00:00", "2026-12-31 00:00:00", "2026-01-11 00:00:00"),
+	}, UpsertOptions{})
+	if err != nil {
+		t.Fatalf("carga 5: %v", err)
+	}
+	if len(r5.Preview.OutraGestao) != 1 || r5.TotalFinal != 2 {
+		t.Fatalf("esperava 1 outra gestão e 2 linhas, deu outra=%+v total=%d", r5.Preview.OutraGestao, r5.TotalFinal)
+	}
+}

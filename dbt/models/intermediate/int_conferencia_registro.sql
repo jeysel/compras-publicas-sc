@@ -14,6 +14,10 @@
 -- No registro em dobro, o que fica precisa contar na soma.
 -- ─────────────────────────────────────────────────────────────────────────────
 
+{% set aceitas = adapter.get_relation(
+    database=target.database, schema='control', identifier='conferencia_aceita'
+) if execute else none %}
+
 with listas as (
 
     select
@@ -30,7 +34,8 @@ with listas as (
         texto,
         fonte,
         dt_conferencia,
-        case when tipo = 'original_alterado' then 3 else 1 end as ordem
+        case when tipo = 'original_alterado' then 3 else 1 end as ordem,
+        0 as origem_dinamica
     from {{ ref('stg_conferencia_registro') }}
 
     union all
@@ -58,9 +63,37 @@ with listas as (
             else 'Ficha do contrato no Portal da Transparência de SC'
         end,
         dt_leitura,
-        case when tipo = 'original_alterado' then 4 else 2 end
+        case when tipo = 'original_alterado' then 4 else 2 end,
+        0
     from {{ ref('stg_ficha_assinatura') }}
     where tipo in ('assinatura', 'original_alterado')
+    {% if aceitas is not none %}
+
+    union all
+
+    select
+        cod_unidade_gestora::varchar,
+        cod_gestao::varchar,
+        nu_contrato::varchar,
+        tipo::text,
+        vl_original_conferido::numeric(18, 2),
+        vl_atual_conferido::numeric(18, 2),
+        ds_situacao_conferida::text,
+        dt_assinatura_conferida::date,
+        vl_conta::numeric(18, 2),
+        nu_contrato_relacionado::varchar,
+        texto::text,
+        fonte::text,
+        dt_conferencia::date,
+        0 as ordem,
+        1 as origem_dinamica
+    from {{ aceitas }}
+    where tipo in (
+        'original', 'original_sem_final', 'original_alterado',
+        'assinatura', 'assinatura_sem_final',
+        'final', 'empenhado', 'em_dobro', 'alteracao_unica'
+    )
+    {% endif %}
 
 ),
 
@@ -68,7 +101,17 @@ conferidos as (
 
     select distinct on (cod_unidade_gestora, cod_gestao, nu_contrato) *
     from listas
-    order by cod_unidade_gestora, cod_gestao, nu_contrato, ordem
+    order by
+        cod_unidade_gestora asc,
+        cod_gestao asc,
+        nu_contrato asc,
+        -- Entre lista versionada e tabela aceita (R33/R52), vale a conferência mais recente.
+        -- Entre listas versionadas, mantém a prioridade original (ordem).
+        case when max(origem_dinamica) over (partition by cod_unidade_gestora, cod_gestao, nu_contrato) = 1
+            then dt_conferencia
+        end desc nulls last,
+        origem_dinamica desc,
+        ordem asc
 
 ),
 

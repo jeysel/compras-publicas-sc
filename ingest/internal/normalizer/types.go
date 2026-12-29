@@ -66,7 +66,7 @@ var ExpectedColumns = []string{
 	"diasatuais",
 }
 
-var KeyColumns = []string{"cdunidadegestora", "nucontrato"}
+var KeyColumns = []string{"cdunidadegestora", "cdgestao", "nucontrato"}
 
 var NumericColumns = map[string]bool{
 	"vloriginal":     true,
@@ -123,7 +123,7 @@ func ParseNumeric(raw, col string, lineNum int) (pgtype.Numeric, error) {
 	normalized := strings.ReplaceAll(text, ",", ".")
 	var num pgtype.Numeric
 	if err := num.Scan(normalized); err != nil || !num.Valid || num.NaN || num.InfinityModifier != pgtype.Finite {
-		return pgtype.Numeric{}, fmt.Errorf("linha %d, coluna %q: valor numérico inválido: %q", lineNum, col, raw)
+		return pgtype.Numeric{}, fmt.Errorf("linha %d, coluna %q: valor numérico inválido", lineNum, col)
 	}
 	return num, nil
 }
@@ -136,7 +136,7 @@ func ParseInteger(raw, col string, lineNum int) (*int64, error) {
 	}
 	v, err := strconv.ParseInt(text, 10, 64)
 	if err != nil {
-		return nil, fmt.Errorf("linha %d, coluna %q: valor inteiro inválido: %q", lineNum, col, raw)
+		return nil, fmt.Errorf("linha %d, coluna %q: valor inteiro inválido", lineNum, col)
 	}
 	return &v, nil
 }
@@ -152,7 +152,7 @@ func ParseTimestamp(raw, col string, lineNum int) (*time.Time, error) {
 			return &t, nil
 		}
 	}
-	return nil, fmt.Errorf("linha %d, coluna %q: data/timestamp inválido: %q", lineNum, col, raw)
+	return nil, fmt.Errorf("linha %d, coluna %q: data/timestamp inválido", lineNum, col)
 }
 
 // ConvertRow converte um registro CSV bruto (51 campos) em uma Row tipada para o Postgres.
@@ -196,6 +196,7 @@ func ConvertRow(rawRow []string, lineNum int) (Row, error) {
 
 type compositeKey struct {
 	ug       string
+	gestao   string
 	contrato string
 }
 
@@ -222,6 +223,7 @@ func LoadAndPrepareCSV(csvPath, encoding string) ([]Row, ParseStats, error) {
 	}
 
 	idxUG := ColumnIndex("cdunidadegestora")
+	idxGestao := ColumnIndex("cdgestao")
 	idxCT := ColumnIndex("nucontrato")
 
 	dedup := make(map[compositeKey]Row)
@@ -250,15 +252,16 @@ func LoadAndPrepareCSV(csvPath, encoding string) ([]Row, ParseStats, error) {
 		}
 
 		ug, _ := converted[idxUG].(string)
+		gestao, _ := converted[idxGestao].(string)
 		ct, _ := converted[idxCT].(string)
 		if ug == "" || ct == "" {
 			return nil, ParseStats{}, fmt.Errorf(
-				"linha %d: chave composta (cdunidadegestora, nucontrato) vazia: (%q, %q)",
-				lineNum, ug, ct,
+				"linha %d: chave composta (cdunidadegestora, nucontrato) vazia",
+				lineNum,
 			)
 		}
 
-		k := compositeKey{ug: ug, contrato: ct}
+		k := compositeKey{ug: ug, gestao: gestao, contrato: ct}
 		if _, exists := dedup[k]; exists {
 			stats.DuplicadasDescartadas++
 		} else {

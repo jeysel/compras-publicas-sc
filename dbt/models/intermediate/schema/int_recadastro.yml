@@ -137,6 +137,8 @@ unit_tests:
       - input: ref('stg_renovacao_valor_total')
         rows:
           - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2026CT005491", nu_contrato_primeiro: "2023CT003549", vl_periodo_novo: 12308824.89}
+      - input: ref('stg_valor_original_mantido')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows:
           - {cod_unidade_gestora: "480091", cod_gestao: "48091", nu_contrato: "2025CT004574", cod_grupo: "G1", exercicio: 2025}

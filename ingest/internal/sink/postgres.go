@@ -107,12 +107,21 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
-	// 1. Garante índice único necessário para ON CONFLICT (idempotente).
-	if _, err := tx.Exec(ctx,
-		`CREATE UNIQUE INDEX IF NOT EXISTS ux_raw_contratos_ug_contrato
-		 ON raw.contratos (cdunidadegestora, nucontrato)`,
-	); err != nil {
+	// 1. Garante índice único com gestão para ON CONFLICT (R35, idempotente).
+	// Remove índices antigos sem cdgestao para que outro registro com outra gestão
+	// não sobrescreva nem colida com o anterior.
+	if _, err := tx.Exec(ctx, `
+		DROP INDEX IF EXISTS raw.uq_contratos_chave;
+		DROP INDEX IF EXISTS raw.ux_raw_contratos_ug_contrato;
+		CREATE UNIQUE INDEX IF NOT EXISTS ux_raw_contratos_ug_gestao_contrato
+		 ON raw.contratos (cdunidadegestora, cdgestao, nucontrato) NULLS NOT DISTINCT
+	`); err != nil {
 		return nil, fmt.Errorf("erro ao garantir índice único em raw.contratos: %w", err)
+	}
+
+	// Bootstrap das tabelas de controle de valor original e conferências (R33).
+	if err := garantirTabelasControle(ctx, tx); err != nil {
+		return nil, err
 	}
 
 	// 2. Cria tabela temporária com o mesmo layout físico de raw.contratos.
@@ -163,12 +172,16 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 		FROM tmp_contratos_upsert t
 		LEFT JOIN raw.contratos r
 		  ON r.cdunidadegestora = t.cdunidadegestora
+		 AND r.cdgestao IS NOT DISTINCT FROM t.cdgestao
 		 AND r.nucontrato = t.nucontrato
 	`).Scan(&preview.Novas, &preview.Atualizadas); err != nil {
 		return nil, fmt.Errorf("erro ao calcular preview de impacto: %w", err)
 	}
 	preview.Preservadas = preview.TotalAtual - preview.Atualizadas
 	if preview.Ausentes, err = sistemasAusentes(ctx, tx); err != nil {
+		return nil, err
+	}
+	if err := calcularMudancasPreview(ctx, tx, &preview); err != nil {
 		return nil, err
 	}
 
@@ -181,7 +194,12 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 		return res, nil
 	}
 
-	// 5. Upsert atômico em raw.contratos.
+	// 5. Registra histórico de valor original e datas antes de sobrescrever raw.contratos (R28/R29/R33/R34).
+	if err := registrarHistoricoValorOriginal(ctx, tx); err != nil {
+		return nil, err
+	}
+
+	// 6. Upsert atômico em raw.contratos pela chave (cdunidadegestora, cdgestao, nucontrato).
 	colsSQL := strings.Join(normalizer.ExpectedColumns, ", ")
 	keySet := make(map[string]bool, len(normalizer.KeyColumns))
 	for _, k := range normalizer.KeyColumns {
@@ -197,7 +215,7 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 		WITH upserted AS (
 			INSERT INTO raw.contratos (%s)
 			SELECT %s FROM tmp_contratos_upsert
-			ON CONFLICT (cdunidadegestora, nucontrato) DO UPDATE
+			ON CONFLICT (cdunidadegestora, cdgestao, nucontrato) DO UPDATE
 			SET %s
 			RETURNING (xmax = 0) AS inserted
 		)
