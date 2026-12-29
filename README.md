@@ -82,6 +82,7 @@ O núcleo analítico vive em [`dbt/`](dbt/), seguindo a arquitetura `staging →
 - **Original que já inclui alterações:** em alguns contratos, a fonte publica como original um número que já soma aditivos e renovações. Nesses casos, a ficha oficial é lida e a conta é refeita: valor atualizado menos alterações. A troca só vale se a conta fechar no centavo ou se o contrato assinado trouxer o total. Na dúvida, fica o valor publicado, com aviso ([spec 058](docs/specs/058-valor-na-assinatura/spec.md)).
 - **Equivalente a 12 meses:** um contrato de 5 anos conta inteiro no ano da assinatura. Para comparar anos, o site também mostra quanto os contratos de bens e serviços representam em 12 meses. É uma conta do site, não um dado oficial.
 - **Empenhado e pago:** cada documento é ligado ao contrato pela unidade gestora e pelo número ([spec 055](docs/specs/055-empenhado-e-pago-por-contrato/spec.md)).
+- **Assinado e pago por ano:** a página da empresa e a do órgão mostram os dois valores lado a lado. O assinado conta inteiro no ano da assinatura; o pago conta no ano em que o dinheiro saiu. Por isso, um ano pode ter pagamento sem contrato novo ([spec 059](docs/specs/059-assinado-e-pago-por-ano/spec.md)).
 
 ---
 

@@ -4,11 +4,13 @@
 [ ] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 Mostrar, na página da empresa e do órgão, o assinado e o pago de cada ano lado a lado, e dizer quando
 não houve contrato novo, mas havia contrato em vigência.
+
+Em produção desde 29/12/2026. Os totais não mudaram: 57.660 contratos e R$ 37.717.739.826,28.
 
 ## Contexto
 O gráfico anual da empresa e do órgão mostrava só o valor na assinatura, no ano da assinatura. Um ano sem
