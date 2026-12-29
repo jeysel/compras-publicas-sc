@@ -4,12 +4,15 @@
 [ ] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
 ## Resumo
 Mostrar a tabela "Alterações por ano" também nos contratos com ficha oficial já lida cujo valor original
 publicado já é o valor na assinatura, e reduzir a repetição de texto no gráfico, na tabela e na frase da
 seção "Assinado e pago por ano".
+
+Em produção desde 29/12/2026 (`3a515d4`). 384 contratos ganharam a tabela de alterações por ano. Os totais
+não mudaram: 57.660 contratos e R$ 37.717.739.826,28.
 
 ## Contexto
 Na spec 059, a tabela "Alterações por ano" aparecia só quando o valor na assinatura havia sido corrigido
