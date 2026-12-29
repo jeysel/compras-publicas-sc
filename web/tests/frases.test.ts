@@ -133,5 +133,11 @@ test("virada de ano (cenários A, B, 31/03 e 01/04): aviso de sistema faltando e
   assert.match(avisoSistemaFaltando({ ano: 2026, sigef: "2027-01-31", sicop: "2026-12-06" }, 2027), /Obras \(SICOP\) ainda não têm dados de 2027/);
   assert.equal(avisoSistemaFaltando({ ano: 2026, sigef: "2027-03-31", sicop: "2026-12-06" }), "");
   assert.match(avisoSistemaFaltando({ ano: 2027, sigef: "2027-04-01", sicop: "2026-12-06", sistema_sem_ano: "obras" }), /Obras \(SICOP\) ainda não têm dados de 2027/);
+  assert.match(avisoSistemaFaltando({ ano: 2027, sigef: "2027-04-01", sicop: "2026-12-06", sistema_sem_ano: "obras" }, 2027), /Obras \(SICOP\) ainda não têm dados de 2027/);
+  assert.equal(avisoSistemaFaltando({ ano: 2027, sigef: "2027-04-01", sicop: "2026-12-06", sistema_sem_ano: "obras" }, 2026), "");
+  assert.equal(avisoSistemaFaltando({ ano: 2027, sigef: "2027-04-01", sicop: "2026-12-06", sistema_sem_ano: "obras" }, 2025), "");
   assert.match(avisoSistemaFaltando({ ano: 2027, sigef: "2026-12-27", sicop: "2027-04-01", sistema_sem_ano: "bens_e_servicos" }), /Bens e serviços \(SIGEF\) ainda não têm dados de 2027/);
+  assert.match(avisoSistemaFaltando({ ano: 2027, sigef: "2026-12-27", sicop: "2027-04-01", sistema_sem_ano: "bens_e_servicos" }, 2027), /Bens e serviços \(SIGEF\) ainda não têm dados de 2027/);
+  assert.equal(avisoSistemaFaltando({ ano: 2027, sigef: "2026-12-27", sicop: "2027-04-01", sistema_sem_ano: "bens_e_servicos" }, 2026), "");
+  assert.equal(avisoSistemaFaltando({ ano: 2027, sigef: "2026-12-27", sicop: "2027-04-01", sistema_sem_ano: "bens_e_servicos" }, 2025), "");
 });
