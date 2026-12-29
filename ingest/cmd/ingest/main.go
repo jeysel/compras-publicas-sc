@@ -43,6 +43,14 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runGerarAssinatura(args[1:], stdout, stderr)
 	case "carregar-documentos":
 		return runCarregarDocumentos(args[1:], stdout, stderr, logger)
+	case "atualizar-mensal":
+		return runAtualizarMensal(args[1:], stdin, stdout, stderr, logger)
+	case "desfazer":
+		return runDesfazer(args[1:], stdout, stderr)
+	case "registrar-conferencia":
+		return runRegistrarConferencia(args[1:], stdout, stderr)
+	case "decidir-unidade":
+		return runDecidirUnidade(args[1:], stdout, stderr)
 	default:
 		fmt.Fprintf(stderr, "subcomando desconhecido: %q\n\n", args[0])
 		printUsage(stderr)
@@ -74,6 +82,18 @@ func printUsage(w io.Writer) {
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "  gerar-assinatura --fichas <jsonl> --base <csv> [--documentos <csv>] --modelo <sql> --relatorio <csv>")
 	fmt.Fprintln(w, "      Calcula o valor na assinatura e grava o modelo do dbt (spec 058).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  atualizar-mensal --raiz <pasta> [--csv <arquivo>] [--base <url>] [--data-download AAAA-MM-DD] [--periodo-ate AAAA-MM-DD] [--so-resumo]")
+	fmt.Fprintln(w, "      Executa a atualização mensal completa em um comando (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  desfazer [--acervo <pasta>] [--papel-leitura <role>]")
+	fmt.Fprintln(w, "      Reverte a última atualização mensal inteira: esquemas, tabelas brutas, datas e acervo (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  registrar-conferencia --tipo <tipo> [--ug <ug> --gestao <g> --contrato <num>] [--chave <chave>] [--valor <vl>] --texto <txt> --fonte <fonte> [--url <url>]")
+	fmt.Fprintln(w, "      Registra uma conferência aceita ou destaque sem mudança de código (spec 057).")
+	fmt.Fprintln(w)
+	fmt.Fprintln(w, "  decidir-unidade --origem <ug> --destino <ug> --decisao sim|nao|depois [--contratos N] [--periodo <p>] [--prova <txt>]")
+	fmt.Fprintln(w, "      Guarda a decisão sobre um par candidato de unidades sucessoras (spec 057).")
 }
 
 func runGenSeed(args []string, stdout, stderr io.Writer, logger *slog.Logger) int {

@@ -137,6 +137,7 @@ func (s *PostgresSink) Upsert(ctx context.Context, rows []normalizer.Row, opts U
 	// Remove índices antigos sem cdgestao para que outro registro com outra gestão
 	// não sobrescreva nem colida com o anterior.
 	if _, err := tx.Exec(ctx, `
+		ALTER TABLE raw.contratos DROP CONSTRAINT IF EXISTS uq_contratos_chave;
 		DROP INDEX IF EXISTS raw.uq_contratos_chave;
 		DROP INDEX IF EXISTS raw.ux_raw_contratos_ug_contrato;
 		CREATE UNIQUE INDEX IF NOT EXISTS ux_raw_contratos_ug_gestao_contrato

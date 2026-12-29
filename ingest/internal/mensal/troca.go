@@ -3,6 +3,8 @@ package mensal
 import (
 	"context"
 	"fmt"
+	"sort"
+	"strings"
 	"syscall"
 	"time"
 
@@ -102,7 +104,11 @@ func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 		return 0, fmt.Errorf("nenhuma tabela encontrada em backup_anterior")
 	}
 
-	restauradas := 0
+	type parTabela struct {
+		sch, tbl, bkp string
+	}
+	var pares []parTabela
+	var nomesTrunc []string
 	for _, bkp := range tabelas {
 		var sch, tbl string
 		if len(bkp) > 5 && bkp[:5] == "raw__" {
@@ -112,11 +118,33 @@ func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 		} else {
 			continue
 		}
-		if _, err := tx.Exec(ctx, fmt.Sprintf(`TRUNCATE TABLE %s.%s`, sch, tbl)); err != nil {
-			return 0, fmt.Errorf("erro ao limpar %s.%s na restauração: %w", sch, tbl, err)
+		pares = append(pares, parTabela{sch: sch, tbl: tbl, bkp: bkp})
+		nomesTrunc = append(nomesTrunc, fmt.Sprintf("%s.%s", sch, tbl))
+	}
+	if len(pares) == 0 {
+		return 0, fmt.Errorf("nenhuma tabela raw/control encontrada em backup_anterior")
+	}
+
+	// Trunca todas de uma vez com CASCADE para respeitar chaves estrangeiras (ex.: raw.documentos_contrato -> raw.documentos_mes).
+	if _, err := tx.Exec(ctx, "TRUNCATE TABLE "+strings.Join(nomesTrunc, ", ")+" CASCADE"); err != nil {
+		return 0, fmt.Errorf("erro ao limpar tabelas na restauração: %w", err)
+	}
+
+	// Garante que tabelas pai (ex.: documentos_mes) sejam inseridas antes das filhas (documentos_contrato).
+	sort.SliceStable(pares, func(i, j int) bool {
+		if pares[i].tbl == "documentos_mes" && pares[j].tbl != "documentos_mes" {
+			return true
 		}
-		if _, err := tx.Exec(ctx, fmt.Sprintf(`INSERT INTO %s.%s SELECT * FROM backup_anterior.%s`, sch, tbl, bkp)); err != nil {
-			return 0, fmt.Errorf("erro ao restaurar %s.%s: %w", sch, tbl, err)
+		if pares[j].tbl == "documentos_mes" && pares[i].tbl != "documentos_mes" {
+			return false
+		}
+		return pares[i].bkp < pares[j].bkp
+	})
+
+	restauradas := 0
+	for _, p := range pares {
+		if _, err := tx.Exec(ctx, fmt.Sprintf(`INSERT INTO %s.%s SELECT * FROM backup_anterior.%s`, p.sch, p.tbl, p.bkp)); err != nil {
+			return 0, fmt.Errorf("erro ao restaurar %s.%s: %w", p.sch, p.tbl, err)
 		}
 		restauradas++
 	}
