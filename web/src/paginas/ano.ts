@@ -32,6 +32,28 @@ function secaoComparacao(d: AnoResumo): Filho {
     semPrazo(b) !== "" && h("p", { class: "nota" }, `Em ${d.ano}, ${semPrazo(b)}`));
 }
 
+/** Para quais anos vale o valor de bens e serviços assinado no ano (spec 065). */
+function secaoDistribuicao(d: AnoResumo): Filho {
+  const dist = d.distribuicao_prazo;
+  if (dist === undefined || (dist.linhas.length === 0 && dist.contratos_sem_divisao === 0)) return null;
+  const motivos = dist.sem_divisao
+    .map((m) => `${contar(m.contratos, "contrato", "contratos")} (${reais(m.valor)}) por ${m.motivo}`)
+    .join("; ");
+  return h("section", { class: "bloco-pagina" },
+    h("h2", {}, `Para quais anos vale o que foi assinado em ${d.ano}`),
+    dist.total_dividido > 0 && h("p", {},
+      `Dos ${reais(dist.total_dividido)} em bens e serviços assinados em ${d.ano}, ${reais(dist.valor_anos_seguintes)} valem para ${d.ano + 1} em diante.`),
+    dist.linhas.length > 0 && quadro(
+      `Distribuição pelo prazo na assinatura dos contratos de bens e serviços assinados em ${d.ano}`,
+      ["Ano", "Valor", "Contratos"],
+      dist.linhas.map((l) => [l.rotulo, reais(l.valor), numero(l.contratos)])),
+    dist.contratos_sem_divisao > 0 && h("p", { class: "nota" },
+      `Ficaram de fora da divisão ${contar(dist.contratos_sem_divisao, "contrato", "contratos")} de bens e serviços (${reais(dist.total_sem_divisao)}): ${motivos}.`),
+    h("p", { class: "nota" },
+      "Estimativa pelo prazo na assinatura. Não desconta contratos encerrados antes do prazo nem inclui prorrogações. Não é previsão de gasto. Obras ficam fora. ",
+      link("/metodologia#parcelas", "Como calculamos")));
+}
+
 function desenhar(d: AnoResumo, corpo: HTMLElement): void {
   const total = d.grupos.find((g) => g.grupo === "total");
   if (total === undefined) return;
@@ -59,6 +81,7 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
       h("p", {}, link(`/contratos?ano=${d.ano}`, `Ver os contratos assinados em ${d.ano}`)),
       temPago && h("p", { class: "nota" }, link("/metodologia#pago", "De onde vem o pago"))),
     secaoComparacao(d),
+    secaoDistribuicao(d),
     secaoFormas(d.formas_contratacao, { ano: String(d.ano) }, `Forma de contratação dos contratos assinados em ${d.ano}`),
     h("nav", { class: "bloco-pagina outros-anos", "aria-label": "Outros anos" }, h("h2", {}, "Outros anos"),
       h("p", {}, ...d.anos.map((a) => (a === d.ano ? h("strong", { "aria-current": "page" }, String(a)) : link(`/anos/${a}`, String(a)))))));

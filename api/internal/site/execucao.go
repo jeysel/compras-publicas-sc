@@ -130,6 +130,124 @@ order by grouping(a.tipo_instrumento = 'obra'), a.tipo_instrumento = 'obra'`, an
 	if r.Formas, err = s.formasDoAno(ctx, ano); err != nil {
 		return r, err
 	}
-	r.Comparacao, err = s.comparacao(ctx, ano)
+	if r.Comparacao, err = s.comparacao(ctx, ano); err != nil {
+		return r, err
+	}
+	r.Distribuicao, err = s.distribuicaoDoAno(ctx, ano)
 	return r, err
+}
+
+// parcelasDoContrato lê a parcela estimada por ano do contrato (spec 065).
+func (s *Store) parcelasDoContrato(ctx context.Context, codUG, nuContrato string) ([]ParcelaAno, error) {
+	rows, err := s.pool.Query(ctx, `select ano, vl_parcela::float8
+from marts.mart_contrato_parcela_ano
+where cod_unidade_gestora = $1 and nu_contrato = $2
+order by ano`, codUG, nuContrato)
+	if err != nil {
+		return nil, err
+	}
+	parcelas, err := pgx.CollectRows(rows, pgx.RowToStructByPos[ParcelaAno])
+	if err != nil || len(parcelas) == 0 {
+		return nil, err
+	}
+	return parcelas, nil
+}
+
+// distribuicaoDoAno agrega para quais anos vale o valor de bens e serviços assinado no ano (spec 065).
+func (s *Store) distribuicaoDoAno(ctx context.Context, ano int) (*DistribuicaoPrazo, error) {
+	d := &DistribuicaoPrazo{
+		Linhas:     []ParcelaDistribuicao{},
+		SemDivisao: []SemDivisaoMotivo{},
+	}
+	err := s.pool.QueryRow(ctx, `select
+    coalesce(sum(vl_parcela), 0)::float8,
+    count(distinct (cod_unidade_gestora, nu_contrato))::bigint,
+    coalesce(sum(vl_parcela) filter (where ano > $1), 0)::float8
+from marts.mart_contrato_parcela_ano
+where ano_assinatura = $1 and not fl_depois_do_corte`, ano).
+		Scan(&d.TotalDividido, &d.ContratosDivididos, &d.ValorAnosSeguintes)
+	if err != nil {
+		return nil, err
+	}
+
+	rows, err := s.pool.Query(ctx, `with agrupado as (
+    select
+        case
+            when ano < $1 then 'anteriores'
+            when ano >= $1 + 6 then 'futuro'
+            else ano::text
+        end as chave,
+        case
+            when ano < $1 then 0
+            when ano >= $1 + 6 then 2
+            else 1
+        end as ordem_grupo,
+        case
+            when ano < $1 then 0
+            when ano >= $1 + 6 then $1 + 6
+            else ano
+        end as ordem_ano,
+        cod_unidade_gestora,
+        nu_contrato,
+        vl_parcela
+    from marts.mart_contrato_parcela_ano
+    where ano_assinatura = $1 and not fl_depois_do_corte
+)
+select
+    chave,
+    case
+        when chave = 'anteriores' then 'Anos anteriores'
+        when chave = 'futuro' then ($1 + 6)::text || ' em diante'
+        else chave
+    end as rotulo,
+    count(distinct (cod_unidade_gestora, nu_contrato))::bigint,
+    sum(vl_parcela)::float8
+from agrupado
+group by chave, ordem_grupo, ordem_ano
+order by ordem_grupo, ordem_ano`, ano)
+	if err != nil {
+		return nil, err
+	}
+	if d.Linhas, err = pgx.CollectRows(rows, pgx.RowToStructByPos[ParcelaDistribuicao]); err != nil {
+		return nil, err
+	}
+
+	rowsSem, err := s.pool.Query(ctx, `with divididos as (
+    select distinct cod_unidade_gestora, nu_contrato
+    from marts.mart_contrato_parcela_ano
+    where ano_assinatura = $1 and not fl_depois_do_corte
+)
+select
+    case
+        when not c.fl_prazo_confirmado then 'prazo não confirmado'
+        when c.origem_valor not in ('original', 'assinatura') then 'contados pelo valor final ou empenhado'
+        else 'prazo acima de 10 anos'
+    end as motivo,
+    count(*)::bigint,
+    coalesce(sum(c.vl_conta), 0)::float8
+from marts.mart_contrato as c
+left join divididos as d
+    on c.cod_unidade_gestora = d.cod_unidade_gestora
+    and c.nu_contrato = d.nu_contrato
+where c.ano_assinatura = $1
+    and c.fl_conta_no_total
+    and c.fl_bens_servicos
+    and not c.fl_depois_do_corte
+    and d.nu_contrato is null
+group by 1
+order by sum(c.vl_conta) desc, 1`, ano)
+	if err != nil {
+		return nil, err
+	}
+	if d.SemDivisao, err = pgx.CollectRows(rowsSem, pgx.RowToStructByPos[SemDivisaoMotivo]); err != nil {
+		return nil, err
+	}
+	for _, m := range d.SemDivisao {
+		d.ContratosSemDiv += m.Contratos
+		d.TotalSemDivisao += m.Valor
+	}
+	if d.ContratosDivididos == 0 && d.ContratosSemDiv == 0 {
+		return nil, nil
+	}
+	return d, nil
 }

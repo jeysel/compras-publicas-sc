@@ -1316,3 +1316,66 @@ values ('ramo-teste-63', 2024, 'Não informado', 'nao-informado', 1, 100), ('ram
 		t.Errorf("sitemap sem /ramos ou /ramos/ramo-teste-63")
 	}
 }
+
+func TestIntegrationParcelasPorAnoEDistribuicao(t *testing.T) {
+	const campos = "vl_original, vl_atual, vl_conta, origem_valor, vl_assinatura, fl_bens_servicos, qt_meses_assinatura, fl_prazo_confirmado, dt_inicio_assinatura, dt_fim_assinatura"
+	h, _ := servidor(t,
+		`delete from marts.mart_contrato_parcela_ano where cod_unidade_gestora = 'X1'`,
+		contratoTeste("P-LONGO", campos, "600, 600, 600, 'original', 600, true, 24, true, '2024-07-01', '2026-06-30'"),
+		contratoTeste("P-TRINTA", campos, "300, 300, 300, 'original', 300, true, 360, true, '2024-01-01', '2054-01-01'"),
+		contratoTeste("P-CURTO", campos, "120, 120, 120, 'original', 120, true, 12, true, '2024-01-01', '2024-12-31'"),
+		`insert into marts.mart_contrato_parcela_ano (cod_unidade_gestora, nu_contrato, ano_assinatura, ano, qt_dias_ano, qt_dias_total, vl_parcela, fl_depois_do_corte) values
+			('X1', 'P-LONGO', 2024, 2024, 184, 730, 151.23, false),
+			('X1', 'P-LONGO', 2024, 2025, 365, 730, 300.00, false),
+			('X1', 'P-LONGO', 2024, 2026, 181, 730, 148.77, false),
+			('X1', 'P-CURTO', 2024, 2024, 366, 366, 120.00, false)`,
+	)
+	type fichaP struct {
+		Parcelas []struct {
+			Ano     int     `json:"ano"`
+			Parcela float64 `json:"parcela"`
+		} `json:"parcelas_por_ano"`
+		PrazoAcimaLimite bool `json:"prazo_acima_limite"`
+	}
+	fl := ler[fichaP](t, h, "/api/v1/contratos/orgao-x/p-longo")
+	if len(fl.Parcelas) != 3 || fl.PrazoAcimaLimite || fl.Parcelas[0].Parcela != 151.23 {
+		t.Errorf("p-longo = %+v", fl)
+	}
+	ft := ler[fichaP](t, h, "/api/v1/contratos/orgao-x/p-trinta")
+	if len(ft.Parcelas) != 0 || !ft.PrazoAcimaLimite {
+		t.Errorf("p-trinta = %+v", ft)
+	}
+	fc := ler[fichaP](t, h, "/api/v1/contratos/orgao-x/p-curto")
+	if len(fc.Parcelas) != 0 || fc.PrazoAcimaLimite {
+		t.Errorf("p-curto = %+v", fc)
+	}
+
+	type anoP struct {
+		Distribuicao *struct {
+			TotalDividido      float64 `json:"total_dividido"`
+			ValorAnosSeguintes float64 `json:"valor_anos_seguintes"`
+			Linhas             []struct {
+				Chave string  `json:"chave"`
+				Valor float64 `json:"valor"`
+			} `json:"linhas"`
+			SemDivisao []struct {
+				Motivo    string  `json:"motivo"`
+				Contratos int64   `json:"contratos"`
+				Valor     float64 `json:"valor"`
+			} `json:"sem_divisao"`
+		} `json:"distribuicao_prazo"`
+	}
+	a := ler[anoP](t, h, "/api/v1/anos/2024/resumo")
+	if a.Distribuicao == nil || a.Distribuicao.TotalDividido <= 0 || a.Distribuicao.ValorAnosSeguintes <= 0 {
+		t.Errorf("distribuicao 2024 = %+v", a.Distribuicao)
+	}
+	temAcima := false
+	for _, s := range a.Distribuicao.SemDivisao {
+		if s.Motivo == "prazo acima de 10 anos" && s.Contratos >= 1 && s.Valor >= 300 {
+			temAcima = true
+		}
+	}
+	if !temAcima {
+		t.Errorf("p-trinta não apareceu em sem_divisao: %+v", a.Distribuicao.SemDivisao)
+	}
+}

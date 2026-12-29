@@ -400,7 +400,10 @@ select
     contratos.dt_inicio_periodo_novo,
     contratos.dt_fim_periodo_novo,
     {{ forma_contratacao('contratos.nm_modalidade') }} as forma_contratacao,
-    {{ slug(forma_contratacao('contratos.nm_modalidade')) }} as slug_forma_contratacao
+    {{ slug(forma_contratacao('contratos.nm_modalidade')) }} as slug_forma_contratacao,
+
+    -- Início efetivo do prazo na assinatura (spec 065)
+    case when contratos.qt_meses is not null then contratos.dt_inicio_prazo end as dt_inicio_assinatura
 from com_prazo as contratos
 inner join {{ ref('int_orgaos') }} as orgaos
     on contratos.cod_unidade_gestora = orgaos.cod_unidade_gestora

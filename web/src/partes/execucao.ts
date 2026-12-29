@@ -57,24 +57,89 @@ function barras(anos: readonly ExecucaoAno[], comEmpenhado: boolean, obra: boole
 /** Sem o R$: a legenda da tabela já diz "em reais", e cabe no celular. */
 const valor = (v: number): string => reaisExatos(v).replace("R$\u00a0", "");
 
+export interface LinhaExecucaoTabela {
+  ano: number;
+  rotulo: string;
+  empenhado?: string;
+  pago: string;
+  parcela?: string;
+}
+
+/** Monta as linhas da tabela de execução combinando empenhado/pago com a parcela estimada pelo prazo (spec 065). */
+export function montarLinhasExecucao(
+  e: Pick<Execucao, "ate" | "anos">,
+  parcelas: readonly { ano: number; parcela: number }[],
+): { comEmpenhado: boolean; temParcelas: boolean; linhas: LinhaExecucaoTabela[] } {
+  const temParcelas = parcelas.length > 0;
+  const comEmpenhado = e.anos.length === 0 ? temParcelas : e.anos.some((a) => a.empenhado_no_ano !== null);
+  const porAnoExec = new Map(e.anos.map((a) => [a.ano, a]));
+  const porAnoParc = new Map(parcelas.map((p) => [p.ano, p.parcela]));
+  const anosSet = new Set<number>([...porAnoExec.keys(), ...porAnoParc.keys()]);
+  const anos = [...anosSet].sort((a, b) => a - b);
+  const anoAte = Number(e.ate.slice(0, 4));
+  const linhas: LinhaExecucaoTabela[] = anos.map((ano) => {
+    const ex = porAnoExec.get(ano);
+    const par = porAnoParc.get(ano);
+    const futuro = anoAte > 0 && ano > anoAte;
+    const linha: LinhaExecucaoTabela = {
+      ano,
+      rotulo: rotuloDoAno(ano, e.ate),
+      pago: futuro || ex === undefined ? "–" : valor(ex.pago_no_ano),
+    };
+    if (comEmpenhado) {
+      linha.empenhado = futuro || ex === undefined ? "–" : ex.empenhado_no_ano === null ? "Sem dados" : valor(ex.empenhado_no_ano);
+    }
+    if (temParcelas) {
+      linha.parcela = par === undefined ? "–" : valor(par);
+    }
+    return linha;
+  });
+  return { comEmpenhado, temParcelas, linhas };
+}
+
+export const TEXTO_PARCELA = "O valor na assinatura dividido igualmente pelos dias do prazo. É uma conta do site: o Estado não publica essa divisão, e o pagamento pode seguir outro ritmo.";
+export const TEXTO_PRAZO_ACIMA_LIMITE = "O prazo publicado passa de 10 anos. Não dividimos o valor, porque ele pode cobrir só parte desse prazo.";
+
 /** Tabela e gráfico por ano. Só o pago tem total, e só quando o período cobre o contrato. */
-export function secaoExecucao(d: Pick<Ficha, "tipo"> & { execucao: Execucao }): Filho {
+export function secaoExecucao(d: Pick<Ficha, "tipo" | "parcelas_por_ano" | "prazo_acima_limite"> & { execucao: Execucao }): Filho {
   const e = d.execucao;
-  if (e.anos.length === 0) return null;
-  const comEmpenhado = e.anos.some((a) => a.empenhado_no_ano !== null);
-  const linhas: Filho[][] = e.anos.map((a) => [
-    rotuloDoAno(a.ano, e.ate),
-    ...(comEmpenhado ? [a.empenhado_no_ano === null ? "Sem dados" : valor(a.empenhado_no_ano)] : []),
-    valor(a.pago_no_ano)]);
-  if (e.completa && e.pago !== null) {
-    linhas.push([h("strong", { class: "junto" }, "Total pago"), ...(comEmpenhado ? [""] : []), h("strong", {}, valor(e.pago))]);
+  const parcelas = d.prazo_acima_limite ? [] : (d.parcelas_por_ano ?? []);
+  if (e.anos.length === 0 && parcelas.length === 0) {
+    if (!d.prazo_acima_limite) return null;
+    return h("section", { class: "bloco-pagina" },
+      h("h2", {}, "Empenhado e pago por ano"),
+      h("p", { class: "nota" }, TEXTO_PRAZO_ACIMA_LIMITE));
   }
+  const { comEmpenhado, temParcelas, linhas: dados } = montarLinhasExecucao(e, parcelas);
+  const linhas: Filho[][] = dados.map((l) => [
+    l.rotulo,
+    ...(comEmpenhado ? [l.empenhado ?? "–"] : []),
+    l.pago,
+    ...(temParcelas ? [l.parcela ?? "–"] : [])]);
+  if (e.completa && e.pago !== null) {
+    linhas.push([
+      h("strong", { class: "junto" }, "Total pago"),
+      ...(comEmpenhado ? [""] : []),
+      h("strong", {}, valor(e.pago)),
+      ...(temParcelas ? [""] : []),
+    ]);
+  }
+  const legenda = temParcelas
+    ? (comEmpenhado ? "Empenhado no ano, pago no ano e parcela estimada pelo prazo, em reais" : "Pago no ano e parcela estimada pelo prazo, em reais")
+    : (comEmpenhado ? "Empenhado no ano e pago no ano, em reais" : "Pago no ano, em reais");
+  const titulos = [
+    "Ano",
+    ...(comEmpenhado ? ["Empenhado no ano"] : []),
+    "Pago no ano",
+    ...(temParcelas ? ["Parcela estimada pelo prazo"] : []),
+  ];
   return h("section", { class: "bloco-pagina" },
     h("h2", {}, comEmpenhado ? "Empenhado e pago por ano" : "Pago por ano"),
     comEmpenhado && h("p", { class: "nota" },
       "Empenhar é reservar o orçamento do ano. O que não foi usado pode ser empenhado de novo no ano seguinte, por isso os anos do empenhado não são somados. ",
       link("/metodologia#pago", "Entenda as etapas")),
     e.anos.length > 1 && barras(e.anos, comEmpenhado, d.tipo === "obra"),
-    quadro(comEmpenhado ? "Empenhado no ano e pago no ano, em reais" : "Pago no ano, em reais",
-      ["Ano", ...(comEmpenhado ? ["Empenhado no ano"] : []), "Pago no ano"], linhas));
+    quadro(legenda, titulos, linhas),
+    temParcelas && h("p", { class: "nota" }, `${TEXTO_PARCELA} `, link("/metodologia#parcelas", "Como calculamos")),
+    d.prazo_acima_limite && h("p", { class: "nota" }, TEXTO_PRAZO_ACIMA_LIMITE));
 }
