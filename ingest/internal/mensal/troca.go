@@ -29,6 +29,70 @@ func VerificarEspacoLivre(caminho string, estimadoBytes uint64) error {
 	return nil
 }
 
+// TamanhoBancoBytes retorna o tamanho real do banco conectado via pg_database_size.
+func TamanhoBancoBytes(ctx context.Context, conn *pgx.Conn) (uint64, error) {
+	var sz int64
+	if err := conn.QueryRow(ctx, `SELECT pg_database_size(current_database())::bigint`).Scan(&sz); err != nil {
+		return 0, fmt.Errorf("erro ao medir tamanho do banco: %w", err)
+	}
+	if sz < 64<<20 {
+		return 64 << 20, nil
+	}
+	return uint64(sz), nil
+}
+
+// ResultadoEspacoDiscos detalha os discos medidos e os que não puderam ser medidos.
+type ResultadoEspacoDiscos struct {
+	EstimadoBytes uint64
+	NaoMedidos    []string
+}
+
+// VerificarEspacoTodosDiscos confere o espaço livre (mínimo 2x estimadoBytes) na
+// estação, na pasta do backup e no disco de dados do banco (R40a).
+// Se um disco medido não tiver espaço suficiente, retorna erro imediato.
+// Se algum disco não puder ser medido (ex.: banco remoto ou sem permissão em
+// data_directory), devolve a lista em NaoMedidos para que o chamador pare e peça confirmação.
+func VerificarEspacoTodosDiscos(ctx context.Context, conn *pgx.Conn, hostBanco, estacaoDir, backupDir string, estimadoBytes uint64) (ResultadoEspacoDiscos, error) {
+	res := ResultadoEspacoDiscos{EstimadoBytes: estimadoBytes}
+	if err := VerificarEspacoLivre(estacaoDir, estimadoBytes); err != nil {
+		return res, fmt.Errorf("disco da estação: %w", err)
+	}
+	if strings.TrimSpace(backupDir) != "" && backupDir != estacaoDir {
+		if err := VerificarEspacoLivre(backupDir, estimadoBytes); err != nil {
+			if strings.Contains(err.Error(), "espaço livre insuficiente") {
+				return res, fmt.Errorf("disco do backup: %w", err)
+			}
+			res.NaoMedidos = append(res.NaoMedidos, fmt.Sprintf("disco do backup (%s): %v", backupDir, err))
+		}
+	}
+	if conn == nil {
+		res.NaoMedidos = append(res.NaoMedidos, "disco do banco: conexão não fornecida")
+		return res, nil
+	}
+	if !EhHostLocal(hostBanco) {
+		res.NaoMedidos = append(res.NaoMedidos, fmt.Sprintf("disco do banco (%s): banco não local, não é possível medir statfs diretamente", hostBanco))
+		return res, nil
+	}
+	var dataDir string
+	if err := conn.QueryRow(ctx, `SHOW data_directory`).Scan(&dataDir); err != nil || strings.TrimSpace(dataDir) == "" {
+		res.NaoMedidos = append(res.NaoMedidos, fmt.Sprintf("disco do banco: não foi possível consultar data_directory (%v)", err))
+		return res, nil
+	}
+	if err := VerificarEspacoLivre(dataDir, estimadoBytes); err != nil {
+		if strings.Contains(err.Error(), "espaço livre insuficiente") {
+			return res, fmt.Errorf("disco do banco (%s): %w", dataDir, err)
+		}
+		res.NaoMedidos = append(res.NaoMedidos, fmt.Sprintf("disco do banco (%s): não acessível localmente (%v)", dataDir, err))
+	}
+	return res, nil
+}
+
+// EhHostLocal informa se o host PostgreSQL aponta para a própria máquina local.
+func EhHostLocal(host string) bool {
+	h := strings.ToLower(strings.TrimSpace(host))
+	return h == "" || h == "localhost" || h == "127.0.0.1" || h == "::1" || strings.HasPrefix(h, "/")
+}
+
 // TabelasBrutas lista as tabelas de raw e control preservadas antes da gravação
 // e restauradas em caso de falha ou desfazer (R44, R46).
 func listarTabelasSchema(ctx context.Context, tx pgx.Tx, schema string) ([]string, error) {

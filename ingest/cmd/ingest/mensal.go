@@ -101,11 +101,6 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	}
 	defer travaLocal.Liberar()
 
-	if err := mensal.VerificarEspacoLivre(raiz, 256<<20); err != nil {
-		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return "", 1
-	}
-
 	pasta, estado, retomada, err := mensal.PrepararPastaExecucao(raiz, hoje, *retomar)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
@@ -203,6 +198,32 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		return "", 1
 	}
 	defer mensal.LiberarTravaBanco(ctx, connCopia)
+
+	tamBanco, err := mensal.TamanhoBancoBytes(ctx, connOrigem)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
+	resEsp, err := mensal.VerificarEspacoTodosDiscos(ctx, connCopia, cfgCopia.Host, raiz, pasta, tamBanco)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
+	if len(resEsp.NaoMedidos) > 0 {
+		fmt.Fprintf(stdout, "AVISO: não foi possível medir o espaço livre em todos os discos (tamanho do banco: %d MB):\n", tamBanco>>20)
+		for _, m := range resEsp.NaoMedidos {
+			fmt.Fprintf(stdout, "  - %s\n", m)
+		}
+		if *naoInterativo {
+			fmt.Fprintln(stderr, "ERRO: não foi possível medir espaço livre de todos os discos em modo não interativo.")
+			return "", 1
+		}
+		fmt.Fprint(stdout, `Confirme que há espaço suficiente (pelo menos 2x o tamanho do banco) digitando "sim": `)
+		if !lerConfirmacaoSimScanner(sc) {
+			fmt.Fprintln(stdout, "Preparo cancelado.")
+			return "", 0
+		}
+	}
 
 	fpOrigem, err := mensal.CalcularImpressaoDigital(ctx, connOrigem)
 	if err != nil {
@@ -642,6 +663,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt (recebe DBT_DB, DBT_SCHEMA_SUFFIX, DBT_ACAO)")
 	papelLeitura := fs.String("papel-leitura", os.Getenv("POSTGRES_READONLY_ROLE"), "Role somente leitura da API")
 	siteURL := fs.String("site-url", os.Getenv("ATUALIZACAO_SITE_URL"), "URL do site para conferência automática após a troca (1 pedido/2s)")
+	backupDirFlag := fs.String("backup-dir", "", "Pasta do backup (padrão: pasta da execução)")
 	pularSite := fs.Bool("pular-site", false, "Pula a conferência HTTP do site")
 	lockTimeout := fs.Duration("lock-timeout", 5*time.Second, "Tempo máximo de espera por trava na troca de esquemas")
 
@@ -752,26 +774,48 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 	}
 
 	// 4. Mostrar resumo e exigir "sim" exato (R2)
+	scAplicar := bufio.NewScanner(stdin)
 	if b, err := os.ReadFile(filepath.Join(pasta, "resumo.txt")); err == nil {
 		fmt.Fprintln(stdout, string(b))
 	}
 	fmt.Fprintf(stdout, "%s\nDigite \"sim\" para aplicar esta atualização: ", alvoLabel)
-	if !lerConfirmacaoSim(stdin) {
+	if !lerConfirmacaoSimScanner(scAplicar) {
 		fmt.Fprintln(stdout, "Aplicação cancelada. Nada foi gravado.")
 		return 0
 	}
 
-	// 5. Conferir espaço livre em disco (R40a)
-	if err := mensal.VerificarEspacoLivre(raiz, 256<<20); err != nil {
+	// 5. Conferir espaço livre real (estação, backup e banco) com base no tamanho do banco (R40a)
+	tamBanco, err := mensal.TamanhoBancoBytes(ctx, conn)
+	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
+	}
+	backupDir := strings.TrimSpace(*backupDirFlag)
+	if backupDir == "" {
+		backupDir = pasta
+	}
+	resEsp, err := mensal.VerificarEspacoTodosDiscos(ctx, conn, cfg.Host, raiz, backupDir, tamBanco)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	if len(resEsp.NaoMedidos) > 0 {
+		fmt.Fprintf(stdout, "AVISO: não foi possível medir o espaço livre em todos os discos (tamanho do banco: %d MB):\n", tamBanco>>20)
+		for _, m := range resEsp.NaoMedidos {
+			fmt.Fprintf(stdout, "  - %s\n", m)
+		}
+		fmt.Fprint(stdout, `Confirme que há espaço suficiente (pelo menos 2x o tamanho do banco) digitando "sim": `)
+		if !lerConfirmacaoSimScanner(scAplicar) {
+			fmt.Fprintln(stdout, "Aplicação cancelada. Nada foi gravado.")
+			return 0
+		}
 	}
 
 	// 6. Backup testado com pg_dump + SHA-256 + restauração em banco local temporário (R40)
 	if estado.Etapa == "preparado" {
 		fmt.Fprintln(stdout, "[1/5] Gerando e testando backup (pg_dump + SHA-256 + restauração em banco temporário)...")
 		tBkp := time.Now()
-		dumpPath := filepath.Join(pasta, "backup-antes.dump")
+		dumpPath := filepath.Join(backupDir, "backup-antes.dump")
 		cfgLocal := sink.PostgresConfigFromEnv()
 		hashBkp, tamBkp, err := mensal.FazerETestarBackup(ctx, conn, cfg, cfgLocal, dumpPath)
 		if err != nil {

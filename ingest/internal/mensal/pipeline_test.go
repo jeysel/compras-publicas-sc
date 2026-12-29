@@ -71,3 +71,19 @@ func TestConferirSitePublico(t *testing.T) {
 		t.Fatal("esperava erro para URL vazia")
 	}
 }
+
+func TestVerificarEspacoTodosDiscos(t *testing.T) {
+	dir := t.TempDir()
+	// Espaço impossível (1000 TB) deve falhar no disco da estação
+	if _, err := VerificarEspacoTodosDiscos(context.Background(), nil, "localhost", dir, dir, 1000<<40); err == nil || !strings.Contains(err.Error(), "insuficiente") {
+		t.Fatalf("esperava erro de espaço insuficiente, obteve: %v", err)
+	}
+	// Sem conexão (ou host remoto), devolve NaoMedidos em vez de ignorar
+	res, err := VerificarEspacoTodosDiscos(context.Background(), nil, "db.remoto.interno", dir, dir, 1024)
+	if err != nil {
+		t.Fatalf("não esperava erro duro com espaço pequeno, obteve: %v", err)
+	}
+	if len(res.NaoMedidos) == 0 {
+		t.Fatal("esperava ao menos um disco em NaoMedidos quando disco do banco não pode ser medido")
+	}
+}
