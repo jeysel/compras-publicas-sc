@@ -209,6 +209,74 @@ models:
         description: "Ano da data até a qual há pagamentos"
         tests: [not_null]
 
+  - name: mart_fornecedor_assinado_pago_ano
+    description: >
+      Assinado, em vigência e pago de cada ano, por empresa, sem pular ano (spec 059).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_fornecedor, ano]
+    columns:
+      - name: qt_contratos
+        description: "Contratos assinados no ano que entram na soma"
+        tests: [not_null]
+      - name: vl_bens_e_servicos
+        description: "Valor na assinatura, sem obras"
+        tests: [not_null]
+      - name: vl_obras
+        description: "Valor na assinatura das obras do SICOP"
+        tests: [not_null]
+      - name: qt_em_vigencia
+        description: "Contratos com a vigência publicada passando pelo ano. Não se soma entre anos"
+        tests: [not_null]
+      - name: vl_pago
+        description: "Pago no ano. Nulo quando nenhum pagamento foi encontrado"
+      - name: fl_incompleto
+        description: "Ano do corte"
+        tests: [not_null]
+
+  - name: mart_orgao_assinado_pago_ano
+    description: >
+      Assinado, em vigência e pago de cada ano, por órgão, sem pular ano (spec 059).
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, ano]
+    columns:
+      - name: qt_contratos
+        description: "Contratos assinados no ano que entram na soma"
+        tests: [not_null]
+      - name: vl_bens_e_servicos
+        description: "Valor na assinatura, sem obras"
+        tests: [not_null]
+      - name: vl_obras
+        description: "Valor na assinatura das obras do SICOP"
+        tests: [not_null]
+      - name: qt_em_vigencia
+        description: "Contratos com a vigência publicada passando pelo ano. Não se soma entre anos"
+        tests: [not_null]
+      - name: vl_pago
+        description: "Pago no ano. Nulo quando nenhum pagamento foi encontrado"
+      - name: fl_incompleto
+        description: "Ano do corte"
+        tests: [not_null]
+
+  - name: mart_contrato_alteracao_ano
+    description: >
+      Alterações da ficha oficial somadas por ano (spec 059). Os anos somam vl_alteracoes
+      de mart_contrato_assinatura.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, nu_contrato, ano]
+    columns:
+      - name: datas_prazo
+        description: "Datas das alterações de prazo, sem repetir, separadas por ponto e vírgula. Vazio quando não houve"
+        tests: [not_null]
+      - name: vl_alteracoes
+        description: "Soma das alterações de valor do ano, com sinal"
+        tests: [not_null]
+
   - name: mart_ano
     description: >
       Contratos por ano e tipo, com o mesmo período do corte para comparação.
@@ -677,3 +745,51 @@ unit_tests:
         - {bloco: "orgao", chave: "1", vl_original: "130"}
         - {bloco: "destaque", chave: "1|B", vl_original: "90"}
         - {bloco: "destaque", chave: "1|B", vl_original: "90"}
+
+  - name: mart_fornecedor_assinado_pago_ano_regras
+    description: >
+      Ano sem contrato novo aparece, com ou sem vigência; pago negativo fica negativo; sem
+      pagamento é nulo, não zero; obra vai à parte; pessoa física e quem não conta ficam fora.
+    model: mart_fornecedor_assinado_pago_ano
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2024-12-06", ano_corte: 2024}
+      - input: ref('mart_contrato')
+        rows:
+          - {nu_contrato: "A", cod_fornecedor: "1", tipo_instrumento: "contrato", fl_conta_no_total: true, vl_conta: 100, dt_assinatura: "2020-12-15", ano_assinatura: 2020}
+          - {nu_contrato: "B", cod_fornecedor: "1", tipo_instrumento: "obra", fl_conta_no_total: true, vl_conta: 50, dt_assinatura: "2020-01-15", ano_assinatura: 2020}
+          - {nu_contrato: "C", cod_fornecedor: "1", tipo_instrumento: "contrato", fl_conta_no_total: false, vl_conta: 900, dt_assinatura: "2019-01-15", ano_assinatura: 2019}
+          - {nu_contrato: "D", cod_fornecedor: null, tipo_instrumento: "contrato", fl_conta_no_total: true, vl_conta: 900, dt_assinatura: "2020-01-15", ano_assinatura: 2020}
+      - input: ref('int_contratos_vigencia_ano')
+        rows:
+          - {nu_contrato: "A", cod_fornecedor: "1", ano: 2021}
+          - {nu_contrato: "B", cod_fornecedor: "1", ano: 2021}
+          - {nu_contrato: "A", cod_fornecedor: "1", ano: 2022}
+          - {nu_contrato: "D", cod_fornecedor: null, ano: 2022}
+      - input: ref('mart_fornecedor_pagamento_ano')
+        rows:
+          - {cod_fornecedor: "1", ano: 2021, vl_pago: 30}
+          - {cod_fornecedor: "1", ano: 2023, vl_pago: -5.25}
+    expect:
+      rows:
+        - {cod_fornecedor: "1", ano: 2020, qt_contratos: 2, vl_bens_e_servicos: 100, vl_obras: 50, qt_em_vigencia: 0, vl_pago: null, fl_incompleto: false}
+        - {cod_fornecedor: "1", ano: 2021, qt_contratos: 0, vl_bens_e_servicos: 0, vl_obras: 0, qt_em_vigencia: 2, vl_pago: 30, fl_incompleto: false}
+        - {cod_fornecedor: "1", ano: 2022, qt_contratos: 0, vl_bens_e_servicos: 0, vl_obras: 0, qt_em_vigencia: 1, vl_pago: null, fl_incompleto: false}
+        - {cod_fornecedor: "1", ano: 2023, qt_contratos: 0, vl_bens_e_servicos: 0, vl_obras: 0, qt_em_vigencia: 0, vl_pago: -5.25, fl_incompleto: false}
+        - {cod_fornecedor: "1", ano: 2024, qt_contratos: 0, vl_bens_e_servicos: 0, vl_obras: 0, qt_em_vigencia: 0, vl_pago: null, fl_incompleto: true}
+
+  - name: mart_contrato_alteracao_ano_soma
+    description: >
+      Data de prazo repetida aparece uma vez, também quando o item traz mais de uma coisa, e
+      a soma do ano pode ser negativa.
+    model: mart_contrato_alteracao_ano
+    given:
+      - input: ref('mart_contrato_assinatura')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "A", alteracoes: "2022-01-11;Aditivo;Prazo;0.00|2022-01-11;Aditivo;Prazo, Quantidade;10.50|2022-03-08;Ajuste;Quantidade;-20.75|2024-12-02;Aditivo;Prazo;0.00|2024-01-08;Aditivo;Prazo;5.25|2025-02-03;Ajuste;Quantidade;1.75"}
+    expect:
+      rows:
+        - {cod_unidade_gestora: "1", nu_contrato: "A", ano: 2022, datas_prazo: "2022-01-11", vl_alteracoes: -10.25}
+        - {cod_unidade_gestora: "1", nu_contrato: "A", ano: 2024, datas_prazo: "2024-01-08;2024-12-02", vl_alteracoes: 5.25}
+        - {cod_unidade_gestora: "1", nu_contrato: "A", ano: 2025, datas_prazo: "", vl_alteracoes: 1.75}

@@ -20,7 +20,7 @@ export function completarAnos(anos: readonly Ano[], corte: Corte): Ano[] {
 }
 
 /** Barras por ano, obras sobre bens e serviços; ano incompleto tracejado. */
-export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte, porAno = false): HTMLElement {
+export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte): HTMLElement {
   const anos = completarAnos(dados, corte);
   const maior = Math.max(...anos.map(total), 1);
   const e = escala(maior);
@@ -44,7 +44,8 @@ export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte
           a.bens_e_servicos > 0 && h("i", { class: "cor-bens", style: altura(a.bens_e_servicos) })))),
       h("div", { class: "anos" }, ...anos.map((a) =>
         h("span", { class: realce(a).trim() || undefined }, h("span", { class: "sec" }, String(a.ano).slice(0, 2)), String(a.ano).slice(2))))),
-    porAno && h("p", { class: "nota" }, h("a", { href: `/anos/${corte.ano}` }, "Ver contratado e pago por ano de assinatura")),
+    h("p", { class: "nota" }, "Mostra contratos novos, no ano da assinatura. Prorrogação sem número próprio não aparece aqui."),
+    h("p", { class: "nota" }, h("a", { href: `/anos/${corte.ano}` }, "Ver contratado e pago por ano de assinatura")),
     ultimo?.incompleto === true && h("p", { class: "nota" },
       `${ultimo.ano} está tracejado porque vai só até ${diaMes(corte.data)}. Contratos podem entrar no sistema meses depois da assinatura, então o total ainda deve subir.`),
     dadosEmTabela(quadro(`Valor na assinatura, em ${e.unidade}. Corte em ${data(corte.data)}.`,

@@ -1002,6 +1002,8 @@ values ('X1', '` + n + `', 900, 1000, 400, 600, ` + fecha + `, 'Fonte X', '2026-
 	}
 	h, _ := servidor(t,
 		contratoTeste("X-1", campos, "900, 1000, 600, 'assinatura', 600, true, 300, 24, true, '2026-01-31', 'Pregão Eletrônico Lei 14.133'"), leitura("X-1"), conta("X-1", "true"),
+		`insert into marts.mart_contrato_alteracao_ano (cod_unidade_gestora, nu_contrato, ano, datas_prazo, vl_alteracoes)
+values ('X1', 'X-1', 2026, '', -100), ('X1', 'X-1', 2025, '2025-01-01;2025-12-02', 500)`,
 		contratoTeste("X-2", campos, "900, 1000, 600, 'assinatura', 600, true, 600, null, false, null, 'Pregão Eletrônico Lei 14.133'"), leitura("X-2"), conta("X-2", "false"),
 		contratoTeste("X-3", campos, "900, 500, 500, 'final', 600, true, 500, 24, true, '2026-01-31', 'Pregão - Lei 8.666'"),
 		contratoTeste("X-4", campos, "900, 900, 900, 'original', 900, false, null, 24, true, '2026-01-31', 'Concorrência - Lei 14.133'"),
@@ -1016,6 +1018,11 @@ values ('X1', '` + n + `', 900, 1000, 400, 600, ` + fecha + `, 'Fonte X', '2026-
 			Mudancas   float64 `json:"soma_das_alteracoes"`
 			Assinatura float64 `json:"valor_na_assinatura"`
 			Alteracoes []struct{ Data, Tipo string }
+			PorAno     []struct {
+				Ano   int
+				Datas []string `json:"datas_das_alteracoes_de_prazo"`
+				Valor float64
+			} `json:"alteracoes_por_ano"`
 		} `json:"conta_da_assinatura"`
 	}
 	for _, k := range []struct {
@@ -1035,6 +1042,12 @@ values ('X1', '` + n + `', 900, 1000, 400, 600, ` + fecha + `, 'Fonte X', '2026-
 		}
 		if k.conta && (f.Conta.Atualizado-f.Conta.Mudancas != f.Conta.Assinatura || len(f.Conta.Alteracoes) != 1) {
 			t.Errorf("conta de %s = %+v", k.numero, f.Conta)
+		}
+		if k.conta {
+			a := f.Conta.PorAno
+			if len(a) != 2 || a[0].Ano != 2025 || len(a[0].Datas) != 2 || a[1].Datas == nil || len(a[1].Datas) != 0 || a[0].Valor+a[1].Valor != f.Conta.Mudancas {
+				t.Errorf("alterações por ano de %s = %+v", k.numero, a)
+			}
 		}
 	}
 }
@@ -1077,5 +1090,43 @@ values ('99999999', '99999999', 'EMPRESA X LTDA', 2, 1, 1, 100, 1)`,
 	l := ler[listaContratos](t, h, "/api/v1/contratos?q=x-2&orgao=orgao-x")
 	if len(l.Itens) != 1 {
 		t.Errorf("o cadastro de teste sumiu da busca: %v", l.numeros())
+	}
+}
+
+// Ano sem contrato novo aparece com a vigência e o pago; sem pagamento é nulo, e não zero.
+func TestIntegrationAssinadoEPagoPorAno(t *testing.T) {
+	h, _ := servidor(t,
+		contratoTeste("X-1", "vl_original, vl_atual", "100, 100"),
+		`insert into marts.mart_orgao (cod_unidade_gestora, nm_orgao, nm_orgao_lista, slug_orgao, fl_ativo, qt_contratos, vl_original, qt_registros)
+values ('X1', 'Órgão X', 'Órgão X', 'orgao-x', true, 1, 100, 1)`,
+		`insert into marts.mart_fornecedor (cod_fornecedor, raiz_cnpj, nm_fornecedor, qt_registros, qt_estabelecimentos, qt_contratos, vl_original, qt_orgaos)
+values ('99999999', '99999999', 'EMPRESA X LTDA', 1, 1, 1, 100, 1)`,
+		`insert into marts.mart_orgao_assinado_pago_ano (cod_unidade_gestora, ano, qt_contratos, vl_bens_e_servicos, vl_obras, qt_em_vigencia, vl_pago, fl_incompleto)
+values ('X1', 2025, 0, 0, 0, 1, -5.5, false), ('X1', 2024, 1, 60, 40, 1, 10, false), ('X1', 2026, 0, 0, 0, 0, null, true)`,
+		`insert into marts.mart_fornecedor_assinado_pago_ano (cod_fornecedor, ano, qt_contratos, vl_bens_e_servicos, vl_obras, qt_em_vigencia, vl_pago, fl_incompleto)
+values ('99999999', 2024, 1, 100, 0, 1, null, false)`,
+	)
+	type resumo struct {
+		PorAno []struct {
+			Ano, Contratos int
+			Bens           float64 `json:"bens_e_servicos"`
+			Obras          float64
+			EmVigencia     int `json:"em_vigencia"`
+			Pago           *float64
+			Incompleto     bool
+		} `json:"assinado_e_pago_por_ano"`
+	}
+	o := ler[resumo](t, h, "/api/v1/orgaos/orgao-x/resumo").PorAno
+	if len(o) != 3 || o[0].Ano != 2024 || o[0].Bens != 60 || o[0].Obras != 40 || o[0].Contratos != 1 || o[0].Pago == nil || *o[0].Pago != 10 {
+		t.Fatalf("órgão = %+v", o)
+	}
+	if o[1].Contratos != 0 || o[1].EmVigencia != 1 || o[1].Pago == nil || *o[1].Pago != -5.5 {
+		t.Errorf("ano sem contrato novo, com vigência e estorno = %+v", o[1])
+	}
+	if o[2].Pago != nil || o[2].EmVigencia != 0 || !o[2].Incompleto {
+		t.Errorf("ano sem pagamento nem vigência = %+v", o[2])
+	}
+	if f := ler[resumo](t, h, "/api/v1/fornecedores/99999999/resumo").PorAno; len(f) != 1 || f[0].Bens != 100 || f[0].Pago != nil {
+		t.Errorf("empresa = %+v", f)
 	}
 }

@@ -1,5 +1,5 @@
 /* Sistema visual do Contratos SC (ADR 003).
- * Azul é sempre bens e serviços; ocre é sempre obras. Texto sobre ocre é escuro. */
+ * Azul é sempre bens e serviços; ocre é sempre obras. Verde pontilhado é o pago, ao lado do assinado. Texto sobre ocre é escuro. */
 
 :root {
   --fundo: #F6F7F9;
@@ -12,6 +12,7 @@
   --bens: #1D3B73;
   --sobre-bens: #FFFFFF;
   --obras: #D9932B;
+  --pago: #1F8A70;
   --sobre-obras: #151B28;
   --faixa: #DFE4EC;
   --processo: #18213A;
@@ -32,6 +33,7 @@
   --bens: #8FB2EE;
   --sobre-bens: #10141D;
   --obras: #E8AE55;
+  --pago: #3FA58A;
   --sobre-obras: #10141D;
   --faixa: #232B3B;
   --processo: #1A2338;
@@ -119,6 +121,7 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .legenda i { width: 14px; height: 14px; }
 .cor-bens { background: var(--bens); color: var(--sobre-bens); }
 .cor-obras { background: var(--obras); color: var(--sobre-obras); }
+.cor-pago { background: radial-gradient(circle, var(--fundo) 1px, transparent 1.4px) 0 0 / 6px 6px, var(--pago); }
 .mapa { position: relative; width: 100%; height: 470px; }
 .bloco, .mapa-faixa { position: absolute; border: 1px solid var(--fundo); overflow: hidden; margin: 0; }
 .bloco { padding: 6px 7px; border-radius: 0; font-size: 13px; line-height: 1.2; text-align: left; cursor: pointer; display: flex; flex-direction: column; align-items: flex-start; }
@@ -159,6 +162,17 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .anos span { flex: 1 1 0; min-width: 0; text-align: center; }
 .anos .realce { color: var(--texto); }
 .sec { display: inline; }
+
+/* Assinado e pago lado a lado, na empresa e no órgão */
+.par-ano { flex: 1 1 0; min-width: 0; height: 100%; display: flex; justify-content: center; gap: 2px; }
+.par-ano .barra-ano { max-width: 52px; }
+.par-ano.incompleto .cor-bens { background: repeating-linear-gradient(135deg, var(--bens) 0 5px, var(--fundo) 5px 8px); }
+.par-ano.incompleto .cor-obras { background: repeating-linear-gradient(135deg, var(--obras) 0 5px, var(--fundo) 5px 8px); }
+.par-ano.incompleto .cor-pago { background: radial-gradient(circle, var(--fundo) 1px, transparent 1.4px) 0 0 / 6px 6px, repeating-linear-gradient(135deg, var(--pago) 0 5px, var(--fundo) 5px 8px); }
+.par-ano b { font-size: 13px; }
+.par-ano .vazio { writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; font-size: 13px; line-height: 1.1; color: var(--apoio); padding-top: 6px; white-space: nowrap; }
+.tabela-por-ano { margin-top: 8px; }
+.tabela-por-ano :is(th, td).valor { white-space: normal; }
 
 /* Empenhado (contorno) e pago (cheio) por ano, na ficha */
 .execucao { --cor: var(--bens); display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-width: 780px; }
@@ -261,6 +275,11 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
 .conta p { max-width: 74ch; margin-top: 12px; }
 .conta details table { max-width: none; }
 .conta details :is(th, td) { font-size: 14px; padding: 8px 16px 8px 0; font-weight: 400; border-top: 0; }
+.conta .alteracoes-ano table { max-width: 640px; }
+.conta h3 { margin: 12px 0 6px; }
+.conta .alteracoes-ano :is(th, td) { font-size: 15px; padding: 8px 16px 8px 0; }
+.conta .alteracoes-ano thead tr:last-child th { font-size: 14px; font-weight: 600; color: var(--apoio); border-top: 0; border-bottom: 1px solid var(--linha-forte); }
+.conta .alteracoes-ano :is(th, td):last-child { padding-right: 0; }
 .bloco-pagina { padding-top: 44px; display: flex; flex-direction: column; gap: 10px; }
 .ficha { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.2fr); }
 .ficha dt, .ficha dd { margin: 0; padding: 12px 16px 12px 0; border-top: 1px solid var(--linha); overflow-wrap: anywhere; }
@@ -310,6 +329,11 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .fluxo li:not(:last-child)::after { content: "↓"; right: auto; left: 0; top: auto; bottom: -26px; }
 }
 
+/* Com duas barras por ano, os números ficam só na tabela. */
+@media (max-width: 900px) {
+  .par-ano b { display: none; }
+}
+
 /* Listas viram linhas de duas alturas antes de as colunas espremerem. */
 @media (max-width: 900px) {
   table.lista thead { position: absolute; left: -9999px; }
@@ -353,6 +377,12 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .destaque .grande { font-size: 34px; }
   .barras, .anos { gap: 4px; }
   .barra-ano b, .anos { font-size: 12px; }
+  .par-ano { gap: 1px; }
+  .par-ano .vazio { font-size: 11px; }
+  .tabela-por-ano :is(th, td) { font-size: 12.5px; padding: 10px 4px 10px 0; }
+  .tabela-por-ano :is(th, td):nth-child(3) { display: none; }
+  .tabela-por-ano :is(th, td):last-child { padding-right: 0; }
+  .tabela-por-ano td .sub { font-size: 12px; }
   .sec { display: none; }
   .pares li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 4px 0 12px; }
   .pares a { padding: 11px 0; }
