@@ -1,0 +1,217 @@
+package mensal
+
+import (
+	"context"
+	"fmt"
+	"syscall"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+var esquemasDBT = []string{"staging", "intermediate", "marts"}
+
+// VerificarEspacoLivre garante que o sistema de arquivos em caminho tenha pelo
+// menos o dobro do espaço estimado (R40a).
+func VerificarEspacoLivre(caminho string, estimadoBytes uint64) error {
+	var st syscall.Statfs_t
+	if err := syscall.Statfs(caminho, &st); err != nil {
+		return fmt.Errorf("erro ao conferir espaço livre em %s: %w", caminho, err)
+	}
+	livre := st.Bavail * uint64(st.Bsize)
+	minimo := estimadoBytes * 2
+	if livre < minimo {
+		return fmt.Errorf("espaço livre insuficiente em %s: disponível %d MB, necessário ao menos %d MB (2x estimado)",
+			caminho, livre>>20, minimo>>20)
+	}
+	return nil
+}
+
+// TabelasBrutas lista as tabelas de raw e control preservadas antes da gravação
+// e restauradas em caso de falha ou desfazer (R44, R46).
+func listarTabelasSchema(ctx context.Context, tx pgx.Tx, schema string) ([]string, error) {
+	rows, err := tx.Query(ctx, `
+		SELECT table_name
+		FROM information_schema.tables
+		WHERE table_schema = $1 AND table_type = 'BASE TABLE'
+		ORDER BY table_name
+	`, schema)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
+// GuardarTabelasBrutas cria uma cópia das tabelas de raw e control no esquema
+// backup_anterior do mesmo banco, antes de qualquer escrita (R44, R46).
+func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	if _, err := tx.Exec(ctx, `DROP SCHEMA IF EXISTS backup_anterior CASCADE; CREATE SCHEMA backup_anterior;`); err != nil {
+		return 0, fmt.Errorf("erro ao preparar backup_anterior: %w", err)
+	}
+
+	copiadas := 0
+	for _, sch := range []string{"raw", "control"} {
+		tabelas, err := listarTabelasSchema(ctx, tx, sch)
+		if err != nil {
+			return 0, err
+		}
+		for _, tbl := range tabelas {
+			dest := fmt.Sprintf("backup_anterior.%s__%s", sch, tbl)
+			q := fmt.Sprintf(`CREATE TABLE %s AS TABLE %s.%s`, dest, sch, tbl)
+			if _, err := tx.Exec(ctx, q); err != nil {
+				return 0, fmt.Errorf("erro ao copiar %s.%s para backup_anterior: %w", sch, tbl, err)
+			}
+			copiadas++
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return copiadas, nil
+}
+
+// RestaurarTabelasBrutas restaura todas as tabelas de raw e control a partir de
+// backup_anterior em uma única transação (R44, R46).
+func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	tabelas, err := listarTabelasSchema(ctx, tx, "backup_anterior")
+	if err != nil {
+		return 0, err
+	}
+	if len(tabelas) == 0 {
+		return 0, fmt.Errorf("nenhuma tabela encontrada em backup_anterior")
+	}
+
+	restauradas := 0
+	for _, bkp := range tabelas {
+		var sch, tbl string
+		if len(bkp) > 5 && bkp[:5] == "raw__" {
+			sch, tbl = "raw", bkp[5:]
+		} else if len(bkp) > 9 && bkp[:9] == "control__" {
+			sch, tbl = "control", bkp[9:]
+		} else {
+			continue
+		}
+		if _, err := tx.Exec(ctx, fmt.Sprintf(`TRUNCATE TABLE %s.%s`, sch, tbl)); err != nil {
+			return 0, fmt.Errorf("erro ao limpar %s.%s na restauração: %w", sch, tbl, err)
+		}
+		if _, err := tx.Exec(ctx, fmt.Sprintf(`INSERT INTO %s.%s SELECT * FROM backup_anterior.%s`, sch, tbl, bkp)); err != nil {
+			return 0, fmt.Errorf("erro ao restaurar %s.%s: %w", sch, tbl, err)
+		}
+		restauradas++
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return restauradas, nil
+}
+
+// DescartarEsquemasNovos remove staging_novo, intermediate_novo e marts_novo
+// quando ocorre falha antes da troca (R44).
+func DescartarEsquemasNovos(ctx context.Context, conn *pgx.Conn) error {
+	for _, s := range esquemasDBT {
+		if _, err := conn.Exec(ctx, fmt.Sprintf(`DROP SCHEMA IF EXISTS %s_novo CASCADE`, s)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// TrocarEsquemas executa a troca atômica de *_novo para os esquemas ativos,
+// guardando os anteriores em *_anterior e aplicando permissões ao papel de
+// leitura da API, tudo em uma única transação com lock_timeout (R42, R43).
+func TrocarEsquemas(ctx context.Context, conn *pgx.Conn, papelLeitura string, lockTimeout time.Duration) error {
+	if lockTimeout <= 0 {
+		lockTimeout = 5 * time.Second
+	}
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	ms := lockTimeout.Milliseconds()
+	if ms < 100 {
+		ms = 100
+	}
+	if _, err := tx.Exec(ctx, fmt.Sprintf(`SET LOCAL lock_timeout = '%dms'`, ms)); err != nil {
+		return fmt.Errorf("erro ao configurar lock_timeout: %w", err)
+	}
+
+	for _, s := range esquemasDBT {
+		var existeNovo bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = $1)`, s+"_novo").Scan(&existeNovo); err != nil {
+			return err
+		}
+		if !existeNovo {
+			return fmt.Errorf("esquema %s_novo não encontrado para a troca", s)
+		}
+		if _, err := tx.Exec(ctx, fmt.Sprintf(`DROP SCHEMA IF EXISTS %s_anterior CASCADE`, s)); err != nil {
+			return fmt.Errorf("erro ao limpar %s_anterior: %w", s, err)
+		}
+		var existeAtual bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM information_schema.schemata WHERE schema_name = $1)`, s).Scan(&existeAtual); err != nil {
+			return err
+		}
+		if existeAtual {
+			if _, err := tx.Exec(ctx, fmt.Sprintf(`ALTER SCHEMA %s RENAME TO %s_anterior`, s, s)); err != nil {
+				return fmt.Errorf("erro ao mover %s para %s_anterior: %w", s, s, err)
+			}
+		}
+		if _, err := tx.Exec(ctx, fmt.Sprintf(`ALTER SCHEMA %s_novo RENAME TO %s`, s, s)); err != nil {
+			return fmt.Errorf("erro ao ativar %s_novo: %w", s, err)
+		}
+	}
+
+	if papelLeitura != "" {
+		var existePapel bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, papelLeitura).Scan(&existePapel); err == nil && existePapel {
+			if _, err := tx.Exec(ctx, fmt.Sprintf(`
+				GRANT USAGE ON SCHEMA marts TO %[1]s;
+				GRANT SELECT ON ALL TABLES IN SCHEMA marts TO %[1]s;
+				ALTER DEFAULT PRIVILEGES IN SCHEMA marts GRANT SELECT ON TABLES TO %[1]s;
+			`, pgx.Identifier{papelLeitura}.Sanitize())); err != nil {
+				return fmt.Errorf("erro ao conceder permissão de leitura a %s: %w", papelLeitura, err)
+			}
+		}
+	}
+
+	return tx.Commit(ctx)
+}
+
+// HashTabela calcula um hash determinístico do conteúdo de schema.tabela para
+// provar igualdade exata após restauração ou desfazer (R40, R46).
+func HashTabela(ctx context.Context, conn *pgx.Conn, schema, tabela string) (string, int64, error) {
+	var h string
+	var n int64
+	q := fmt.Sprintf(`
+		SELECT
+			count(*)::bigint,
+			coalesce(md5(string_agg(md5(t::text), '' ORDER BY md5(t::text))), 'vazio')
+		FROM %s.%s AS t
+	`, pgx.Identifier{schema}.Sanitize(), pgx.Identifier{tabela}.Sanitize())
+	if err := conn.QueryRow(ctx, q).Scan(&n, &h); err != nil {
+		return "", 0, err
+	}
+	return h, n, nil
+}

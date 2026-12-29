@@ -19,8 +19,9 @@
     'mart_contrato_parcela_ano', 'mart_contrato_cadastro_tardio',
 ] %}
 
+{% set schema_marts = 'marts' ~ (env_var('DBT_SCHEMA_SUFFIX', '') | trim) %}
 {% if execute %}
-    {% for no in graph.nodes.values() if no.resource_type == 'model' and no.schema == 'marts' and no.name not in tabelas %}
+    {% for no in graph.nodes.values() if no.resource_type == 'model' and no.schema == schema_marts and no.name not in tabelas %}
         {{ exceptions.raise_compiler_error("Inclua " ~ no.name ~ " em assert_marts_sem_identificador_pessoal.sql") }}
     {% endfor %}
 {% endif %}

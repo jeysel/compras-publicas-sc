@@ -14,9 +14,15 @@
   Referência: https://docs.getdbt.com/docs/build/custom-schemas
 #}
 {% macro generate_schema_name(custom_schema_name, node) %}
+    {%- set sufixo = env_var('DBT_SCHEMA_SUFFIX', '') | trim -%}
     {%- if custom_schema_name is none -%}
-        {{ target.schema }}
+        {{ target.schema }}{{ sufixo }}
     {%- else -%}
-        {{ custom_schema_name | trim }}
+        {%- set nome = custom_schema_name | trim -%}
+        {%- if nome in ('staging', 'intermediate', 'marts') and sufixo != '' -%}
+            {{ nome }}{{ sufixo }}
+        {%- else -%}
+            {{ nome }}
+        {%- endif -%}
     {%- endif -%}
 {% endmacro %}
