@@ -3,8 +3,11 @@ package sink
 import (
 	"context"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
+
+	"github.com/jeysel/compras-publicas-sc/ingest/internal/normalizer"
 )
 
 // garantirTabelasControle cria, de forma idempotente, as tabelas do esquema
@@ -215,6 +218,41 @@ func calcularMudancasPreview(ctx context.Context, tx pgx.Tx, preview *UpsertPrev
 	preview.OutraGestao, err = pgx.CollectRows(ogRows, pgx.RowToStructByPos[OutraGestao])
 	if err != nil {
 		return fmt.Errorf("erro ao ler contratos com outra gestão: %w", err)
+	}
+
+	// 5. Contratos realmente alterados em algum campo, por sistema (SIGEF vs SICOP).
+	keySet := make(map[string]bool, len(normalizer.KeyColumns))
+	for _, k := range normalizer.KeyColumns {
+		keySet[k] = true
+	}
+	var cmpParts []string
+	for _, col := range normalizer.ExpectedColumns {
+		if keySet[col] {
+			continue
+		}
+		switch {
+		case normalizer.NumericColumns[col]:
+			cmpParts = append(cmpParts, fmt.Sprintf("t.%[1]s::numeric IS DISTINCT FROM r.%[1]s::numeric", col))
+		case normalizer.IntegerColumns[col]:
+			cmpParts = append(cmpParts, fmt.Sprintf("t.%[1]s::integer IS DISTINCT FROM r.%[1]s::integer", col))
+		case normalizer.TimestampColumns[col]:
+			cmpParts = append(cmpParts, fmt.Sprintf("t.%[1]s::timestamp IS DISTINCT FROM NULLIF(r.%[1]s::text, '')::timestamp", col))
+		default:
+			cmpParts = append(cmpParts, fmt.Sprintf("t.%[1]s::text IS DISTINCT FROM r.%[1]s::text", col))
+		}
+	}
+	qAlt := fmt.Sprintf(`
+		SELECT
+			count(*) FILTER (WHERE t.nucontrato ~ '^[0-9]{4}CT[0-9]' AND (%[1]s)),
+			count(*) FILTER (WHERE NOT (t.nucontrato ~ '^[0-9]{4}CT[0-9]') AND (%[1]s))
+		FROM tmp_contratos_upsert t
+		INNER JOIN raw.contratos r
+			ON r.cdunidadegestora = t.cdunidadegestora
+			AND r.cdgestao IS NOT DISTINCT FROM t.cdgestao
+			AND r.nucontrato = t.nucontrato
+	`, strings.Join(cmpParts, " OR "))
+	if err := tx.QueryRow(ctx, qAlt).Scan(&preview.SigefAlterados, &preview.SicopAlterados); err != nil {
+		return fmt.Errorf("erro ao contar contratos efetivamente alterados por sistema: %w", err)
 	}
 
 	return nil

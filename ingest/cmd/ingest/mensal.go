@@ -220,11 +220,13 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		return "", 1
 	}
 
-	sigefNovos, sigefAlt, sigefAus, sicopNovos, sicopAlt, sicopAus, mesesNovosSigef, err := contarContratosPorSistema(ctx, connOrigem, rows)
+	sigefNovos, sigefAus, sicopNovos, sicopAus, mesesNovosSigef, err := contarContratosPorSistema(ctx, connOrigem, rows)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO ao contar contratos por sistema: %v\n", err)
 		return "", 1
 	}
+	sigefAlt := dryRes.Preview.SigefAlterados
+	sicopAlt := dryRes.Preview.SicopAlterados
 
 	// 4. Opcionalmente consultar fichas dos originais trocados e classificação dos meses novos no portal
 	notasFicha := map[string]string{}
@@ -392,13 +394,6 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		if strings.Contains(aus.Nome, "SIGEF") {
 			resumo.SigefVeioVazio = true
 		}
-	}
-	if resumo.SicopVeioVazio && !resumo.SigefVeioVazio {
-		resumo.SigefAlterados = dryRes.Preview.Atualizadas
-	} else if resumo.SigefVeioVazio && !resumo.SicopVeioVazio {
-		resumo.SicopAlterados = dryRes.Preview.Atualizadas
-	} else if resumo.SigefAlterados == 0 && resumo.SicopAlterados == 0 {
-		resumo.SigefAlterados = dryRes.Preview.Atualizadas
 	}
 	for _, o := range dryRes.Preview.OriginaisTrocados {
 		vlMant, _ := strconv.ParseFloat(o.VlMantido, 64)
@@ -1095,7 +1090,7 @@ func colString(v any) string {
 }
 
 func contarContratosPorSistema(ctx context.Context, conn *pgx.Conn, rows []normalizer.Row) (
-	sigefNovos, sigefAlt, sigefAus, sicopNovos, sicopAlt, sicopAus int64,
+	sigefNovos, sigefAus, sicopNovos, sicopAus int64,
 	mesesNovosSigef []string, err error,
 ) {
 	idxCol := map[string]int{}
@@ -1115,18 +1110,18 @@ func contarContratosPorSistema(ctx context.Context, conn *pgx.Conn, rows []norma
 		FROM raw.contratos
 	`)
 	if err != nil {
-		return 0, 0, 0, 0, 0, 0, nil, err
+		return 0, 0, 0, 0, nil, err
 	}
 	defer dbRows.Close()
 	for dbRows.Next() {
 		var k, sis string
 		if err := dbRows.Scan(&k, &sis); err != nil {
-			return 0, 0, 0, 0, 0, 0, nil, err
+			return 0, 0, 0, 0, nil, err
 		}
 		existentes[k] = infoExist{sistema: sis}
 	}
 	if err := dbRows.Err(); err != nil {
-		return 0, 0, 0, 0, 0, 0, nil, err
+		return 0, 0, 0, 0, nil, err
 	}
 
 	mesesSet := map[string]bool{}
@@ -1171,7 +1166,7 @@ func contarContratosPorSistema(ctx context.Context, conn *pgx.Conn, rows []norma
 		mesesNovosSigef = append(mesesNovosSigef, m)
 	}
 	sort.Strings(mesesNovosSigef)
-	return sigefNovos, sigefAlt, sigefAus, sicopNovos, sicopAlt, sicopAus, mesesNovosSigef, nil
+	return sigefNovos, sigefAus, sicopNovos, sicopAus, mesesNovosSigef, nil
 }
 
 func contratoNaSoma(ctx context.Context, conn *pgx.Conn, ug, num string) bool {

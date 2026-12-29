@@ -40,6 +40,8 @@ type UpsertPreview struct {
 	Novas             int64
 	Atualizadas       int64
 	Preservadas       int64
+	SigefAlterados    int64
+	SicopAlterados    int64
 	// Ausentes são os sistemas de origem sem nenhum registro no arquivo.
 	Ausentes          []SistemaAusente
 	OriginaisTrocados []OriginalTrocado
