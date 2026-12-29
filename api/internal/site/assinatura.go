@@ -32,6 +32,16 @@ type ContaAssinatura struct {
 	PorAno     []AlteracoesAno `json:"alteracoes_por_ano" nullable:"false" doc:"Os anos somam soma_das_alteracoes"`
 }
 
+// AlteracoesFicha são as alterações da ficha oficial em contrato cujo original publicado
+// já é o valor na assinatura (spec 060).
+type AlteracoesFicha struct {
+	Mudancas   float64         `json:"soma_das_alteracoes" doc:"Com sinal"`
+	Fonte      string          `json:"fonte"`
+	Data       string          `json:"data"`
+	Alteracoes []Alteracao     `json:"alteracoes" nullable:"false"`
+	PorAno     []AlteracoesAno `json:"alteracoes_por_ano" nullable:"false" doc:"Os anos somam soma_das_alteracoes"`
+}
+
 // AlteracoesAno junta as alterações de um ano (spec 059).
 type AlteracoesAno struct {
 	Ano        int      `json:"ano"`
@@ -47,7 +57,7 @@ func (s *Store) contaDaAssinatura(ctx context.Context, slugOrgao, slugContrato s
 	err := s.pool.QueryRow(ctx, `select a.vl_atual_conferido::float8, a.vl_alteracoes::float8, a.vl_assinatura::float8, coalesce(a.alteracoes, '')
 from marts.mart_contrato_assinatura as a
 inner join marts.mart_contrato as c on c.cod_unidade_gestora = a.cod_unidade_gestora and c.nu_contrato = a.nu_contrato
-where c.slug_orgao = $1 and c.slug_contrato = $2 and a.fl_conta_fecha`, slugOrgao, slugContrato).
+where c.slug_orgao = $1 and c.slug_contrato = $2 and a.fl_corrigido and a.fl_conta_fecha`, slugOrgao, slugContrato).
 		Scan(&c.Atualizado, &c.Mudancas, &c.Assinatura, &lista)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, nil
@@ -56,6 +66,32 @@ where c.slug_orgao = $1 and c.slug_contrato = $2 and a.fl_conta_fecha`, slugOrga
 		return nil, err
 	}
 	c.Alteracoes = lerAlteracoes(lista)
+	c.PorAno, err = s.alteracoesPorAno(ctx, slugOrgao, slugContrato)
+	return &c, err
+}
+
+// alteracoesDaFicha devolve as alterações da ficha oficial quando o original publicado
+// já é o valor na assinatura e a soma fecha com o atualizado (spec 060).
+func (s *Store) alteracoesDaFicha(ctx context.Context, slugOrgao, slugContrato string) (*AlteracoesFicha, error) {
+	var a AlteracoesFicha
+	var lista string
+	err := s.pool.QueryRow(ctx, `select a.vl_alteracoes::float8, a.fonte, to_char(a.dt_leitura, 'YYYY-MM-DD'), coalesce(a.alteracoes, '')
+from marts.mart_contrato_assinatura as a
+inner join marts.mart_contrato as c on c.cod_unidade_gestora = a.cod_unidade_gestora and c.nu_contrato = a.nu_contrato
+where c.slug_orgao = $1 and c.slug_contrato = $2 and not a.fl_corrigido and a.fl_conta_fecha`, slugOrgao, slugContrato).
+		Scan(&a.Mudancas, &a.Fonte, &a.Data, &lista)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.Alteracoes = lerAlteracoes(lista)
+	a.PorAno, err = s.alteracoesPorAno(ctx, slugOrgao, slugContrato)
+	return &a, err
+}
+
+func (s *Store) alteracoesPorAno(ctx context.Context, slugOrgao, slugContrato string) ([]AlteracoesAno, error) {
 	rows, err := s.pool.Query(ctx, `select a.ano, coalesce(string_to_array(nullif(a.datas_prazo, ''), ';'), '{}'), a.vl_alteracoes::float8
 from marts.mart_contrato_alteracao_ano as a
 inner join marts.mart_contrato as c on c.cod_unidade_gestora = a.cod_unidade_gestora and c.nu_contrato = a.nu_contrato
@@ -64,8 +100,7 @@ order by a.ano`, slugOrgao, slugContrato)
 	if err != nil {
 		return nil, err
 	}
-	c.PorAno, err = pgx.CollectRows(rows, pgx.RowToStructByPos[AlteracoesAno])
-	return &c, err
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[AlteracoesAno])
 }
 
 // lerAlteracoes separa "data;tipo;item;valor|...". Linha fora do formato é pulada.

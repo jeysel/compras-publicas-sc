@@ -473,6 +473,10 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		if f.Conta, err = s.contaDaAssinatura(ctx, slugOrgao, slugContrato); err != nil {
 			return f, err
 		}
+	} else {
+		if f.Alteracoes, err = s.alteracoesDaFicha(ctx, slugOrgao, slugContrato); err != nil {
+			return f, err
+		}
 	}
 	f.Execucao, err = s.execucao(ctx, slugOrgao, slugContrato)
 	return f, err

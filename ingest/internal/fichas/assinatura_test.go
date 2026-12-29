@@ -157,7 +157,7 @@ func TestConferirEEscrever(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	gravar(base, "1,1,2021CT000001,20.00,20.00,Vencido,,,15.00,t,A1\n1,1,2021CT000002,10.00,10.00,Vencido,,,,t,A1\n")
+	gravar(base, "1,1,2021CT000001,20.00,20.00,Vencido,,,15.00,t,A1\n1,1,2021CT000002,10.00,10.00,Vencido,,,,t,A1\n1,1,2021CT000003,10.00,15.00,Vencido,,,,t,A1\n1,1,2021CT000004,10.00,10.00,Vencido,,,,t,A1\n")
 	gravar(docs, "cod_unidade_gestora,cod_gestao,nu_contrato,valor,inicio,fim,referencia,leitura\n1,1,2021CT000001,10.00,2021-01-01,2021-12-31,CT d'1 {{x}},confirma\n")
 	b, err := LerBase(base)
 	if err != nil {
@@ -172,18 +172,30 @@ func TestConferirEEscrever(t *testing.T) {
 	certo.Numero = "2021CT000002"
 	antiga := certo
 	antiga.Original = 1
-	out := Conferir([]Ficha{antiga, f, certo}, b, d)
+	certoComAlt := exemplo(1000, 1500, alt("2024-02-01", "Quantidade", 500))
+	certoComAlt.Numero = "2021CT000003"
+	certoPrazo := exemplo(1000, 1000, alt("2022-01-11", "Prazo", 0))
+	certoPrazo.Numero = "2021CT000004"
+	out := Conferir([]Ficha{antiga, f, certo, certoComAlt, certoPrazo}, b, d)
 
 	var modelo, rel bytes.Buffer
 	n, err := EscreverModelo(&modelo, out)
-	if err != nil || n != 1 {
+	if err != nil || n != 3 {
 		t.Fatalf("linhas = %d, %v", n, err)
 	}
 	quer := `('1', '1', '2021CT000001', 'assinatura', 20.00, 20.00, 'Vencido', '2020-12-15', 10.00, 'todas_ate_inclusao', '2021-12-31', false, 'CT d''1 ((x))', '2026-12-28', '2022-01-11;Aditivo;Quantidade;10.00')`
 	if !strings.Contains(modelo.String(), quer) {
 		t.Errorf("modelo:\n%s", modelo.String())
 	}
-	if err := EscreverRelatorio(&rel, out); err != nil || strings.Count(rel.String(), "\n") != 3 {
+	querAlt := `('1', '1', '2021CT000003', 'alteracoes', 10.00, 15.00, 'Vencido', '2020-12-15', null, null, null, false, null, '2026-12-28', '2024-02-01;Aditivo;Quantidade;5.00')`
+	if !strings.Contains(modelo.String(), querAlt) {
+		t.Errorf("esperava linha alteracoes:\n%s", modelo.String())
+	}
+	querPrazo := `('1', '1', '2021CT000004', 'prazo', 10.00, 10.00, 'Vencido', '2020-12-15', null, null, null, true, null, '2026-12-28', '2022-01-11;Aditivo;Prazo;0.00')`
+	if !strings.Contains(modelo.String(), querPrazo) {
+		t.Errorf("esperava linha prazo com alteracoes:\n%s", modelo.String())
+	}
+	if err := EscreverRelatorio(&rel, out); err != nil || strings.Count(rel.String(), "\n") != 5 {
 		t.Errorf("relatório: %v\n%s", err, rel.String())
 	}
 	gravar(docs, "1,1,A,1,,,,\n1,1,A,1,,,,\n")

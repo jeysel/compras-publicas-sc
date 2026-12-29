@@ -121,7 +121,8 @@ func Conferir(fichas []Ficha, base map[Chave]Conferido, docs map[Chave]Documento
 func (c Conferido) UG() string { return c.Ficha.UnidadeGestora }
 
 // tipoNoModelo diz o que a linha do modelo faz: corrige o valor, avisa que o original já
-// inclui alterações, ou só informa prazo e prorrogação. Vazio: nada a guardar.
+// inclui alterações, informa prazo e prorrogação, ou guarda só as alterações quando o
+// original publicado já é o valor na assinatura (spec 060). Vazio: nada a guardar.
 func (c Conferido) tipoNoModelo() string {
 	switch {
 	case c.Resultado.Situacao == Corrigir || c.Resultado.Situacao == JaCorreta:
@@ -130,6 +131,8 @@ func (c Conferido) tipoNoModelo() string {
 		return "original_alterado"
 	case !c.Resultado.PrazoConfirmado, c.Resultado.FimNaAssinatura != c.Ficha.Fim, Prorrogado(c.Ficha) && c.FimAtual <= c.Ficha.Fim:
 		return "prazo"
+	case c.Resultado.Situacao == Certo && c.Resultado.Conta != ContaDocumento && listaDeAlteracoes(c.Ficha) != "":
+		return "alteracoes"
 	}
 	return ""
 }
@@ -144,6 +147,7 @@ const cabecalhoDoModelo = `{{ config(materialized='table') }}
 --   assinatura         o original publicado já inclui alterações: vale vl_assinatura
 --   original_alterado  o original publicado não é o da assinatura, mas não dá para trocar
 --   prazo              só informa o prazo na assinatura e se houve prorrogação
+--   alteracoes         o original publicado é o da assinatura; guarda só as alterações (spec 060)
 -- conta: todas_ate_inclusao, positivas ou documento (o valor é o do contrato assinado).
 -- dt_fim_assinatura nula: o prazo na assinatura não foi confirmado.
 -- alteracoes: data;tipo;item;valor, separadas por "|". Só as que mudam valor ou prazo.
@@ -191,11 +195,17 @@ func EscreverModelo(w io.Writer, conferidos []Conferido) (int, error) {
 			if c.Resultado.Conta != "" {
 				conta = aspas(c.Resultado.Conta)
 			}
+		} else if c.Resultado.Situacao == Certo && c.Resultado.Conta != ContaDocumento {
+			alteracoes = aspas(listaDeAlteracoes(c.Ficha))
+		}
+		fim, prorrogado := aspas(c.Resultado.FimNaAssinatura), fmt.Sprint(Prorrogado(c.Ficha))
+		if tipo == "alteracoes" {
+			fim, prorrogado = "null", "false"
 		}
 		linhas = append(linhas, "    ("+strings.Join([]string{
 			aspas(c.Ficha.UnidadeGestora), aspas(c.Ficha.Gestao), aspas(c.Ficha.Numero), aspas(tipo),
 			c.Ficha.Original.String(), c.Ficha.Atual.String(), aspas(c.Ficha.Situacao), aspas(c.Ficha.Assinatura),
-			valor, conta, aspas(c.Resultado.FimNaAssinatura), fmt.Sprint(Prorrogado(c.Ficha)), aspas(c.Referencia), aspas(c.Lida), alteracoes,
+			valor, conta, fim, prorrogado, aspas(c.Referencia), aspas(c.Lida), alteracoes,
 		}, ", ")+")")
 	}
 	_, err := io.WriteString(w, cabecalhoDoModelo+strings.Join(linhas, ",\n")+rodapeDoModelo)

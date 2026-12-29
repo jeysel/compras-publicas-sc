@@ -99,6 +99,7 @@ with contratos as (
         on stg.cod_unidade_gestora = ficha.cod_unidade_gestora
         and stg.cod_gestao is not distinct from ficha.cod_gestao
         and stg.nu_contrato = ficha.nu_contrato
+        and ficha.tipo <> 'alteracoes'
 
 ),
 

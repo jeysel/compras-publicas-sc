@@ -170,7 +170,7 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .par-ano.incompleto .cor-obras { background: repeating-linear-gradient(135deg, var(--obras) 0 5px, var(--fundo) 5px 8px); }
 .par-ano.incompleto .cor-pago { background: radial-gradient(circle, var(--fundo) 1px, transparent 1.4px) 0 0 / 6px 6px, repeating-linear-gradient(135deg, var(--pago) 0 5px, var(--fundo) 5px 8px); }
 .par-ano b { font-size: 13px; }
-.par-ano .vazio { writing-mode: vertical-rl; transform: rotate(180deg); align-self: center; font-size: 13px; line-height: 1.1; color: var(--apoio); padding-top: 6px; white-space: nowrap; }
+.par-ano .traco { align-self: center; font-size: 14px; line-height: 1.2; color: var(--apoio); padding-bottom: 2px; }
 .tabela-por-ano { margin-top: 8px; }
 .tabela-por-ano :is(th, td).valor { white-space: normal; }
 
@@ -378,7 +378,7 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .barras, .anos { gap: 4px; }
   .barra-ano b, .anos { font-size: 12px; }
   .par-ano { gap: 1px; }
-  .par-ano .vazio { font-size: 11px; }
+  .par-ano .traco { font-size: 12px; }
   .tabela-por-ano :is(th, td) { font-size: 12.5px; padding: 10px 4px 10px 0; }
   .tabela-por-ano :is(th, td):nth-child(3) { display: none; }
   .tabela-por-ano :is(th, td):last-child { padding-right: 0; }

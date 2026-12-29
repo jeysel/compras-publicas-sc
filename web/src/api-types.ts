@@ -624,6 +624,18 @@ export interface components {
              */
             valor: number;
         };
+        AlteracoesFicha: {
+            alteracoes: components["schemas"]["Alteracao"][];
+            /** @description Os anos somam soma_das_alteracoes */
+            alteracoes_por_ano: components["schemas"]["AlteracoesAno"][];
+            data: string;
+            fonte: string;
+            /**
+             * Format: double
+             * @description Com sinal
+             */
+            soma_das_alteracoes: number;
+        };
         Ano: {
             /** Format: int64 */
             ano: number;
@@ -1055,6 +1067,8 @@ export interface components {
             valor: number;
         };
         Ficha: {
+            /** @description Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha */
+            alteracoes_da_ficha?: components["schemas"]["AlteracoesFicha"];
             assinatura: string;
             /** @description Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida */
             classificacao?: components["schemas"]["Classificacao"];

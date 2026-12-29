@@ -142,8 +142,9 @@ models:
 
   - name: mart_contrato_assinatura
     description: >
-      Como se chegou ao valor na assinatura: atualizado menos as alterações (spec 058).
-      Só os contratos em que o original publicado já inclui alterações.
+      Alterações da ficha oficial por contrato (specs 058 e 060): contratos corrigidos
+      (fl_corrigido = true) e contratos com original certo e alterações na ficha
+      (fl_corrigido = false).
     tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -157,10 +158,13 @@ models:
       - name: vl_alteracoes
         description: "Soma das alterações feitas depois da assinatura, com sinal"
       - name: fl_conta_fecha
-        description: "A página pode mostrar a conta: o valor veio dela e o atualizado não mudou depois da leitura"
+        description: "A página pode mostrar a conta ou a tabela: o atualizado (e o original, quando não corrigido) não mudou depois da leitura"
         tests: [not_null]
       - name: alteracoes
         description: "data;tipo;item;valor de cada alteração, separadas por |"
+      - name: fl_corrigido
+        description: "Verdadeiro quando o valor na assinatura foi corrigido; falso quando o original publicado já estava certo"
+        tests: [not_null]
 
   - name: mart_ano_equivalente
     description: >
@@ -605,6 +609,7 @@ unit_tests:
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "NAOCONF", tipo: "prazo", dt_fim_assinatura: null, fl_prorrogado: true}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "LIDO", tipo: "prazo", dt_fim_assinatura: "2025-12-31", fl_prorrogado: true}
           - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "CORRIGIDO", tipo: "prazo", dt_fim_assinatura: "2026-12-31", fl_prorrogado: true}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "24m", tipo: "alteracoes", dt_fim_assinatura: null, fl_prorrogado: true}
       - input: ref('int_orgaos')
         rows:
           - {cod_unidade_gestora: "1", nm_orgao: "Órgão", slug_orgao: "orgao"}
@@ -788,8 +793,47 @@ unit_tests:
       - input: ref('mart_contrato_assinatura')
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "A", alteracoes: "2022-01-11;Aditivo;Prazo;0.00|2022-01-11;Aditivo;Prazo, Quantidade;10.50|2022-03-08;Ajuste;Quantidade;-20.75|2024-12-02;Aditivo;Prazo;0.00|2024-01-08;Aditivo;Prazo;5.25|2025-02-03;Ajuste;Quantidade;1.75"}
+          - {cod_unidade_gestora: "1", nu_contrato: "B", alteracoes: "2023-05-10;Aditivo;Prazo;0.00"}
     expect:
       rows:
         - {cod_unidade_gestora: "1", nu_contrato: "A", ano: 2022, datas_prazo: "2022-01-11", vl_alteracoes: -10.25}
         - {cod_unidade_gestora: "1", nu_contrato: "A", ano: 2024, datas_prazo: "2024-01-08;2024-12-02", vl_alteracoes: 5.25}
         - {cod_unidade_gestora: "1", nu_contrato: "A", ano: 2025, datas_prazo: "", vl_alteracoes: 1.75}
+        - {cod_unidade_gestora: "1", nu_contrato: "B", ano: 2023, datas_prazo: "2023-05-10", vl_alteracoes: "0.00"}
+
+  - name: mart_contrato_assinatura_originais_certos
+    description: >
+      Original certo com alterações entra com fl_corrigido = false (vários anos, um ano, só
+      prazo, soma negativa); atualizado alterado marca fl_conta_fecha = false; sem alteração,
+      em dúvida, empenhado e documento ficam de fora.
+    model: mart_contrato_assinatura
+    given:
+      - input: ref('stg_ficha_assinatura')
+        rows:
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "VARIOS", tipo: "alteracoes", vl_original_conferido: 100, vl_atual_conferido: 150, vl_assinatura: null, conta: null, dt_leitura: "2026-12-29", alteracoes: "2022-01-01;Aditivo;Quantidade;20.00|2023-01-01;Aditivo;Quantidade;30.00"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "UMANO", tipo: "alteracoes", vl_original_conferido: 100, vl_atual_conferido: 80, vl_assinatura: null, conta: null, dt_leitura: "2026-12-29", alteracoes: "2023-05-01;Ajuste;Quantidade;-20.00"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "SOPRAZO", tipo: "prazo", vl_original_conferido: 100, vl_atual_conferido: 100, vl_assinatura: null, conta: null, dt_leitura: "2026-12-28", alteracoes: "2022-03-01;Aditivo;Prazo;0.00"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "SEMALT", tipo: "prazo", vl_original_conferido: 100, vl_atual_conferido: 100, vl_assinatura: null, conta: null, dt_leitura: "2026-12-28", alteracoes: null}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "MUDOU", tipo: "alteracoes", vl_original_conferido: 100, vl_atual_conferido: 150, vl_assinatura: null, conta: null, dt_leitura: "2026-12-28", alteracoes: "2022-01-01;Aditivo;Quantidade;50.00"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "DUVIDA", tipo: "original_alterado", vl_original_conferido: 200, vl_atual_conferido: 200, vl_assinatura: null, conta: null, dt_leitura: "2026-12-28", alteracoes: "2022-01-01;Aditivo;Quantidade;100.00"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "EMP", tipo: "alteracoes", vl_original_conferido: 100, vl_atual_conferido: 120, vl_assinatura: null, conta: null, dt_leitura: "2026-12-28", alteracoes: "2022-01-01;Aditivo;Quantidade;20.00"}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "DOC", tipo: "alteracoes", vl_original_conferido: 100, vl_atual_conferido: 120, vl_assinatura: null, conta: "documento", dt_leitura: "2026-12-28", alteracoes: "2022-01-01;Aditivo;Quantidade;20.00"}
+      - input: ref('int_conferencia_registro')
+        rows:
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "DUVIDA", tipo: "original_alterado", vl_conta: null, fonte: "F", dt_conferencia: "2026-12-28"}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "VARIOS", vl_original: 100, vl_atual: 150, vl_assinatura: 100, tipo_instrumento: "contrato", origem_valor: "original"}
+          - {cod_unidade_gestora: "1", nu_contrato: "UMANO", vl_original: 100, vl_atual: 80, vl_assinatura: 100, tipo_instrumento: "contrato", origem_valor: "original"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SOPRAZO", vl_original: 100, vl_atual: 100, vl_assinatura: 100, tipo_instrumento: "contrato", origem_valor: "original"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SEMALT", vl_original: 100, vl_atual: 100, vl_assinatura: 100, tipo_instrumento: "contrato", origem_valor: "original"}
+          - {cod_unidade_gestora: "1", nu_contrato: "MUDOU", vl_original: 100, vl_atual: 160, vl_assinatura: 100, tipo_instrumento: "contrato", origem_valor: "original"}
+          - {cod_unidade_gestora: "1", nu_contrato: "DUVIDA", vl_original: 200, vl_atual: 200, vl_assinatura: 200, tipo_instrumento: "contrato", origem_valor: "original"}
+          - {cod_unidade_gestora: "1", nu_contrato: "EMP", vl_original: 100, vl_atual: 120, vl_assinatura: 100, tipo_instrumento: "contrato", origem_valor: "empenhado"}
+          - {cod_unidade_gestora: "1", nu_contrato: "DOC", vl_original: 100, vl_atual: 120, vl_assinatura: 100, tipo_instrumento: "contrato", origem_valor: "original"}
+    expect:
+      rows:
+        - {cod_unidade_gestora: "1", nu_contrato: "VARIOS", vl_alteracoes: "50.00", vl_assinatura: "100.00", fl_conta_fecha: true, fl_corrigido: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "UMANO", vl_alteracoes: "-20.00", vl_assinatura: "100.00", fl_conta_fecha: true, fl_corrigido: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "SOPRAZO", vl_alteracoes: "0.00", vl_assinatura: "100.00", fl_conta_fecha: true, fl_corrigido: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "MUDOU", vl_alteracoes: "50.00", vl_assinatura: "100.00", fl_conta_fecha: false, fl_corrigido: false}

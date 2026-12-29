@@ -234,6 +234,7 @@ type Ficha struct {
 	Equivalente    *float64             `json:"equivalente_12_meses,omitempty" doc:"Conta do site, só em bens e serviços com prazo confirmado acima de 13 meses: valor na assinatura ÷ meses × 12"`
 	NovaLei        bool                 `json:"nova_lei" doc:"Bens e serviços pela Lei 14.133, com mais de 13 meses na assinatura"`
 	Conta          *ContaAssinatura     `json:"conta_da_assinatura,omitempty" doc:"Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha"`
+	Alteracoes     *AlteracoesFicha     `json:"alteracoes_da_ficha,omitempty" doc:"Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha"`
 }
 
 type TotalLista struct {
