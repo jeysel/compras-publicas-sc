@@ -23,11 +23,30 @@ import (
 
 // ImpressaoDigitalBanco identifica o estado exato de um banco antes do aplicar,
 // para impedir aplicar sobre uma produção que mudou desde o preparar (Item 1.1).
+// Inclui raw.contratos, classificação, documentos e todas as tabelas de control.
 type ImpressaoDigitalBanco struct {
-	RawContratosQt   int64  `json:"raw_contratos_qt"`
-	RawContratosHash string `json:"raw_contratos_hash"`
-	CargaSigef       string `json:"carga_sigef"`
-	CargaSicop       string `json:"carga_sicop"`
+	RawContratosQt   int64             `json:"raw_contratos_qt"`
+	RawContratosHash string            `json:"raw_contratos_hash"`
+	CargaSigef       string            `json:"carga_sigef"`
+	CargaSicop       string            `json:"carga_sicop"`
+	Tabelas          map[string]string `json:"tabelas,omitempty"`
+}
+
+// Igual compara duas impressões digitais incluindo todas as tabelas raw e control.
+func (a ImpressaoDigitalBanco) Igual(b ImpressaoDigitalBanco) bool {
+	if a.RawContratosQt != b.RawContratosQt ||
+		a.RawContratosHash != b.RawContratosHash ||
+		a.CargaSigef != b.CargaSigef ||
+		a.CargaSicop != b.CargaSicop ||
+		len(a.Tabelas) != len(b.Tabelas) {
+		return false
+	}
+	for k, v := range a.Tabelas {
+		if b.Tabelas[k] != v {
+			return false
+		}
+	}
+	return true
 }
 
 // ManifestoPreparar conecta preparar -> aplicar pelos mesmos arquivos e hashes (Item 1.1).
@@ -55,15 +74,59 @@ type ManifestoPreparar struct {
 	DecisoesUnidades    []sink.DecisaoUnidadeSucessora `json:"decisoes_unidades,omitempty"`
 }
 
-// CalcularImpressaoDigital gera a impressão digital do banco (raw.contratos + datas).
+// CalcularImpressaoDigital gera a impressão digital do banco cobrindo
+// raw.* (contratos, classificação, documentos) e control.* (metadados,
+// histórico de valor original, conferências aceitas e decisões de unidades).
 func CalcularImpressaoDigital(ctx context.Context, conn *pgx.Conn) (ImpressaoDigitalBanco, error) {
-	var fp ImpressaoDigitalBanco
+	fp := ImpressaoDigitalBanco{
+		Tabelas: map[string]string{},
+	}
 	h, n, err := HashTabela(ctx, conn, "raw", "contratos")
 	if err != nil {
 		return fp, fmt.Errorf("erro ao calcular hash de raw.contratos: %w", err)
 	}
 	fp.RawContratosQt = n
 	fp.RawContratosHash = h
+	fp.Tabelas["raw.contratos"] = fmt.Sprintf("%d:%s", n, h)
+
+	for _, sch := range []string{"raw", "control"} {
+		rows, err := conn.Query(ctx, `
+			SELECT table_name
+			FROM information_schema.tables
+			WHERE table_schema = $1 AND table_type = 'BASE TABLE'
+			ORDER BY table_name
+		`, sch)
+		if err != nil {
+			return fp, fmt.Errorf("erro ao listar tabelas de %s para impressão digital: %w", sch, err)
+		}
+		var nomes []string
+		for rows.Next() {
+			var nome string
+			if err := rows.Scan(&nome); err != nil {
+				rows.Close()
+				return fp, err
+			}
+			nomes = append(nomes, nome)
+		}
+		rows.Close()
+		if err := rows.Err(); err != nil {
+			return fp, err
+		}
+		for _, tbl := range nomes {
+			if sch == "raw" && tbl == "contratos" {
+				continue
+			}
+			if sch == "control" && tbl == "execucao_atualizacao" {
+				continue
+			}
+			th, tn, err := HashTabela(ctx, conn, sch, tbl)
+			if err != nil {
+				return fp, fmt.Errorf("erro ao calcular hash de %s.%s: %w", sch, tbl, err)
+			}
+			fp.Tabelas[sch+"."+tbl] = fmt.Sprintf("%d:%s", tn, th)
+		}
+	}
+
 	var temMeta bool
 	if err := conn.QueryRow(ctx, `SELECT to_regclass('control.pipeline_metadata') IS NOT NULL`).Scan(&temMeta); err != nil {
 		return fp, err

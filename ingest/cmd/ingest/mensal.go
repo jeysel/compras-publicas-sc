@@ -767,8 +767,8 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 			fmt.Fprintf(stderr, "ERRO ao verificar estado do banco de destino: %v\n", err)
 			return 1
 		}
-		if fpAtual != manifesto.OrigemFingerprint {
-			fmt.Fprintln(stderr, "ERRO: o banco de destino mudou desde o preparar (quantidade/hash de raw.contratos ou datas diferem). Rode preparar novamente.")
+		if !fpAtual.Igual(manifesto.OrigemFingerprint) {
+			fmt.Fprintln(stderr, "ERRO: o banco de destino mudou desde o preparar (contratos, classificação, documentos, tabelas de control ou datas diferem). Rode preparar novamente.")
 			return 1
 		}
 	}
