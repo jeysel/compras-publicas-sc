@@ -286,8 +286,8 @@ from (
     ),
     (
         '480091', '48091', '2019CT006066', 'assinatura', 161679850.56, 47867843.39, 'Encerrado', '2019-01-01',
-        105354000.06, null,
-        'O valor original publicado já inclui R$ 56.325.850,50 em alterações de 19/12/2022 a 20/02/2025'
+        23361474.24, null,
+        'O valor original publicado já inclui renovações. O contrato assinado (CT 113/2019, vigência 01/01/2019 a 31/12/2019) fixa o valor total inicial em R$ 23.361.474,24'
     ),
     (
         '480091', '48091', '2025CT008542', 'assinatura', 149976930.03, 149976930.03, 'Em Execução Especial', '2025-12-06',
@@ -296,8 +296,8 @@ from (
     ),
     (
         '480091', '48091', '2018CT015466', 'assinatura', 149401770.35, 53293532.15, 'Encerrado', '2018-12-21',
-        96024221.61, null,
-        'O valor original publicado já inclui R$ 53.377.548,74 em alterações de 22/12/2022 a 09/10/2024'
+        589867.67, null,
+        'O valor original publicado já inclui renovações. O contrato assinado (CT 854/2018, vigência 21/12/2018 a 31/12/2018) fixa o valor inicial em R$ 589.867,67'
     ),
     (
         '540096', '54096', '2022CT005403', 'assinatura_sem_final', 6476368432.60, 6474559478.26, 'Encerrado', '2022-09-29',
@@ -333,8 +333,8 @@ from (
     ),
     (
         '480091', '48091', '2020CT005391', 'assinatura', 79311107.69, 32716564.90, 'Encerrado', '2020-11-10',
-        33840951.14, null,
-        'O valor original publicado já inclui R$ 45.470.156,55 em alterações de 30/11/2022 a 01/01/2025'
+        2194604.74, null,
+        'O valor original publicado já inclui renovações. O contrato assinado (CT 614/2020, vigência até 31/12/2020) fixa o valor inicial em R$ 2.194.604,74'
     ),
     (
         '540096', '54096', '2024CT000953', 'assinatura', 77445702.71, 80069432.63, 'Em Execução Especial', '2024-03-25',
@@ -373,8 +373,8 @@ from (
     ),
     (
         '480091', '48091', '2020CT005379', 'assinatura', 52723714.74, 18964352.66, 'Encerrado', '2020-07-30',
-        18311250.00, null,
-        'O valor original publicado já inclui R$ 34.412.464,74 em alterações de 14/11/2022 a 21/08/2025'
+        3591000.00, null,
+        'O valor original publicado já inclui renovações. O contrato assinado (CT 433/2020, vigência 30/07/2020 a 31/12/2020) fixa o valor inicial em R$ 3.591.000,00'
     ),
     (
         '450001', '1', '2023CT000536', 'assinatura', 51592684.94, 53505669.40, 'Encerrado', '2022-09-27',

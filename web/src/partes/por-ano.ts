@@ -147,7 +147,13 @@ function grafico(anos: readonly AssinadoPagoAno[], resumo: ResumoGrafico): Filho
 }
 
 /** Gráfico e tabela em uma seção só. `limite` diz o que o pago não cobre. */
-export function secaoPorAno(anos: readonly AssinadoPagoAno[], pago: Pago | undefined, corte: Corte, limite: string): Filho {
+export function secaoPorAno(
+  anos: readonly AssinadoPagoAno[],
+  pago: Pago | undefined,
+  corte: Corte,
+  limite: string,
+  avisoPagamento?: string,
+): Filho {
   if (anos.length === 0) return null;
   const comPago = pago !== undefined;
   const resumo = resumoGrafico(anos, comPago);
@@ -176,6 +182,7 @@ export function secaoPorAno(anos: readonly AssinadoPagoAno[], pago: Pago | undef
     h("p", {}, "Assinado é o valor dos contratos novos, no ano da assinatura. Pago é o que saiu em cada ano, também de contratos assinados antes. ",
       link("/metodologia#por-ano", "Como calculamos")),
     semNovo !== "" && h("p", { class: "observacao" }, semNovo),
+    avisoPagamento !== undefined && avisoPagamento !== "" && h("p", { class: "observacao" }, avisoPagamento),
     grafico(anos, resumo),
     incompleto !== "" && h("p", { class: "nota" }, incompleto),
     tabela,

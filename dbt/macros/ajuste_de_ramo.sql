@@ -18,6 +18,7 @@
     'digitador(?:es|as?)?|digitacao', 'apoio administrativo|(?:auxiliar|assistente)(?:es|s)? administrativos?',
 ] -%}
 {%- set sistema = '(?:sistemas?|softwares?|sotwares?|aplicativos?)' -%}
+{%- set bloqueio_184 = '(?:equipamentos?|hardwares?|site de contingencia|garantia (?:para|de|do|da)? ?(?:o )?servidores?|firewalls?|telefonia|voip|redes?|vpn|links?(?: de dados)?|backbones?|conectividade|fibras? (?:otica|optica)s?|govlink|certificados? digitai?s?|tornos?|cromatograf|notebooks?|computador(?:es)?|impressoras?|data ?center|storages?|switch(?:e?s)?|cabeamento|video ?conferencia|nobreaks?|climatizacao)' -%}
 case
     when
         {{ codigo }} = '161' and {{ texto }} ~ '\m(?:limpeza|serventes?)\M'
@@ -54,7 +55,38 @@ case
         and {{ texto }} ~ '\m(?:glp ?[0-9]*|gas(?:es)? liquefeitos?|gas de cozinha|gas p ?(?:13|45))\M'
         then 'Combustíveis e energia'
     when
-        {{ codigo }} in ('1', '161', '167', '174', '184', '186', '214')
+        {{ codigo }} = '184'
+        and {{ texto }} ~ '\mantivirus\M'
+        and {{ texto }} !~ '\m(?:equipamentos?|hardwares?|firewalls?)\M'
+        then 'Licenças de software'
+    when
+        {{ codigo }} = '184'
+        and {{ texto }} !~ '\m{{ bloqueio_184 }}\M'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and (
+            {{ texto }} ~ '\m(?:saas|soft a service|software as a service)\M'
+            or {{ texto }} ~ '\m(?:licencas?|licenciamentos?|subscric(?:ao|oes)|assinaturas?|cessao(?: do)? direito de uso)(?: [a-z0-9]+){0,6} (?:softwares?|sistemas?|aplicativos?|plataformas?|ferramentas? forenses?)\M'
+            or {{ texto }} ~ '\mferramentas? forenses?\M'
+        )
+        then 'Licenças de software'
+    when
+        {{ codigo }} = '184'
+        and {{ texto }} !~ '\m{{ bloqueio_184 }}\M'
+        and {{ texto }} ~ '\m{{ sistema }}\M'
+        and {{ texto }} ~ '\m(?:manutenc(?:ao|oes) (?:corretiva|adaptativa|evolutiva)|sustentacao|suporte(?: tecnico| aos? usuarios?| e manutencao| continuado)|operacao assistida|evolucao)\M'
+        and (
+            {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+            or {{ texto }} ~ '\msistema de atendimento multicanal para suporte aos? usuarios?\M'
+        )
+        then 'Manutenção e suporte de software'
+    when
+        {{ codigo }} = '184'
+        and {{ texto }} !~ '\m{{ bloqueio_184 }}\M'
+        and {{ ramo_do_texto }} not in ('Desenvolvimento de software', 'Manutenção e suporte de software', 'Licenças de software')
+        and {{ texto }} ~ '\m(?:fabrica de softwares?|(?:desenvolvimento|criacao) de (?:softwares?|sistemas?|aplicativos?))\M'
+        then 'Desenvolvimento de software'
+    when
+        {{ codigo }} in ('1', '161', '167', '174', '186', '214')
         and {{ ramo_do_texto }} not in ('Licenças de software', 'Manutenção e suporte de software')
         and {{ texto }} ~ '\m(?:sustentacao|evoluc(?:ao|oes)|suporte)(?: [a-z0-9]+){0,12} {{ sistema }}\M'
         and {{ texto }} !~ '\m(?:hardwares?|equipamentos?|servidores de|storage|armazenamento|videomonitoramento|cftv|telefonia|voip|licencas?|licenciamentos?|virtualizacao|data ?center|climatizacao|radio[a-z]*|notebooks?|computador(?:es)?|nuvem|fibras)\M'
