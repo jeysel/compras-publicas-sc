@@ -4,9 +4,9 @@
 [x] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
-Spec e decisões aprovadas em 28/12/2026 e atualizadas em 29/12/2026 após a publicação das specs 058 a 065.
+Spec e decisões aprovadas em 28/12/2026 e atualizadas em 29/12/2026 após a publicação das specs 058 a 065. Código e modelos dbt publicados em 29/12/2026 (T11, primeira carga mensal real em janeiro, pendente).
 
 ## Resumo
 Um comando baixa os dados do mês, confere tudo em uma cópia local, mostra um resumo e, só depois de um
