@@ -149,8 +149,8 @@ candidatos as materialized (
     inner join sucessoras as suc
         on orig.cod_unidade_gestora = suc.cod_unidade_origem
     inner join base as dest
-        on dest.cod_unidade_gestora = suc.cod_unidade_destino
-        and dest.raiz_cnpj = orig.raiz_cnpj
+        on suc.cod_unidade_destino = dest.cod_unidade_gestora
+        and orig.raiz_cnpj = dest.raiz_cnpj
         and dest.fl_entra_na_soma
         and abs(orig.dt_assinatura - dest.dt_assinatura) <= 30
     where

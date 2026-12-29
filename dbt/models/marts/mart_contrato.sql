@@ -58,8 +58,8 @@ with veio_de_unidade as (
     from {{ ref('int_contratos_mudanca_unidade') }}
     where caso = 'repetido'
     order by
-        cod_unidade_destino_final,
-        nu_contrato_destino_final,
+        cod_unidade_destino_final asc,
+        nu_contrato_destino_final asc,
         cod_unidade_origem desc,
         nu_contrato_origem desc
 
