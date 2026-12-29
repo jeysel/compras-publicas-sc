@@ -1,6 +1,6 @@
 # Tasks — Spec 059 (assinado e pago por ano)
 
-Status: [ ] draft  [ ] aprovado  [x] em execução  [ ] concluído
+Status: [ ] draft  [ ] aprovado  [ ] em execução  [x] concluído
 
 ### T1 — Dados
 Nível: médio.
@@ -39,5 +39,5 @@ Só depois da aprovação da T4.
 Nível: alto (produção).
 Caminhos: nenhum.
 Aceite:
-- [ ] Backup com restauração testada; pipeline antes da API; totais de produção iguais aos aprovados.
-- [ ] Site público conferido.
+- [x] Backup com restauração testada; pipeline antes da API; totais de produção iguais aos aprovados.
+- [x] Site público conferido.
