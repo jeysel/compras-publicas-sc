@@ -470,7 +470,12 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     coalesce(orig_ug.cod_unidade_gestora, ''), coalesce(orig_ug.nu_contrato, ''), coalesce(orig_ug.nm_orgao, ''), coalesce(orig_ug.slug_orgao, ''), coalesce(orig_ug.slug_contrato, ''),
     coalesce(c.origem_valor_cadeia, ''), coalesce(c.fl_juntou_cadastros, false), coalesce(c.fl_recadastrado, false),
     coalesce(to_char(c.dt_inicio_periodo_novo, 'YYYY-MM-DD'), ''),
-    coalesce(to_char(c.dt_fim_periodo_novo, 'YYYY-MM-DD'), '')
+    coalesce(to_char(c.dt_fim_periodo_novo, 'YYYY-MM-DD'), ''),
+    (c.fl_conta_no_total and c.fl_bens_servicos and c.fl_prazo_confirmado
+        and c.origem_valor in ('original', 'assinatura')
+        and c.dt_inicio_assinatura is not null
+        and c.dt_fim_assinatura > (c.dt_inicio_assinatura + interval '10 years 1 month')::date),
+    coalesce(c.qt_meses_assinatura > 13, false)
 from marts.mart_contrato as c`+juntasContrato+`
 left join marts.mart_contrato as orig_ug
     on orig_ug.cod_unidade_gestora = c.cod_unidade_gestora_origem
@@ -483,6 +488,8 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		return Ficha{}, err
 	}
 	var grupo string
+	var codUGFicha string
+	var prazoLongo bool
 	f, err := pgx.CollectExactlyOneRow(rows, func(row pgx.CollectableRow) (Ficha, error) {
 		f := Ficha{Corte: corte}
 		var lido Leitura
@@ -493,10 +500,12 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
 			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data,
 			&f.FimAssinatura, &f.Equivalente, &f.NovaLei,
-			&codUG, &anoAss, &origUG, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato, &f.OrigemValorCadeia, &f.DiferencaOmitidaCadastros, &f.Recadastrado, &f.InicioPeriodoNovo, &f.FimPeriodoNovo)
+			&codUG, &anoAss, &origUG, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato, &f.OrigemValorCadeia, &f.DiferencaOmitidaCadastros, &f.Recadastrado, &f.InicioPeriodoNovo, &f.FimPeriodoNovo,
+			&f.PrazoAcimaLimite, &prazoLongo)
 		if err != nil {
 			return f, err
 		}
+		codUGFicha = codUG
 		f.Contrato, f.DetalheOficial = c, detalhe
 		f.PessoaFisica = c.Fornecedor == "Pessoa física"
 		f.ObjetoCompleto = limparTexto(f.ObjetoCompleto)
@@ -543,6 +552,14 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		}
 	}
 	f.Execucao, err = s.execucao(ctx, slugOrgao, slugContrato)
+	if err != nil {
+		return f, err
+	}
+	if prazoLongo && !f.PrazoAcimaLimite {
+		if f.Parcelas, err = s.parcelasDoContrato(ctx, codUGFicha, f.Numero); err != nil {
+			return f, err
+		}
+	}
 	return f, err
 }
 

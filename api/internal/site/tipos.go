@@ -96,15 +96,42 @@ type AnoGrupo struct {
 	Pago         *float64 `json:"pago" doc:"Pago até pago_ate, em qualquer ano. Não compare a parte paga de um ano com a de outro"`
 }
 
+// ParcelaDistribuicao é uma linha da tabela de distribuição por ano do prazo na página do ano (spec 065).
+type ParcelaDistribuicao struct {
+	Chave     string  `json:"chave" doc:"Ano (AAAA), 'anteriores' ou 'futuro' (6º ano em diante)"`
+	Rotulo    string  `json:"rotulo"`
+	Contratos int64   `json:"contratos"`
+	Valor     float64 `json:"valor"`
+}
+
+// SemDivisaoMotivo agrupa contratos de bens e serviços do ano sem divisão por motivo (spec 065).
+type SemDivisaoMotivo struct {
+	Motivo    string  `json:"motivo"`
+	Contratos int64   `json:"contratos"`
+	Valor     float64 `json:"valor"`
+}
+
+// DistribuicaoPrazo mostra para quais anos vale o valor de bens e serviços assinado no ano (spec 065).
+type DistribuicaoPrazo struct {
+	TotalDividido      float64               `json:"total_dividido"`
+	ContratosDivididos int64                 `json:"contratos_divididos"`
+	ValorAnosSeguintes float64               `json:"valor_anos_seguintes" doc:"Parte do total dividido que vale para o ano seguinte em diante"`
+	Linhas             []ParcelaDistribuicao `json:"linhas" nullable:"false"`
+	SemDivisao         []SemDivisaoMotivo    `json:"sem_divisao" nullable:"false"`
+	TotalSemDivisao    float64               `json:"total_sem_divisao"`
+	ContratosSemDiv    int64                 `json:"contratos_sem_divisao"`
+}
+
 type AnoResumo struct {
-	Corte           Corte          `json:"corte"`
-	Ano             int            `json:"ano"`
-	Anos            []int          `json:"anos" nullable:"false"`
-	PagoAte         string         `json:"pago_ate,omitempty" doc:"Vazio enquanto não houver pagamentos carregados para o ano"`
-	ObrasForaDaBase bool           `json:"obras_fora_da_base" doc:"Há pagamentos de obras que ainda não estão na base de contratos"`
-	Grupos          []AnoGrupo     `json:"grupos" nullable:"false"`
-	Comparacao      *ComparacaoAno `json:"comparacao,omitempty"`
-	Formas          []FormaValor   `json:"formas_contratacao" nullable:"false"`
+	Corte           Corte              `json:"corte"`
+	Ano             int                `json:"ano"`
+	Anos            []int              `json:"anos" nullable:"false"`
+	PagoAte         string             `json:"pago_ate,omitempty" doc:"Vazio enquanto não houver pagamentos carregados para o ano"`
+	ObrasForaDaBase bool               `json:"obras_fora_da_base" doc:"Há pagamentos de obras que ainda não estão na base de contratos"`
+	Grupos          []AnoGrupo         `json:"grupos" nullable:"false"`
+	Comparacao      *ComparacaoAno     `json:"comparacao,omitempty"`
+	Formas          []FormaValor       `json:"formas_contratacao" nullable:"false"`
+	Distribuicao    *DistribuicaoPrazo `json:"distribuicao_prazo,omitempty" doc:"Para quais anos vale o valor de bens e serviços assinado neste ano"`
 }
 
 type OrgaoHome struct {
@@ -213,6 +240,12 @@ type Execucao struct {
 	Anos     []ExecucaoAno `json:"anos" nullable:"false"`
 }
 
+// ParcelaAno é a parte estimada do valor na assinatura que cabe a um ano do prazo (spec 065).
+type ParcelaAno struct {
+	Ano     int     `json:"ano"`
+	Parcela float64 `json:"parcela"`
+}
+
 // Classificacao é o código que o órgão escolheu ao cadastrar o contrato (spec 056).
 type Classificacao struct {
 	Codigo string `json:"codigo"`
@@ -253,6 +286,8 @@ type Ficha struct {
 	Recadastrado              bool           `json:"recadastrado,omitempty" doc:"Verdadeiro quando o contrato foi recadastrado com outro número na mesma unidade gestora e conta pelo primeiro cadastro"`
 	InicioPeriodoNovo         string         `json:"inicio_periodo_novo,omitempty" doc:"Início do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
 	FimPeriodoNovo            string         `json:"fim_periodo_novo,omitempty" doc:"Fim do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
+	Parcelas                  []ParcelaAno   `json:"parcelas_por_ano,omitempty" doc:"Valor na assinatura dividido pelos dias do prazo, só para bens e serviços com prazo confirmado acima de 13 meses e até 10 anos e 1 mês"`
+	PrazoAcimaLimite          bool           `json:"prazo_acima_limite,omitempty" doc:"Verdadeiro quando o prazo na assinatura passa de 10 anos e 1 mês e o valor não é dividido por ano"`
 }
 
 type TotalLista struct {

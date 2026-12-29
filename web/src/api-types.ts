@@ -677,6 +677,42 @@ export interface components {
             /** @description Vazio enquanto não houver pagamentos carregados para o ano */
             pago_ate?: string;
             formas_contratacao: components["schemas"]["FormaValor"][];
+            distribuicao_prazo?: components["schemas"]["DistribuicaoPrazo"];
+        };
+        ParcelaDistribuicao: {
+            chave: string;
+            /** Format: int64 */
+            contratos: number;
+            rotulo: string;
+            /** Format: double */
+            valor: number;
+        };
+        SemDivisaoMotivo: {
+            /** Format: int64 */
+            contratos: number;
+            motivo: string;
+            /** Format: double */
+            valor: number;
+        };
+        DistribuicaoPrazo: {
+            /** Format: int64 */
+            contratos_divididos: number;
+            /** Format: int64 */
+            contratos_sem_divisao: number;
+            linhas: components["schemas"]["ParcelaDistribuicao"][];
+            sem_divisao: components["schemas"]["SemDivisaoMotivo"][];
+            /** Format: double */
+            total_dividido: number;
+            /** Format: double */
+            total_sem_divisao: number;
+            /** Format: double */
+            valor_anos_seguintes: number;
+        };
+        ParcelaAno: {
+            /** Format: int64 */
+            ano: number;
+            /** Format: double */
+            parcela: number;
         };
         AnosDisponiveis: {
             /**
@@ -1176,6 +1212,8 @@ export interface components {
             fim_periodo_novo?: string;
             inicio_periodo_novo?: string;
             recadastrado?: boolean;
+            parcelas_por_ano?: components["schemas"]["ParcelaAno"][];
+            prazo_acima_limite?: boolean;
         };
         Filtros: {
             anos: number[];

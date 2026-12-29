@@ -2,7 +2,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
-import { comparacao, CONTA_DO_SITE, origemDoRamo, publicadoComAlteracoes, rumo, semPrazo, somaVariosAnos, vigencia } from "../frases.ts";
+import { comparacao, CONTA_DO_SITE, duracao, origemDoRamo, publicadoComAlteracoes, recadastroAbsorveLeitura, rotuloValorPrincipal, rumo, semPrazo, somaVariosAnos, vigencia } from "../frases.ts";
 import { comoChegamos } from "../partes/assinatura.ts";
 import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
@@ -166,14 +166,19 @@ export function contrato(): void {
     const ata = d.tipo === "ata";
     const prazo = vigencia(d);
     const semConfirmar = prazo === "" && d.fim !== "";
+    const renovacaoPeriodo = d.origem_valor_cadeia === "renovacao_periodo_novo" && Boolean(d.inicio_periodo_novo) && Boolean(d.fim_periodo_novo);
+    const prazoPortal = renovacaoPeriodo && d.inicio && d.fim ? duracao(d.inicio, d.fim) : "";
+    const linhaVigencia: Filho | Filho[] = renovacaoPeriodo
+      ? [prazo, h("small", {}, prazoPortal !== "" ? `Prazo publicado pelo portal: ${prazoPortal}, de ${data(d.inicio)} a ${data(d.fim)}.` : `Prazo publicado pelo portal: de ${data(d.inicio)} a ${data(d.fim)}.`)]
+      : prazo !== "" ? prazo : semConfirmar ? ["Prazo não confirmado", h("small", {},
+        `A fonte publica de ${data(d.inicio)} a ${data(d.fim)}, mas esse fim pode já incluir prorrogações.`)] : "";
     const linhas: [string, Filho | Filho[]][] = [
       ["CNPJ (raiz)", !d.pessoa_fisica && d.raiz_cnpj ? raizCNPJ(d.raiz_cnpj) : ""],
       ["Tipo", TIPOS[d.tipo]],
       ["Ramo", [link(`/ramos/${d.ramo_slug}`, d.ramo), h("small", {}, origemDoRamo(d))]],
       ["Situação na fonte", d.situacao],
       ["Assinatura", [data(d.assinatura), h("small", {}, link(`/anos/${d.assinatura.slice(0, 4)}`, `Contratos assinados em ${d.assinatura.slice(0, 4)}`))]],
-      ["Vigência na assinatura", prazo !== "" ? prazo : semConfirmar ? ["Prazo não confirmado", h("small", {},
-        `A fonte publica de ${data(d.inicio)} a ${data(d.fim)}, mas esse fim pode já incluir prorrogações.`)] : ""],
+      ["Vigência na assinatura", linhaVigencia],
       ["Início", prazo === "" && !semConfirmar ? data(d.inicio) : ""],
       ["Fim atual", d.fim_atual !== (d.fim_na_assinatura || d.fim) ? data(d.fim_atual) : ""],
       ["Modalidade", d.modalidade],
@@ -185,11 +190,10 @@ export function contrato(): void {
     ];
     const conferencia = d.fora_das_somas?.codigo === "em_conferencia";
     const exato = (v: number | null): string => (v === null ? "Não informado" : reaisExatos(v));
-    // Aqui não dá para dizer quanto era na assinatura.
-    const incluiAlteracoes = d.leitura?.tipo === "original_alterado";
     // O original ou o atual publicado não combina com o contrato, e a soma usa o outro.
     const semOriginal = d.leitura?.tipo === "final";
     const semAtual = d.leitura?.tipo === "original_sem_final" || d.leitura?.tipo === "assinatura_sem_final";
+    const absorveLeitura = recadastroAbsorveLeitura(d);
     const nota = conferencia ? EM_CONFERENCIA : undefined;
     trocar(corpo,
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
@@ -202,7 +206,10 @@ export function contrato(): void {
           ? h("p", { class: "observacao" },
             "Este contrato foi recadastrado com outro número. Contamos o valor do primeiro cadastro (",
             link(d.origem_unidade.href, d.origem_unidade.numero),
-            ").")
+            absorveLeitura && d.leitura
+              ? `). O cadastro atual publica ${exato(d.valor_original)} como valor original, que já inclui alterações posteriores à assinatura. `
+              : ").",
+            absorveLeitura && d.leitura && h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`))
         : d.origem_valor_cadeia === "primeiro_cadastro" && d.origem_unidade
           ? h("p", { class: "observacao" },
             "Valor do primeiro cadastro deste contrato, na unidade anterior (",
@@ -218,7 +225,7 @@ export function contrato(): void {
       d.aviso_cadastro_tardio && h("p", { class: "observacao" }, d.aviso_cadastro_tardio),
       d.origem_valor === "final" && !semOriginal && naSoma(d) !== null && h("p", { class: "observacao" },
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),
-      d.leitura && !d.conta_da_assinatura && h("p", { class: "observacao" }, d.leitura.tipo === "assinatura" ? `${publicadoComAlteracoes(d)} ` : `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `,
+      !absorveLeitura && d.leitura && !d.conta_da_assinatura && h("p", { class: "observacao" }, d.leitura.tipo === "assinatura" ? `${publicadoComAlteracoes(d)} ` : `${d.leitura.texto.replaceAll("R$ ", "R$\u00a0")}. `,
         d.leitura.tipo === "assinatura_sem_final" && `O valor original publicado é ${exato(d.valor_original)}. `, h("small", {}, `${d.leitura.fonte}, em ${data(d.leitura.data)}.`)),
       somaVariosAnos({ ...d, valor_original: d.valor_na_assinatura, fim: d.fim_na_assinatura }) && h("p", { class: "observacao" },
         `O valor na assinatura é o da vigência de ${data(d.inicio)} a ${data(d.fim_na_assinatura)}. O contrato foi prorrogado até ${data(d.fim_atual)}, e o valor atualizado soma todo o período.`),
@@ -227,7 +234,7 @@ export function contrato(): void {
           ? [numeroGrande("Limite da ata", d.limite_ata === null ? "Não informado" : reaisExatos(d.limite_ata), nota ?? "É o máximo que pode ser comprado, não um gasto. Não entra nas somas."),
             comExecucao(d) && numeroPago(d)]
           : [
-            numeroGrande(incluiAlteracoes || semOriginal ? "Valor original publicado" : "Valor na assinatura", exato(d.valor_na_assinatura), nota ?? (semOriginal ? EM_CONFERENCIA : prazo !== "" && `Vigência: ${prazo}.`)),
+            numeroGrande(rotuloValorPrincipal(d), exato(d.valor_na_assinatura), nota ?? (semOriginal ? EM_CONFERENCIA : prazo !== "" && `Vigência: ${prazo}.`)),
             numeroGrande("Valor atualizado", exato(d.valor_atual),
               nota ?? (semAtual ? EM_CONFERENCIA : d.diferenca_omitida_cadastros ? "Só do cadastro atual. Não inclui o que mudou nos cadastros anteriores." : undefined)),
             !d.diferenca_omitida_cadastros && d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),

@@ -470,6 +470,33 @@ models:
           arguments:
             combination_of_columns: [slug_ramo, ano, slug_forma_contratacao]
 
+  - name: mart_contrato_parcela_ano
+    description: >
+      Valor na assinatura distribuído pelos anos do prazo original (spec 065).
+      Uma linha por contrato e ano do prazo, só para bens e serviços na soma com
+      prazo confirmado de até 10 anos e 1 mês contados pelo original ou assinatura.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [cod_unidade_gestora, nu_contrato, ano]
+    columns:
+      - name: cod_unidade_gestora
+        tests: [not_null]
+      - name: nu_contrato
+        tests: [not_null]
+      - name: ano_assinatura
+        tests: [not_null]
+      - name: ano
+        tests: [not_null]
+      - name: qt_dias_ano
+        tests: [not_null]
+      - name: qt_dias_total
+        tests: [not_null]
+      - name: vl_parcela
+        tests: [not_null]
+      - name: fl_depois_do_corte
+        tests: [not_null]
+
 unit_tests:
   - name: mart_contrato_cadastros_juntados_e_forma
     description: >
@@ -1027,3 +1054,67 @@ unit_tests:
       rows:
         - {cod_unidade_gestora: "160020", nu_contrato: "2022CT000693", ano: 2021, vl_empenhado_ano: null, vl_pago: "100.00"}
         - {cod_unidade_gestora: "160020", nu_contrato: "2022CT000693", ano: 2022, vl_empenhado_ano: "270.00", vl_pago: "250.00"}
+
+  - name: mart_contrato_parcela_ano_casos_calculo
+    description: >
+      Cobre prazo dentro de um ano, 12 meses entre dois anos, 5 anos com bissexto,
+      sobra de centavos na última parcela, início antes do ano de assinatura,
+      prorrogado e cadastros juntados (spec 065).
+    model: mart_contrato_parcela_ano
+    given:
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "UMANO", ano_assinatura: 2026, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 1000.00, dt_inicio_assinatura: "2026-03-01", dt_fim_assinatura: "2026-12-31"}
+          - {cod_unidade_gestora: "1", nu_contrato: "DOZE", ano_assinatura: 2025, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 365.00, dt_inicio_assinatura: "2025-07-01", dt_fim_assinatura: "2026-06-30"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CINCO", ano_assinatura: 2026, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 60000000.00, dt_inicio_assinatura: "2026-07-01", dt_fim_assinatura: "2031-06-30"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SOBRA", ano_assinatura: 2025, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 100.00, dt_inicio_assinatura: "2025-01-01", dt_fim_assinatura: "2027-12-31"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ANTES", ano_assinatura: 2026, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 365.00, dt_inicio_assinatura: "2025-07-01", dt_fim_assinatura: "2026-06-30"}
+          - {cod_unidade_gestora: "1", nu_contrato: "PRORROG", ano_assinatura: 2025, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 730.00, dt_inicio_assinatura: "2025-01-01", dt_fim_assinatura: "2026-12-31", fl_prorrogado: true, dt_fim_atual: "2028-12-31"}
+          - {cod_unidade_gestora: "1", nu_contrato: "JUNTADO", ano_assinatura: 2020, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "assinatura", vl_conta: 730.00, dt_inicio_assinatura: "2020-01-01", dt_fim_assinatura: "2021-12-31", fl_juntou_cadastros: true}
+    expect:
+      rows:
+        - {cod_unidade_gestora: "1", nu_contrato: "UMANO", ano_assinatura: 2026, ano: 2026, qt_dias_ano: 306, qt_dias_total: 306, vl_parcela: "1000.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DOZE", ano_assinatura: 2025, ano: 2025, qt_dias_ano: 184, qt_dias_total: 365, vl_parcela: "184.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DOZE", ano_assinatura: 2025, ano: 2026, qt_dias_ano: 181, qt_dias_total: 365, vl_parcela: "181.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "CINCO", ano_assinatura: 2026, ano: 2026, qt_dias_ano: 184, qt_dias_total: 1826, vl_parcela: "6046002.19", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "CINCO", ano_assinatura: 2026, ano: 2027, qt_dias_ano: 365, qt_dias_total: 1826, vl_parcela: "11993428.26", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "CINCO", ano_assinatura: 2026, ano: 2028, qt_dias_ano: 366, qt_dias_total: 1826, vl_parcela: "12026286.97", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "CINCO", ano_assinatura: 2026, ano: 2029, qt_dias_ano: 365, qt_dias_total: 1826, vl_parcela: "11993428.26", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "CINCO", ano_assinatura: 2026, ano: 2030, qt_dias_ano: 365, qt_dias_total: 1826, vl_parcela: "11993428.26", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "CINCO", ano_assinatura: 2026, ano: 2031, qt_dias_ano: 181, qt_dias_total: 1826, vl_parcela: "5947426.06", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "SOBRA", ano_assinatura: 2025, ano: 2025, qt_dias_ano: 365, qt_dias_total: 1095, vl_parcela: "33.33", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "SOBRA", ano_assinatura: 2025, ano: 2026, qt_dias_ano: 365, qt_dias_total: 1095, vl_parcela: "33.33", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "SOBRA", ano_assinatura: 2025, ano: 2027, qt_dias_ano: 365, qt_dias_total: 1095, vl_parcela: "33.34", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "ANTES", ano_assinatura: 2026, ano: 2025, qt_dias_ano: 184, qt_dias_total: 365, vl_parcela: "184.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "ANTES", ano_assinatura: 2026, ano: 2026, qt_dias_ano: 181, qt_dias_total: 365, vl_parcela: "181.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "PRORROG", ano_assinatura: 2025, ano: 2025, qt_dias_ano: 365, qt_dias_total: 730, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "PRORROG", ano_assinatura: 2025, ano: 2026, qt_dias_ano: 365, qt_dias_total: 730, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "JUNTADO", ano_assinatura: 2020, ano: 2020, qt_dias_ano: 366, qt_dias_total: 731, vl_parcela: "365.50", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "JUNTADO", ano_assinatura: 2020, ano: 2021, qt_dias_ano: 365, qt_dias_total: 731, vl_parcela: "364.50", fl_depois_do_corte: false}
+
+  - name: mart_contrato_parcela_ano_elegibilidade
+    description: >
+      Prazo de 10 anos exatos divide; prazo de 30 anos, sem prazo confirmado,
+      contado pelo valor final, obra e fora da soma ficam de fora (spec 065).
+    model: mart_contrato_parcela_ano
+    given:
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 3652.00, dt_inicio_assinatura: "2021-01-01", dt_fim_assinatura: "2030-12-31"}
+          - {cod_unidade_gestora: "1", nu_contrato: "TRINTA", ano_assinatura: 2024, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 259999.95, dt_inicio_assinatura: "2024-01-01", dt_fim_assinatura: "2054-01-01"}
+          - {cod_unidade_gestora: "1", nu_contrato: "SEMPRAZO", ano_assinatura: 2025, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: false, origem_valor: "original", vl_conta: 500.00, dt_inicio_assinatura: null, dt_fim_assinatura: null}
+          - {cod_unidade_gestora: "1", nu_contrato: "FINAL", ano_assinatura: 2025, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "final", vl_conta: 500.00, dt_inicio_assinatura: "2025-01-01", dt_fim_assinatura: "2026-12-31"}
+          - {cod_unidade_gestora: "1", nu_contrato: "OBRA", ano_assinatura: 2025, fl_depois_do_corte: false, fl_conta_no_total: true, fl_bens_servicos: false, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 500.00, dt_inicio_assinatura: "2025-01-01", dt_fim_assinatura: "2026-12-31"}
+          - {cod_unidade_gestora: "1", nu_contrato: "FORA", ano_assinatura: 2025, fl_depois_do_corte: false, fl_conta_no_total: false, fl_bens_servicos: true, fl_prazo_confirmado: true, origem_valor: "original", vl_conta: 500.00, dt_inicio_assinatura: "2025-01-01", dt_fim_assinatura: "2026-12-31"}
+    expect:
+      rows:
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2021, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2022, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2023, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2024, qt_dias_ano: 366, qt_dias_total: 3652, vl_parcela: "366.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2025, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2026, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2027, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2028, qt_dias_ano: 366, qt_dias_total: 3652, vl_parcela: "366.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2029, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}
+        - {cod_unidade_gestora: "1", nu_contrato: "DEZ", ano_assinatura: 2021, ano: 2030, qt_dias_ano: 365, qt_dias_total: 3652, vl_parcela: "365.00", fl_depois_do_corte: false}

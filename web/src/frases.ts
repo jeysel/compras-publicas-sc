@@ -177,9 +177,27 @@ export function duracao(inicio: string, fim: string): string {
 }
 
 /** "5 anos, de 01/02/2026 a 31/01/2031"; vazio quando o prazo não foi confirmado. */
-export function vigencia(d: Pick<Ficha, "inicio" | "fim_na_assinatura">): string {
-  const tempo = d.inicio && d.fim_na_assinatura ? duracao(d.inicio, d.fim_na_assinatura) : "";
-  return tempo === "" ? "" : `${tempo}, de ${data(d.inicio)} a ${data(d.fim_na_assinatura)}`;
+export function vigencia(d: Pick<Ficha, "inicio" | "fim_na_assinatura" | "origem_valor_cadeia" | "inicio_periodo_novo" | "fim_periodo_novo">): string {
+  const ini = d.origem_valor_cadeia === "renovacao_periodo_novo" && d.inicio_periodo_novo ? d.inicio_periodo_novo : d.inicio;
+  const fim = d.origem_valor_cadeia === "renovacao_periodo_novo" && d.fim_periodo_novo ? d.fim_periodo_novo : d.fim_na_assinatura;
+  const tempo = ini && fim ? duracao(ini, fim) : "";
+  return tempo === "" ? "" : `${tempo}, de ${data(ini)} a ${data(fim)}`;
+}
+
+/** Rótulo do card principal de valor na página do contrato (spec 065). */
+export function rotuloValorPrincipal(d: Pick<Ficha, "leitura" | "recadastrado" | "origem_valor_cadeia">): string {
+  if (d.origem_valor_cadeia === "renovacao_periodo_novo") return "Valor do período novo";
+  if (d.recadastrado || d.origem_valor_cadeia === "primeiro_cadastro") return "Valor na assinatura";
+  if (d.leitura?.tipo === "original_alterado" || d.leitura?.tipo === "final") return "Valor original publicado";
+  return "Valor na assinatura";
+}
+
+/** Verdadeiro quando o aviso de recadastro absorve a nota de original alterado da ficha (spec 065). */
+export function recadastroAbsorveLeitura(d: Pick<Ficha, "recadastrado" | "origem_unidade" | "leitura" | "conta_da_assinatura">): boolean {
+  return Boolean(
+    d.recadastrado && d.origem_unidade && d.leitura && !d.conta_da_assinatura
+    && (d.leitura.tipo === "original_alterado" || d.leitura.tipo === "assinatura"),
+  );
 }
 
 export const CONTA_DO_SITE = "É uma conta do site, não um dado oficial nem o gasto de um ano.";
