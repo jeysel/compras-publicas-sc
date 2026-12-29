@@ -150,7 +150,7 @@ function numeroPago(d: Ficha & { execucao: Execucao }): Filho {
   const p = pagoDaFicha(d);
   if (d.execucao.pago === null && outra?.href && outra.numero) {
     if (outra.codigo === "repetido") return numeroTexto(p.rotulo, link(outra.href, `Na obra ${outra.numero}`));
-    if (outra.codigo === "mudou_unidade") return numeroTexto(p.rotulo, link(outra.href, `No registro ${outra.numero}`));
+    if (outra.codigo === "mudou_unidade" || outra.codigo === "outro_numero") return numeroTexto(p.rotulo, link(outra.href, `No registro ${outra.numero}`));
   }
   const notas = [p.nota, d.aviso_pagamento].filter(Boolean).join(" ");
   return d.execucao.pago === null
@@ -193,18 +193,23 @@ export function contrato(): void {
     const nota = conferencia ? EM_CONFERENCIA : undefined;
     trocar(corpo,
       motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
-      d.origem_valor_cadeia === "primeiro_cadastro" && d.origem_unidade
+      d.recadastrado && d.origem_unidade
         ? h("p", { class: "observacao" },
-          "Valor do primeiro cadastro deste contrato, na unidade anterior (",
+          "Este contrato foi recadastrado com outro número. Contamos o valor do primeiro cadastro (",
           link(d.origem_unidade.href, d.origem_unidade.numero),
-          `). O cadastro atual publica ${exato(d.valor_original)} como valor original.`)
-        : d.origem_valor_cadeia === "maior_cadastro"
+          ").")
+        : d.origem_valor_cadeia === "primeiro_cadastro" && d.origem_unidade
           ? h("p", { class: "observacao" },
-            "O primeiro cadastro deste contrato tem um valor bem menor. Usamos o maior valor cadastrado, que pode incluir renovações.",
-            ...(d.origem_unidade ? [" Primeiro cadastro: ", link(d.origem_unidade.href, d.origem_unidade.numero), "."] : []))
-          : d.origem_unidade && h("p", { class: "observacao" },
-            `Este contrato continuou de outra unidade gestora (${d.origem_unidade.orgao}, registro `,
-            link(d.origem_unidade.href, d.origem_unidade.numero), ")."),
+            "Valor do primeiro cadastro deste contrato, na unidade anterior (",
+            link(d.origem_unidade.href, d.origem_unidade.numero),
+            `). O cadastro atual publica ${exato(d.valor_original)} como valor original.`)
+          : d.origem_valor_cadeia === "maior_cadastro"
+            ? h("p", { class: "observacao" },
+              "O primeiro cadastro deste contrato tem um valor bem menor. Usamos o maior valor cadastrado, que pode incluir renovações.",
+              ...(d.origem_unidade ? [" Primeiro cadastro: ", link(d.origem_unidade.href, d.origem_unidade.numero), "."] : []))
+            : d.origem_unidade && h("p", { class: "observacao" },
+              `Este contrato continuou de outra unidade gestora (${d.origem_unidade.orgao}, registro `,
+              link(d.origem_unidade.href, d.origem_unidade.numero), ")."),
       d.aviso_cadastro_tardio && h("p", { class: "observacao" }, d.aviso_cadastro_tardio),
       d.origem_valor === "final" && !semOriginal && naSoma(d) !== null && h("p", { class: "observacao" },
         "Este registro foi encerrado e o contrato continuou em outro número. Contamos o valor final para não repetir o saldo."),

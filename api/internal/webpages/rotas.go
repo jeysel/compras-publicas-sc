@@ -33,7 +33,7 @@ var Fixas = []Pagina{
 	},
 	{
 		Modelo: "ramos", Menu: "/ramos", Caminho: "/ramos",
-		Titulo:    "Em que o Estado gasta: ramos de contratação" + marca,
+		Titulo:    "Em que o Estado contrata: ramos de contratação" + marca,
 		Descricao: "Os 21 ramos de contratação do Governo de Santa Catarina por ano, com participação, quantidade e comparação com o ano anterior.",
 	},
 	{

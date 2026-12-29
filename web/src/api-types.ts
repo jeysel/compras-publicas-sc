@@ -1173,6 +1173,7 @@ export interface components {
             /** Format: double */
             valor_pago?: number | null;
             diferenca_omitida_cadastros?: boolean;
+            recadastrado?: boolean;
         };
         Filtros: {
             anos: number[];
@@ -1185,6 +1186,7 @@ export interface components {
             contratos: number;
             forma: string;
             slug: string;
+            tem_obras?: boolean;
             /** Format: double */
             valor: number;
         };
@@ -1470,7 +1472,7 @@ export interface components {
         };
         Motivo: {
             /** @enum {string} */
-            codigo: "inativo" | "repetido" | "em_dobro" | "mudou_unidade" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "ata" | "depois_do_corte";
+            codigo: "inativo" | "repetido" | "em_dobro" | "mudou_unidade" | "outro_numero" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "ata" | "depois_do_corte";
             detalhe?: string;
             href?: string;
             /** @description Outro registro do mesmo contrato */

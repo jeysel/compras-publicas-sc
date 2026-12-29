@@ -16,8 +16,18 @@
 with documentos as (
 
     select
-        coalesce(mudanca.cod_unidade_destino_final, repetidos.cod_unidade_gestora_sicop, ligacao.cod_ug_contrato) as cod_unidade_gestora,
-        coalesce(mudanca.nu_contrato_destino_final, repetidos.nu_contrato_sicop, ligacao.nu_contrato) as nu_contrato,
+        coalesce(
+            recad.cod_unidade_gestora,
+            mudanca.cod_unidade_destino_final,
+            repetidos.cod_unidade_gestora_sicop,
+            ligacao.cod_ug_contrato
+        ) as cod_unidade_gestora,
+        coalesce(
+            recad.nu_contrato_destino_final,
+            mudanca.nu_contrato_destino_final,
+            repetidos.nu_contrato_sicop,
+            ligacao.nu_contrato
+        ) as nu_contrato,
         ligacao.ano,
         ligacao.mes,
         ligacao.etapa,
@@ -31,6 +41,11 @@ with documentos as (
         on coalesce(repetidos.cod_unidade_gestora_sicop, ligacao.cod_ug_contrato) = mudanca.cod_unidade_origem
         and coalesce(repetidos.nu_contrato_sicop, ligacao.nu_contrato) = mudanca.nu_contrato_origem
         and mudanca.caso in ('repetido', 'cadeia_mesma_data')
+    left join {{ ref('int_contratos_recadastro') }} as recad
+        on coalesce(mudanca.cod_unidade_destino_final, repetidos.cod_unidade_gestora_sicop, ligacao.cod_ug_contrato)
+            = recad.cod_unidade_gestora
+        and coalesce(mudanca.nu_contrato_destino_final, repetidos.nu_contrato_sicop, ligacao.nu_contrato)
+            = recad.nu_contrato_origem
     where ligacao.fl_ligado
 
 )

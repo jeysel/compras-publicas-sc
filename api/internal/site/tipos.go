@@ -133,7 +133,7 @@ type Home struct {
 
 // Motivo explica, em uma frase, por que um registro não entra nas somas.
 type Motivo struct {
-	Codigo  string `json:"codigo" enum:"inativo,repetido,em_dobro,mudou_unidade,em_conferencia,teste,em_edicao,sem_execucao,ata,depois_do_corte"`
+	Codigo  string `json:"codigo" enum:"inativo,repetido,em_dobro,mudou_unidade,outro_numero,em_conferencia,teste,em_edicao,sem_execucao,ata,depois_do_corte"`
 	Texto   string `json:"texto"`
 	Detalhe string `json:"detalhe,omitempty"`
 	Numero  string `json:"numero,omitempty" doc:"Outro registro do mesmo contrato"`
@@ -249,7 +249,8 @@ type Ficha struct {
 	AvisoPagamento      string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
 	AvisoCadastroTardio string               `json:"aviso_cadastro_tardio,omitempty" doc:"Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original"`
 	OrigemValorCadeia   string               `json:"origem_valor_cadeia,omitempty" enum:"primeiro_cadastro,maior_cadastro" doc:"Quando o contrato veio de outra unidade com a mesma data de assinatura e o mesmo documento, indica se o valor vem do primeiro cadastro ou do maior"`
-	DiferencaOmitidaCadastros bool           `json:"diferenca_omitida_cadastros,omitempty" doc:"Verdadeiro quando o contrato reúne cadastros de outra unidade e o valor atualizado não cobre o mesmo período da assinatura"`
+	DiferencaOmitidaCadastros bool           `json:"diferenca_omitida_cadastros,omitempty" doc:"Verdadeiro quando o contrato reúne cadastros anteriores e o valor atualizado não cobre o mesmo período da assinatura"`
+	Recadastrado              bool           `json:"recadastrado,omitempty" doc:"Verdadeiro quando o contrato foi recadastrado com outro número na mesma unidade gestora e conta pelo primeiro cadastro"`
 }
 
 type TotalLista struct {
@@ -354,6 +355,7 @@ type FormaValor struct {
 	Slug      string  `json:"slug"`
 	Contratos int64   `json:"contratos"`
 	Valor     float64 `json:"valor"`
+	TemObras  bool    `json:"tem_obras,omitempty" doc:"Verdadeiro quando o grupo inclui obras cujo sistema não informa a forma de contratação"`
 }
 
 // RamoLinha representa um ramo na lista /ramos (spec 063).

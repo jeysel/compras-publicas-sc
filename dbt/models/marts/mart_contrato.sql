@@ -72,6 +72,23 @@ with veio_de_unidade as (
 
 ),
 
+veio_de_recadastro as (
+
+    select distinct on (cod_unidade_gestora, nu_contrato_destino_final)
+        cod_unidade_gestora,
+        nu_contrato_destino_final,
+        nu_contrato_primeiro,
+        cod_unidade_valor,
+        nu_contrato_valor,
+        vl_recadastro,
+        origem_valor_recadastro
+    from {{ ref('int_contratos_recadastro') }}
+    order by
+        cod_unidade_gestora asc,
+        nu_contrato_destino_final asc
+
+),
+
 contratos as (
 
     select
@@ -80,17 +97,24 @@ contratos as (
         repetidos.cod_unidade_gestora_sicop,
         repetidos.nu_contrato_sicop,
         mudou_para.nu_contrato_destino_final is not null as fl_mudou_unidade,
-        mudou_para.cod_unidade_destino_final,
-        mudou_para.nu_contrato_destino_final,
-        veio_de.cod_unidade_origem as cod_unidade_origem_mudanca,
-        veio_de.nu_contrato_origem as nu_contrato_origem_mudanca,
-        veio_de.nu_contrato_origem is not null
-        and not (
-            stg.cod_unidade_gestora = '520001'
-            and stg.nu_contrato = '2024CT000746'
+        recad_para.nu_contrato_destino_final is not null as fl_outro_numero,
+        coalesce(mudou_para.cod_unidade_destino_final, recad_para.cod_unidade_gestora) as cod_unidade_destino_final,
+        coalesce(mudou_para.nu_contrato_destino_final, recad_para.nu_contrato_destino_final) as nu_contrato_destino_final,
+        coalesce(veio_recad.cod_unidade_gestora, veio_de.cod_unidade_origem) as cod_unidade_origem_mudanca,
+        coalesce(veio_recad.nu_contrato_primeiro, veio_de.nu_contrato_origem) as nu_contrato_origem_mudanca,
+        veio_recad.nu_contrato_primeiro is not null as fl_recadastrado,
+        (
+            veio_recad.nu_contrato_primeiro is not null
+            or (
+                veio_de.nu_contrato_origem is not null
+                and not (
+                    stg.cod_unidade_gestora = '520001'
+                    and stg.nu_contrato = '2024CT000746'
+                )
+            )
         ) as fl_juntou_cadastros,
-        veio_de.vl_cadeia,
-        veio_de.origem_valor_cadeia,
+        coalesce(veio_recad.vl_recadastro, veio_de.vl_cadeia) as vl_cadeia,
+        coalesce(veio_recad.origem_valor_recadastro, veio_de.origem_valor_cadeia) as origem_valor_cadeia,
         stg_valor.dt_inicio as dt_inicio_valor_cadeia,
         stg_valor.dt_fim as dt_fim_valor_cadeia,
         ficha_valor.nu_contrato is not null as fl_ficha_valor_cadeia,
@@ -123,12 +147,18 @@ contratos as (
         on stg.cod_unidade_gestora = mudou_para.cod_unidade_origem
         and stg.nu_contrato = mudou_para.nu_contrato_origem
         and mudou_para.caso in ('repetido', 'cadeia_mesma_data')
+    left join {{ ref('int_contratos_recadastro') }} as recad_para
+        on stg.cod_unidade_gestora = recad_para.cod_unidade_gestora
+        and stg.nu_contrato = recad_para.nu_contrato_origem
     left join veio_de_unidade as veio_de
         on stg.cod_unidade_gestora = veio_de.cod_unidade_destino_final
         and stg.nu_contrato = veio_de.nu_contrato_destino_final
+    left join veio_de_recadastro as veio_recad
+        on stg.cod_unidade_gestora = veio_recad.cod_unidade_gestora
+        and stg.nu_contrato = veio_recad.nu_contrato_destino_final
     left join {{ ref('stg_contratos') }} as stg_valor
-        on veio_de.cod_unidade_valor = stg_valor.cod_unidade_gestora
-        and veio_de.nu_contrato_valor = stg_valor.nu_contrato
+        on coalesce(veio_recad.cod_unidade_valor, veio_de.cod_unidade_valor) = stg_valor.cod_unidade_gestora
+        and coalesce(veio_recad.nu_contrato_valor, veio_de.nu_contrato_valor) = stg_valor.nu_contrato
     left join {{ ref('stg_ficha_assinatura') }} as ficha_valor
         on stg_valor.cod_unidade_gestora = ficha_valor.cod_unidade_gestora
         and stg_valor.cod_gestao is not distinct from ficha_valor.cod_gestao
@@ -173,6 +203,7 @@ com_valores as (
                 contratos.tipo_instrumento = 'ata'
                 or contratos.fl_em_dobro
                 or contratos.fl_mudou_unidade
+                or contratos.fl_outro_numero
                 or contratos.fl_juntou_cadastros
                 or contratos.origem_valor not in ('original', 'assinatura')
                 or contratos.fl_em_conferencia
@@ -186,6 +217,7 @@ com_valores as (
             when contratos.fl_repetido_outro_sistema then 'repetido'
             when contratos.fl_em_dobro then 'em_dobro'
             when contratos.fl_mudou_unidade then 'mudou_unidade'
+            when contratos.fl_outro_numero then 'outro_numero'
             when contratos.fl_em_conferencia then 'em_conferencia'
             when contratos.fl_teste then 'teste'
             when contratos.fl_em_edicao then 'em_edicao'
@@ -352,6 +384,7 @@ select
 
     -- Diferença omitida em cadastros reunidos e forma de contratação (spec 063)
     contratos.fl_juntou_cadastros,
+    contratos.fl_recadastrado,
     {{ forma_contratacao('contratos.nm_modalidade') }} as forma_contratacao,
     {{ slug(forma_contratacao('contratos.nm_modalidade')) }} as slug_forma_contratacao
 from com_prazo as contratos

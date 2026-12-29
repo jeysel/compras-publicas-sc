@@ -42,6 +42,18 @@ func TestMotivoMudouUnidade(t *testing.T) {
 	}
 }
 
+func TestMotivoOutroNumero(t *testing.T) {
+	m := (marcas{
+		codigo:      "outro_numero",
+		outroNumero: "2026CT005606",
+		outroOrgao:  "fundo-estadual-de-saude",
+		outroSlug:   "2026ct005606",
+	}).motivo()
+	if m == nil || m.Codigo != "outro_numero" || m.Texto != "O mesmo contrato continuou em outro número: 2026CT005606" || m.Href != "/contratos/fundo-estadual-de-saude/2026ct005606" {
+		t.Errorf("motivo outro_numero = %+v", m)
+	}
+}
+
 func TestAvisoCadastroTardio(t *testing.T) {
 	const esperado = "Este contrato entrou na base muito tempo depois da assinatura. O valor pode já incluir renovações."
 	if got := avisoCadastroTardio("480091", "2018CT015481"); got != esperado {
