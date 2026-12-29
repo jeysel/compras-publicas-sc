@@ -101,6 +101,28 @@ func (s *Store) Registrar(api huma.API) {
 			return responder(s, "fornecedor", v, err)
 		})
 
+	huma.Register(api, operacao("list_ramos_site", "/ramos/lista", "Os 21 ramos por valor contratado, em um ano ou em todos"),
+		func(ctx context.Context, in *struct {
+			Ano     int    `query:"ano" minimum:"0" maximum:"2100" doc:"Sem valor, usa o ano do corte"`
+			Todos   bool   `query:"todos_os_anos" doc:"Soma todos os anos, desde 2016"`
+			Ordenar string `query:"ordenar" enum:"valor,contratos,nome" default:"valor"`
+		}) (*saida[ListaRamos], error) {
+			ano, err := s.anoPedido(ctx, in.Ano, in.Todos)
+			if err != nil {
+				return responder(s, "ramos", ListaRamos{}, err)
+			}
+			v, err := s.Ramos(ctx, ano, in.Ordenar)
+			return responder(s, "ramos", v, err)
+		})
+
+	huma.Register(api, operacao("get_ramo_resumo", "/ramos/{slug}/resumo", "Página de um ramo de contratação"),
+		func(ctx context.Context, in *struct {
+			Slug string `path:"slug" maxLength:"80"`
+		}) (*saida[RamoPagina], error) {
+			v, err := s.RamoPagina(ctx, in.Slug)
+			return responder(s, "ramo", v, err)
+		})
+
 	huma.Register(api, operacao("list_contratos", "/contratos", "Lista de contratos, 50 por página, com o total do recorte"),
 		func(ctx context.Context, in *struct {
 			Recorte

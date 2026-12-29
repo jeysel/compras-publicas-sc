@@ -11,6 +11,7 @@ import (
 
 const (
 	abaFora            = "fora-da-soma"
+	abaTerminam        = "terminam-em-breve"
 	motivoExtinto      = "recadastro" // ainda aparece em endereços guardados
 	contratosPorPagina = 50
 	tamanhoResumo      = 220
@@ -45,6 +46,7 @@ var ordens = map[string]string{
 	"aumento":  "c.vl_diferenca desc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	"reducao":  "c.vl_diferenca asc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	"antigos":  "c.dt_assinatura asc, c.cod_unidade_gestora, c.nu_contrato",
+	"fim":      "coalesce(c.dt_fim_atual, c.dt_fim) asc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	// Nos rankings vale o que entrou na soma, não o publicado.
 	"soma": "c.vl_conta desc nulls last, c.cod_unidade_gestora, c.nu_contrato",
 	// Na aba fora-da-soma o valor em conferência é o assunto, e entra na ordem.
@@ -61,13 +63,24 @@ type Recorte struct {
 	Fornecedor string `query:"fornecedor" pattern:"^([0-9]{8})?$" doc:"Raiz do CNPJ, com 8 dígitos"`
 	Ano        int    `query:"ano" minimum:"0" maximum:"2100" doc:"Ano da assinatura"`
 	Tipo       string `query:"tipo" enum:"contrato,autorizacao,obra,ata" doc:"Sem este filtro, as atas de registro de preço ficam de fora"`
-	Aba        string `query:"aba" enum:"todos,aumentos,reducoes,fora-da-soma" default:"todos"`
+	Aba        string `query:"aba" enum:"todos,aumentos,reducoes,terminam-em-breve,fora-da-soma" default:"todos"`
 	Motivo     string `query:"motivo" enum:"inativo,repetido,em_dobro,mudou_unidade,em_conferencia,teste,em_edicao,sem_execucao,recadastro" doc:"Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado"`
-	Ordenar    string `query:"ordenar" enum:"recentes,antigos,maior,menor,aumento,reducao"`
+	Ordenar    string `query:"ordenar" enum:"recentes,antigos,maior,menor,aumento,reducao,fim"`
+	Forma      string `query:"forma" maxLength:"40" doc:"Slug da forma de contratação"`
+	Prazo      int    `query:"prazo" minimum:"0" maximum:"12" doc:"Janela em meses (3, 6 ou 12) na aba terminam-em-breve; padrão 3"`
+}
+
+func (r Recorte) prazoMeses() int {
+	switch r.Prazo {
+	case 6, 12:
+		return r.Prazo
+	default:
+		return 3
+	}
 }
 
 func (r Recorte) semFiltro() bool {
-	return r.Q == "" && r.Ramo == "" && r.Orgao == "" && r.Fornecedor == "" && r.Ano == 0 && r.Tipo == "" && r.Motivo == ""
+	return r.Q == "" && r.Ramo == "" && r.Orgao == "" && r.Fornecedor == "" && r.Ano == 0 && r.Tipo == "" && r.Motivo == "" && r.Forma == "" && r.Prazo == 0
 }
 
 func (r Recorte) ordem() string {
@@ -87,6 +100,8 @@ func (r Recorte) ordem() string {
 		return ordens["aumento"]
 	case "reducoes":
 		return ordens["reducao"]
+	case abaTerminam:
+		return ordens["fim"]
 	}
 	return ordens["recentes"]
 }
@@ -110,11 +125,19 @@ func (r Recorte) onde() (string, []any) {
 		cond = append(cond, naSoma, "c.vl_diferenca > 0")
 	case "reducoes":
 		cond = append(cond, naSoma, "c.vl_diferenca < 0")
+	case abaTerminam:
+		cond = append(cond, naSoma, "c.fl_bens_servicos",
+			"c.ds_situacao in ('Em Execução', 'Em Execução Especial')",
+			"coalesce(c.dt_fim_atual, c.dt_fim) >= (select coalesce(dt_carga_sigef, dt_corte) from marts.mart_corte)")
+		add("coalesce(c.dt_fim_atual, c.dt_fim) <= ((select coalesce(dt_carga_sigef, dt_corte) from marts.mart_corte) + ($%d * interval '1 month'))::date", r.prazoMeses())
 	case abaFora:
 		cond = append(cond, foraDaSoma)
 		if r.Motivo != "" && r.Motivo != motivoExtinto {
 			add("c.motivo_fora = $%d", r.Motivo)
 		}
+	}
+	if r.Forma != "" {
+		add("c.slug_forma_contratacao = $%d", r.Forma)
 	}
 	if r.Ramo != "" {
 		add("c.slug_ramo = $%d", r.Ramo)
@@ -148,7 +171,9 @@ const colunasContrato = `
     ` + codigoFora + `,
     coalesce(outro.nu_contrato, ''), coalesce(outro.slug_orgao, ''), coalesce(outro.slug_contrato, ''),
     coalesce(conf.texto, ''), ` + regraDeValor + `, c.fl_texto_omitido,
-    coalesce(c.vl_assinatura, c.vl_original)::float8, coalesce(c.fl_prorrogado, false)`
+    coalesce(c.vl_assinatura, c.vl_original)::float8, coalesce(c.fl_prorrogado, false),
+    coalesce(to_char(coalesce(c.dt_fim_atual, c.dt_fim), 'YYYY-MM-DD'), ''),
+    pago_c.vl_pago::float8`
 
 // codigoFora completa motivo_fora com o que a aba não lista: a ata, que pode
 // estar inativa ou em conferência, e o contrato assinado depois do corte.
@@ -188,7 +213,10 @@ left join marts.mart_contrato as outro
     end
 left join marts.mart_conferencia as conf
     on conf.tipo = 'valor_excluido'
-    and conf.chave = c.cod_unidade_gestora || '|' || c.nu_contrato`
+    and conf.chave = c.cod_unidade_gestora || '|' || c.nu_contrato
+left join marts.mart_contrato_pagamento as pago_c
+    on pago_c.cod_unidade_gestora = c.cod_unidade_gestora
+    and pago_c.nu_contrato = c.nu_contrato`
 
 var motivosDeValor = map[string]string{
 	"negativo":   "A fonte publica um valor negativo.",
@@ -288,7 +316,7 @@ func lerContratoCom(row pgx.CollectableRow, extras ...any) (Contrato, bool, erro
 		&c.Objeto, &c.Ramo, &c.RamoSlug, &c.Tipo, &c.Assinatura,
 		&c.ValorOriginal, &c.ValorAtual, &c.Diferenca, &c.LimiteAta, &c.ValorNaSoma, &c.OrigemValor,
 		&m.codigo, &m.outroNumero, &m.outroOrgao, &m.outroSlug, &m.conferencia, &m.regra, &c.TextoOmitido,
-		&c.Assinado, &c.Prorrogado,
+		&c.Assinado, &c.Prorrogado, &c.FimEfetivo, &c.Pago,
 	}
 	if err := row.Scan(append(dest, extras...)...); err != nil {
 		return c, false, err
@@ -437,7 +465,7 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     case when c.vl_equivalente < c.vl_conta and not c.fl_valor_suspeito then c.vl_equivalente end::float8, `+novaLei+`,
     c.cod_unidade_gestora, c.ano_assinatura,
     coalesce(orig_ug.cod_unidade_gestora, ''), coalesce(orig_ug.nu_contrato, ''), coalesce(orig_ug.nm_orgao, ''), coalesce(orig_ug.slug_orgao, ''), coalesce(orig_ug.slug_contrato, ''),
-    coalesce(c.origem_valor_cadeia, '')
+    coalesce(c.origem_valor_cadeia, ''), coalesce(c.fl_juntou_cadastros, false)
 from marts.mart_contrato as c`+juntasContrato+`
 left join marts.mart_contrato as orig_ug
     on orig_ug.cod_unidade_gestora = c.cod_unidade_gestora_origem
@@ -460,7 +488,7 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
 			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data,
 			&f.FimAssinatura, &f.Equivalente, &f.NovaLei,
-			&codUG, &anoAss, &origUG, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato, &f.OrigemValorCadeia)
+			&codUG, &anoAss, &origUG, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato, &f.OrigemValorCadeia, &f.DiferencaOmitidaCadastros)
 		if err != nil {
 			return f, err
 		}

@@ -104,6 +104,7 @@ type AnoResumo struct {
 	ObrasForaDaBase bool           `json:"obras_fora_da_base" doc:"Há pagamentos de obras que ainda não estão na base de contratos"`
 	Grupos          []AnoGrupo     `json:"grupos" nullable:"false"`
 	Comparacao      *ComparacaoAno `json:"comparacao,omitempty"`
+	Formas          []FormaValor   `json:"formas_contratacao" nullable:"false"`
 }
 
 type OrgaoHome struct {
@@ -169,6 +170,8 @@ type Contrato struct {
 	TextoOmitido  bool     `json:"texto_omitido" doc:"O contrato trata de uma pessoa determinada: o texto da fonte não é mostrado"`
 	Assinado      *float64 `json:"valor_na_assinatura" doc:"O conferido na ficha oficial ou, sem conferência, o original publicado"`
 	Prorrogado    bool     `json:"prorrogado"`
+	FimEfetivo    string   `json:"fim_efetivo,omitempty" doc:"Data de fim atual com prorrogações, ou data de fim publicada"`
+	Pago          *float64 `json:"valor_pago,omitempty" doc:"Total pago encontrado para o contrato"`
 }
 
 // RegistroDoContrato é outro número do mesmo contrato: renovação, aditivo, lote ou unidade.
@@ -246,6 +249,7 @@ type Ficha struct {
 	AvisoPagamento      string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
 	AvisoCadastroTardio string               `json:"aviso_cadastro_tardio,omitempty" doc:"Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original"`
 	OrigemValorCadeia   string               `json:"origem_valor_cadeia,omitempty" enum:"primeiro_cadastro,maior_cadastro" doc:"Quando o contrato veio de outra unidade com a mesma data de assinatura e o mesmo documento, indica se o valor vem do primeiro cadastro ou do maior"`
+	DiferencaOmitidaCadastros bool           `json:"diferenca_omitida_cadastros,omitempty" doc:"Verdadeiro quando o contrato reúne cadastros de outra unidade e o valor atualizado não cobre o mesmo período da assinatura"`
 }
 
 type TotalLista struct {
@@ -288,6 +292,7 @@ type Filtros struct {
 	Ramos  []Opcao `json:"ramos" nullable:"false"`
 	Orgaos []Opcao `json:"orgaos" nullable:"false"`
 	Anos   []int   `json:"anos" nullable:"false"`
+	Formas []Opcao `json:"formas" nullable:"false"`
 }
 
 type OrgaoLinha struct {
@@ -340,6 +345,56 @@ type OrgaoResumo struct {
 	Pago           *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
 	PorAno         []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
 	AvisoPagamento string            `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
+	Formas         []FormaValor      `json:"formas_contratacao" nullable:"false"`
+}
+
+// FormaValor soma contratos e valor por grupo de forma de contratação (spec 063).
+type FormaValor struct {
+	Forma     string  `json:"forma"`
+	Slug      string  `json:"slug"`
+	Contratos int64   `json:"contratos"`
+	Valor     float64 `json:"valor"`
+}
+
+// RamoLinha representa um ramo na lista /ramos (spec 063).
+type RamoLinha struct {
+	Nome              string   `json:"nome"`
+	Slug              string   `json:"slug"`
+	Contratos         int64    `json:"contratos"`
+	Valor             float64  `json:"valor"`
+	ContratosAnterior int64    `json:"contratos_anterior"`
+	ValorAnterior     float64  `json:"valor_anterior"`
+	Mediana           *float64 `json:"mediana"`
+	Maior             *float64 `json:"maior_valor"`
+	MaiorNum          string   `json:"maior_numero"`
+	MaiorHref         string   `json:"maior_href"`
+}
+
+type ListaRamos struct {
+	Corte     Corte       `json:"corte"`
+	Ano       int         `json:"ano" doc:"0 quando soma todos os anos"`
+	Anos      []int       `json:"anos" nullable:"false"`
+	Total     float64     `json:"total"`
+	Contratos int64       `json:"contratos"`
+	Itens     []RamoLinha `json:"itens" nullable:"false"`
+}
+
+type RamoPagina struct {
+	Corte        Corte             `json:"corte"`
+	Nome         string            `json:"nome"`
+	Slug         string            `json:"slug"`
+	Primeiro     string            `json:"primeiro_contrato"`
+	Ultimo       string            `json:"ultimo_contrato"`
+	Contratos    int64             `json:"contratos"`
+	Valor        float64           `json:"valor"`
+	NoAno        Periodo           `json:"no_ano"`
+	Mediana      *float64          `json:"mediana_no_ano"`
+	Anos         []Ano             `json:"anos" nullable:"false"`
+	Orgaos       []OrgaoValor      `json:"orgaos" nullable:"false"`
+	Fornecedores []FornecedorValor `json:"fornecedores" nullable:"false"`
+	MaioresNoAno []Contrato        `json:"maiores_no_ano" nullable:"false"`
+	BensNoAno    BensServicos      `json:"bens_e_servicos_no_ano"`
+	Formas       []FormaValor      `json:"formas_contratacao" nullable:"false"`
 }
 
 type Fornecedor struct {

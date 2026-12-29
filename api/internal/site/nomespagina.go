@@ -27,3 +27,8 @@ func (s *Store) NomeContrato(ctx context.Context, slugOrgao, slugContrato string
 		slugOrgao, slugContrato).Scan(&numero, &orgao)
 	return numero, orgao, err
 }
+
+func (s *Store) NomeRamo(ctx context.Context, slug string) (nome string, err error) {
+	err = s.pool.QueryRow(ctx, `select ramo from marts.mart_ramo where slug_ramo = $1`, slug).Scan(&nome)
+	return nome, err
+}

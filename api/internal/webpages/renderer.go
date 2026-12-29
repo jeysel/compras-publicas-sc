@@ -25,13 +25,14 @@ var Menu = []ItemMenu{
 	{"/", "Início"},
 	{"/orgaos", "Órgãos"},
 	{"/fornecedores", "Fornecedores"},
+	{"/ramos", "Ramos"},
 	{"/contratos", "Contratos"},
 	{"/como-foi-feito", "Como foi feito"},
 }
 
 // modelos são os arquivos de templates/, sem a extensão.
 var modelos = []string{
-	"inicio", "orgaos", "orgao", "fornecedores", "fornecedor", "contratos", "contrato", "ano",
+	"inicio", "orgaos", "orgao", "fornecedores", "fornecedor", "ramos", "ramo", "contratos", "contrato", "ano",
 	"metodologia", "como-foi-feito", "erro",
 }
 

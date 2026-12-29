@@ -14,6 +14,8 @@
     'mart_documentos_corte', 'mart_ano_pagamento', 'mart_ano_equivalente', 'mart_contrato_assinatura',
     'mart_fornecedor_pagamento_ano', 'mart_orgao_pagamento_ano',
     'mart_fornecedor_assinado_pago_ano', 'mart_orgao_assinado_pago_ano', 'mart_contrato_alteracao_ano',
+    'mart_ramo', 'mart_ramo_ano',
+    'mart_ano_forma_contratacao', 'mart_orgao_forma_contratacao', 'mart_ramo_forma_contratacao',
 ] %}
 
 {% if execute %}

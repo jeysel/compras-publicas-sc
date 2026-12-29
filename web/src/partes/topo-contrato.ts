@@ -58,14 +58,20 @@ export function topoContrato(d: EntradaTopo): Filho[] {
     h("p", { class: "contrato-orgao" }, "Contratado por: ", link(dados.orgaoHref, dados.orgao)),
   ];
   if (dados.objeto.completo !== "") {
-    const paragrafo = h("p", { class: "contrato-objeto" }, dados.objeto.resumo);
+    const texto = h("span", {}, dados.objeto.resumo);
+    const paragrafo = h("p", { class: "contrato-objeto" }, texto);
     if (dados.objeto.cortado) {
+      let expandido = false;
       const botao = h("button", {
         type: "button",
         class: "botao-texto",
         "aria-expanded": "false",
         click: () => {
-          paragrafo.textContent = dados.objeto.completo;
+          expandido = !expandido;
+          texto.textContent = expandido ? dados.objeto.completo : dados.objeto.resumo;
+          botao.textContent = expandido ? "Mostrar menos" : "Ver o objeto completo";
+          botao.setAttribute("aria-expanded", String(expandido));
+          botao.focus();
         },
       }, "Ver o objeto completo");
       paragrafo.append(" ", botao);

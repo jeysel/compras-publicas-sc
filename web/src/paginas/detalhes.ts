@@ -7,6 +7,7 @@ import { comoChegamos } from "../partes/assinatura.ts";
 import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { notaDaDiferenca, pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
+import { secaoFormas } from "../partes/formas.ts";
 import { secaoPorAno } from "../partes/por-ano.ts";
 import { lista } from "../partes/tabela.ts";
 import { topoContrato } from "../partes/topo-contrato.ts";
@@ -77,6 +78,7 @@ export function orgao(): void {
       h("p", { class: "nota", style: "margin-top:14px" }, d.primeiro_contrato !== "" && `O contrato mais antigo na base é de ${data(d.primeiro_contrato)}. `, AVISO_2016),
       notaFora(d.fora_da_soma, { orgao: d.slug }),
       secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou.", d.aviso_pagamento),
+      secaoFormas(d.formas_contratacao, { orgao: d.slug }, `Forma de contratação em ${d.nome} desde 2016`),
       d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
       d.recentes.length > 0 && secao("Contratos recentes",
         tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false, corte: d.corte }),
@@ -167,7 +169,7 @@ export function contrato(): void {
     const linhas: [string, Filho | Filho[]][] = [
       ["CNPJ (raiz)", !d.pessoa_fisica && d.raiz_cnpj ? raizCNPJ(d.raiz_cnpj) : ""],
       ["Tipo", TIPOS[d.tipo]],
-      ["Ramo", [link(`/contratos?ramo=${d.ramo_slug}`, d.ramo), h("small", {}, origemDoRamo(d))]],
+      ["Ramo", [link(`/ramos/${d.ramo_slug}`, d.ramo), h("small", {}, origemDoRamo(d))]],
       ["Situação na fonte", d.situacao],
       ["Assinatura", [data(d.assinatura), h("small", {}, link(`/anos/${d.assinatura.slice(0, 4)}`, `Contratos assinados em ${d.assinatura.slice(0, 4)}`))]],
       ["Vigência na assinatura", prazo !== "" ? prazo : semConfirmar ? ["Prazo não confirmado", h("small", {},
@@ -216,8 +218,9 @@ export function contrato(): void {
             comExecucao(d) && numeroPago(d)]
           : [
             numeroGrande(incluiAlteracoes || semOriginal ? "Valor original publicado" : "Valor na assinatura", exato(d.valor_na_assinatura), nota ?? (semOriginal ? EM_CONFERENCIA : prazo !== "" && `Vigência: ${prazo}.`)),
-            numeroGrande("Valor atualizado", exato(d.valor_atual), nota ?? (semAtual && EM_CONFERENCIA)),
-            d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
+            numeroGrande("Valor atualizado", exato(d.valor_atual),
+              nota ?? (semAtual ? EM_CONFERENCIA : d.diferenca_omitida_cadastros ? "Só do cadastro atual. Não inclui o que mudou nos cadastros anteriores." : undefined)),
+            !d.diferenca_omitida_cadastros && d.diferenca !== null && numeroGrande("Diferença", d.diferenca === 0 ? "Nenhuma" : comSinal(d.diferenca),
               d.origem_valor === "assinatura" && "Do valor na assinatura até o atualizado. ",
               notaDaDiferenca(d)),
             comExecucao(d) && numeroPago(d),

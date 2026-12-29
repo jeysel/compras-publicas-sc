@@ -4,6 +4,7 @@ import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { contar, data, diaMes, numero, reais } from "../formato.ts";
 import { avisoDasObras, comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
+import { secaoFormas } from "../partes/formas.ts";
 import { quadro } from "../partes/tabela.ts";
 import type { AnoResumo, Periodo } from "../tipos.ts";
 
@@ -58,6 +59,7 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
       h("p", {}, link(`/contratos?ano=${d.ano}`, `Ver os contratos assinados em ${d.ano}`)),
       temPago && h("p", { class: "nota" }, link("/metodologia#pago", "De onde vem o pago"))),
     secaoComparacao(d),
+    secaoFormas(d.formas_contratacao, { ano: String(d.ano) }, `Forma de contratação dos contratos assinados em ${d.ano}`),
     h("nav", { class: "bloco-pagina outros-anos", "aria-label": "Outros anos" }, h("h2", {}, "Outros anos"),
       h("p", {}, ...d.anos.map((a) => (a === d.ano ? h("strong", { "aria-current": "page" }, String(a)) : link(`/anos/${a}`, String(a)))))));
 }

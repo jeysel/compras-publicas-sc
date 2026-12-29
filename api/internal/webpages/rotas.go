@@ -32,6 +32,11 @@ var Fixas = []Pagina{
 		Descricao: "Empresas contratadas pelo Governo de Santa Catarina por ano, com busca por nome ou CNPJ.",
 	},
 	{
+		Modelo: "ramos", Menu: "/ramos", Caminho: "/ramos",
+		Titulo:    "Em que o Estado gasta: ramos de contratação" + marca,
+		Descricao: "Os 21 ramos de contratação do Governo de Santa Catarina por ano, com participação, quantidade e comparação com o ano anterior.",
+	},
+	{
 		Modelo: "contratos", Menu: "/contratos", Caminho: "/contratos",
 		Titulo:    "O que foi contratado e o que mudou" + marca,
 		Descricao: "Lista de contratos do Governo de Santa Catarina desde 2016, com busca, filtros por ramo, órgão, ano e tipo, aumentos e reduções de valor.",
@@ -61,9 +66,9 @@ var Redirecionamentos = []Redirecionamento{
 	{"/graficos/escalada-custo", "/contratos?aba=aumentos"},
 	{"/relatorios/variacao-custo-modalidade", "/contratos?aba=aumentos"},
 	{"/relatorios/variacao-prazo-modalidade", "/contratos?aba=aumentos"},
-	{"/segmentos", "/contratos"},
-	{"/graficos/fornecedor-por-segmento", "/contratos"},
-	{"/relatorios/fornecedor-por-segmento", "/contratos"},
+	{"/segmentos", "/ramos"},
+	{"/graficos/fornecedor-por-segmento", "/ramos"},
+	{"/relatorios/fornecedor-por-segmento", "/ramos"},
 	{"/graficos/concentracao-fornecedor", "/fornecedores"},
 	{"/relatorios/perfil-fornecedores", "/fornecedores"},
 	{"/graficos/diversidade-vencedores", "/orgaos"},
@@ -80,6 +85,7 @@ type Fonte interface {
 	Corte(ctx context.Context) (site.Corte, error)
 	NomeOrgao(ctx context.Context, slug string) (string, error)
 	NomeFornecedor(ctx context.Context, raiz string) (string, error)
+	NomeRamo(ctx context.Context, slug string) (string, error)
 	AnoExiste(ctx context.Context, ano int) error
 	NomeContrato(ctx context.Context, slugOrgao, slugContrato string) (numero, orgao string, err error)
 	Sitemap(ctx context.Context) ([]string, error)
@@ -136,6 +142,15 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 			Modelo: "fornecedor", Menu: "/fornecedores", Caminho: "/fornecedores/" + raiz,
 			Dados: "/api/v1/fornecedores/" + raiz + "/resumo", Titulo: nome + ": contratos com o Estado" + marca, Cabecalho: nome,
 			Descricao: "Contratos de " + nome + " com o Governo de Santa Catarina desde 2016: total, órgãos compradores e evolução por ano.",
+		}, err
+	}))
+	m.Get("/ramos/{slug}", registro(func(req *http.Request) (Pagina, error) {
+		slug := chi.URLParam(req, "slug")
+		nome, err := f.NomeRamo(req.Context(), slug)
+		return Pagina{
+			Modelo: "ramo", Menu: "/ramos", Caminho: "/ramos/" + slug,
+			Dados: "/api/v1/ramos/" + slug + "/resumo", Titulo: nome + ": contratos" + marca, Cabecalho: nome,
+			Descricao: "Contratos em " + nome + " no Governo de Santa Catarina desde 2016: evolução por ano, maiores órgãos, empresas e formas de contratação.",
 		}, err
 	}))
 	m.Get("/contratos/{ug}/{slug}", registro(func(req *http.Request) (Pagina, error) {

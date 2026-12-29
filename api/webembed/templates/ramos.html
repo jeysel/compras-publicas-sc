@@ -1,0 +1,18 @@
+{{ define "conteudo" }}
+<header class="abertura">
+  <p class="nota" id="periodo">Em que o Estado contrata?</p>
+  <h1 id="manchete">Ramos de contratação</h1>
+  <p class="chamada" id="apoio">O ramo vem da classificação oficial do Estado, completada pelo texto do contrato. <a href="/metodologia#ramos">Como calculamos</a></p>
+</header>
+<form class="filtros-linha" id="filtros" role="search">
+  <div class="campo"><label for="ano">Ano</label><select id="ano" name="ano"></select></div>
+  <div class="campo"><label for="ordenar">Ordem</label><select id="ordenar" name="ordenar">
+    <option value="valor">Maior valor</option>
+    <option value="contratos">Mais contratos</option>
+    <option value="nome">Ordem alfabética</option>
+  </select></div>
+</form>
+<div class="barra"><p id="contagem" class="nota" role="status"></p></div>
+<div id="estado"></div>
+<div id="lista"></div>
+{{ end }}
