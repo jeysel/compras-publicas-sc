@@ -172,10 +172,20 @@ from marts.mart_ramo_ano where slug_ramo = $2 and ano in ($1, $1 - 1)`, ano, slu
 }
 
 func (s *Store) formasDoAno(ctx context.Context, ano int) ([]FormaValor, error) {
-	rows, err := s.pool.Query(ctx, `select forma_contratacao, slug_forma_contratacao, qt_contratos, coalesce(vl_original, 0)::float8
+	rows, err := s.pool.Query(ctx, `select
+    forma_contratacao,
+    slug_forma_contratacao,
+    qt_contratos,
+    coalesce(vl_original, 0)::float8,
+    slug_forma_contratacao = 'nao-informado' and exists (
+        select 1 from marts.mart_contrato
+        where fl_conta_no_total and not fl_depois_do_corte
+          and ano_assinatura = $1 and tipo_instrumento = 'obra'
+          and slug_forma_contratacao = 'nao-informado'
+    )
 from marts.mart_ano_forma_contratacao
 where ano = $1
-order by vl_original desc nulls last, forma_contratacao`, ano)
+order by case when slug_forma_contratacao = 'nao-informado' then 1 else 0 end, vl_original desc nulls last, forma_contratacao`, ano)
 	if err != nil {
 		return nil, err
 	}
@@ -183,11 +193,21 @@ order by vl_original desc nulls last, forma_contratacao`, ano)
 }
 
 func (s *Store) formasDoOrgao(ctx context.Context, codUG string) ([]FormaValor, error) {
-	rows, err := s.pool.Query(ctx, `select forma_contratacao, slug_forma_contratacao, sum(qt_contratos)::bigint, coalesce(sum(vl_original), 0)::float8
+	rows, err := s.pool.Query(ctx, `select
+    forma_contratacao,
+    slug_forma_contratacao,
+    sum(qt_contratos)::bigint,
+    coalesce(sum(vl_original), 0)::float8,
+    slug_forma_contratacao = 'nao-informado' and exists (
+        select 1 from marts.mart_contrato
+        where fl_conta_no_total and not fl_depois_do_corte
+          and cod_unidade_gestora = $1 and tipo_instrumento = 'obra'
+          and slug_forma_contratacao = 'nao-informado'
+    )
 from marts.mart_orgao_forma_contratacao
 where cod_unidade_gestora = $1
 group by forma_contratacao, slug_forma_contratacao
-order by sum(vl_original) desc nulls last, forma_contratacao`, codUG)
+order by case when slug_forma_contratacao = 'nao-informado' then 1 else 0 end, sum(vl_original) desc nulls last, forma_contratacao`, codUG)
 	if err != nil {
 		return nil, err
 	}
@@ -195,11 +215,21 @@ order by sum(vl_original) desc nulls last, forma_contratacao`, codUG)
 }
 
 func (s *Store) formasDoRamo(ctx context.Context, slug string) ([]FormaValor, error) {
-	rows, err := s.pool.Query(ctx, `select forma_contratacao, slug_forma_contratacao, sum(qt_contratos)::bigint, coalesce(sum(vl_original), 0)::float8
+	rows, err := s.pool.Query(ctx, `select
+    forma_contratacao,
+    slug_forma_contratacao,
+    sum(qt_contratos)::bigint,
+    coalesce(sum(vl_original), 0)::float8,
+    slug_forma_contratacao = 'nao-informado' and exists (
+        select 1 from marts.mart_contrato
+        where fl_conta_no_total and not fl_depois_do_corte
+          and slug_ramo = $1 and tipo_instrumento = 'obra'
+          and slug_forma_contratacao = 'nao-informado'
+    )
 from marts.mart_ramo_forma_contratacao
 where slug_ramo = $1
 group by forma_contratacao, slug_forma_contratacao
-order by sum(vl_original) desc nulls last, forma_contratacao`, slug)
+order by case when slug_forma_contratacao = 'nao-informado' then 1 else 0 end, sum(vl_original) desc nulls last, forma_contratacao`, slug)
 	if err != nil {
 		return nil, err
 	}

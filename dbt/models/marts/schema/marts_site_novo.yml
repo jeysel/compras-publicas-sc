@@ -88,7 +88,7 @@ models:
         tests:
           - accepted_values:
               arguments:
-                values: [inativo, repetido, em_dobro, mudou_unidade, em_conferencia, teste, em_edicao, sem_execucao]
+                values: [inativo, repetido, em_dobro, mudou_unidade, outro_numero, em_conferencia, teste, em_edicao, sem_execucao]
       - name: ds_titulo
         description: "Título de lista e ficha: o resumo ou, se ele não diz o que foi contratado, o objeto"
       - name: cod_unidade_gestora_outro_sistema
@@ -493,6 +493,10 @@ unit_tests:
         rows:
           - {cod_unidade_origem: "1", nu_contrato_origem: "2020CT000001", cod_unidade_destino_final: "2", nu_contrato_destino_final: "2022CT000001", caso: "cadeia_mesma_data", cod_unidade_primeiro: "1", nu_contrato_primeiro: "2020CT000001", cod_unidade_valor: "1", nu_contrato_valor: "2020CT000001", vl_cadeia: 100, origem_valor_cadeia: "primeiro_cadastro"}
           - {cod_unidade_origem: "520087", nu_contrato_origem: "2026CT001965", cod_unidade_destino_final: "520001", nu_contrato_destino_final: "2024CT000746", caso: "repetido", cod_unidade_primeiro: "520087", nu_contrato_primeiro: "2026CT001965", cod_unidade_valor: null, nu_contrato_valor: null, vl_cadeia: null, origem_valor_cadeia: null}
+      - input: ref('int_contratos_recadastro')
+        rows: []
+      - input: ref('stg_renovacao_valor_total')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows: []
       - input: ref('int_contratos_valor')
@@ -563,6 +567,10 @@ unit_tests:
         rows:
           - {cod_unidade_gestora: "1", nu_contrato: "2020CT000005", nu_contrato_sicop: "CT-1"}
       - input: ref('int_contratos_mudanca_unidade')
+        rows: []
+      - input: ref('int_contratos_recadastro')
+        rows: []
+      - input: ref('stg_renovacao_valor_total')
         rows: []
       - input: ref('int_contratos_grupo')
         rows:
@@ -655,6 +663,10 @@ unit_tests:
         rows: []
       - input: ref('int_contratos_mudanca_unidade')
         rows: []
+      - input: ref('int_contratos_recadastro')
+        rows: []
+      - input: ref('stg_renovacao_valor_total')
+        rows: []
       - input: ref('int_contratos_grupo')
         rows: []
       - input: ref('int_contratos_valor')
@@ -713,6 +725,10 @@ unit_tests:
       - input: ref('int_contratos_repetidos')
         rows: []
       - input: ref('int_contratos_mudanca_unidade')
+        rows: []
+      - input: ref('int_contratos_recadastro')
+        rows: []
+      - input: ref('stg_renovacao_valor_total')
         rows: []
       - input: ref('int_contratos_grupo')
         rows: []
@@ -871,6 +887,33 @@ unit_tests:
         - {bloco: "destaque", chave: "1|B", vl_original: "90"}
         - {bloco: "destaque", chave: "1|B", vl_original: "90"}
 
+  - name: mart_home_destaque_sem_diferenca
+    description: "Contrato com diferença nula (como recadastro) sai do destaque de maior aumento; o próximo só recebe conferência se estiver conferido."
+    model: mart_home
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06", ano_corte: 2026}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "540096", nu_contrato: "2021CT001332", ano_assinatura: 2020, dt_assinatura: "2020-11-23", vl_original: 500, vl_conta: 500, vl_diferenca: null, fl_alteracao_unica: false, fl_conta_no_total: true}
+          - {cod_unidade_gestora: "530001", nu_contrato: "CT-00033/2024", ano_assinatura: 2024, dt_assinatura: "2024-05-01", vl_original: 150, vl_conta: 150, vl_diferenca: 190, fl_alteracao_unica: false, fl_conta_no_total: true}
+      - input: ref('mart_fornecedor')
+        rows: []
+      - input: ref('mart_fornecedor_ano')
+        rows: []
+      - input: ref('mart_conferencia')
+        rows:
+          - {tipo: "maior_aumento", chave: "540096|2021CT001332", texto: "Conferido"}
+    expect:
+      rows:
+        - {bloco: "total", chave: "todos", vl_original: null, vl_diferenca: null, ds_conferencia: null}
+        - {bloco: "faixa", chave: "ate-100-mil", vl_original: "0", vl_diferenca: null, ds_conferencia: null}
+        - {bloco: "faixa", chave: "de-100-mil-a-1-milhao", vl_original: "0", vl_diferenca: null, ds_conferencia: null}
+        - {bloco: "faixa", chave: "de-1-a-10-milhoes", vl_original: "0", vl_diferenca: null, ds_conferencia: null}
+        - {bloco: "faixa", chave: "a-partir-de-10-milhoes", vl_original: "0", vl_diferenca: null, ds_conferencia: null}
+        - {bloco: "destaque", chave: "530001|CT-00033/2024", vl_original: "150", vl_diferenca: "190", ds_conferencia: null}
+
   - name: mart_fornecedor_assinado_pago_ano_regras
     description: >
       Ano sem contrato novo aparece, com ou sem vigência; pago negativo fica negativo; sem
@@ -974,6 +1017,8 @@ unit_tests:
       - input: ref('int_contratos_mudanca_unidade')
         rows:
           - {cod_unidade_origem: "410012", nu_contrato_origem: "2021CT001975", cod_unidade_destino_final: "160020", nu_contrato_destino_final: "2022CT000693", caso: "repetido"}
+      - input: ref('int_contratos_recadastro')
+        rows: []
       - input: ref('mart_contrato')
         rows:
           - {cod_unidade_gestora: "410012", nu_contrato: "2021CT001975"}

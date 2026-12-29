@@ -64,7 +64,7 @@ type Recorte struct {
 	Ano        int    `query:"ano" minimum:"0" maximum:"2100" doc:"Ano da assinatura"`
 	Tipo       string `query:"tipo" enum:"contrato,autorizacao,obra,ata" doc:"Sem este filtro, as atas de registro de preço ficam de fora"`
 	Aba        string `query:"aba" enum:"todos,aumentos,reducoes,terminam-em-breve,fora-da-soma" default:"todos"`
-	Motivo     string `query:"motivo" enum:"inativo,repetido,em_dobro,mudou_unidade,em_conferencia,teste,em_edicao,sem_execucao,recadastro" doc:"Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado"`
+	Motivo     string `query:"motivo" enum:"inativo,repetido,em_dobro,mudou_unidade,outro_numero,em_conferencia,teste,em_edicao,sem_execucao,recadastro" doc:"Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado"`
 	Ordenar    string `query:"ordenar" enum:"recentes,antigos,maior,menor,aumento,reducao,fim"`
 	Forma      string `query:"forma" maxLength:"40" doc:"Slug da forma de contratação"`
 	Prazo      int    `query:"prazo" minimum:"0" maximum:"12" doc:"Janela em meses (3, 6 ou 12) na aba terminam-em-breve; padrão 3"`
@@ -203,13 +203,14 @@ const juntasContrato = `
 left join marts.mart_contrato as outro
     on outro.cod_unidade_gestora = case
         when c.motivo_fora = 'repetido' then coalesce(c.cod_unidade_gestora_outro_sistema, c.cod_unidade_gestora)
-        when c.motivo_fora = 'mudou_unidade' then c.cod_unidade_gestora_destino
+        when c.motivo_fora in ('mudou_unidade', 'outro_numero') then c.cod_unidade_gestora_destino
         else c.cod_unidade_gestora
     end
     and outro.nu_contrato = case c.motivo_fora
         when 'repetido' then c.nu_contrato_outro_sistema
         when 'em_dobro' then c.nu_contrato_principal
         when 'mudou_unidade' then c.nu_contrato_destino
+        when 'outro_numero' then c.nu_contrato_destino
     end
 left join marts.mart_conferencia as conf
     on conf.tipo = 'valor_excluido'
@@ -288,6 +289,8 @@ func (m marcas) motivo() *Motivo {
 		return liga("Mesmo contrato registrado duas vezes: conta o ")
 	case "mudou_unidade":
 		return liga("O mesmo contrato continuou em outra unidade: ")
+	case "outro_numero":
+		return liga("O mesmo contrato continuou em outro número: ")
 	case "em_conferencia":
 		detalhe := motivosDeValor[m.regra]
 		if m.conferencia != "" {
@@ -465,7 +468,9 @@ func (s *Store) Ficha(ctx context.Context, slugOrgao, slugContrato string) (Fich
     case when c.vl_equivalente < c.vl_conta and not c.fl_valor_suspeito then c.vl_equivalente end::float8, `+novaLei+`,
     c.cod_unidade_gestora, c.ano_assinatura,
     coalesce(orig_ug.cod_unidade_gestora, ''), coalesce(orig_ug.nu_contrato, ''), coalesce(orig_ug.nm_orgao, ''), coalesce(orig_ug.slug_orgao, ''), coalesce(orig_ug.slug_contrato, ''),
-    coalesce(c.origem_valor_cadeia, ''), coalesce(c.fl_juntou_cadastros, false)
+    coalesce(c.origem_valor_cadeia, ''), coalesce(c.fl_juntou_cadastros, false), coalesce(c.fl_recadastrado, false),
+    coalesce(to_char(c.dt_inicio_periodo_novo, 'YYYY-MM-DD'), ''),
+    coalesce(to_char(c.dt_fim_periodo_novo, 'YYYY-MM-DD'), '')
 from marts.mart_contrato as c`+juntasContrato+`
 left join marts.mart_contrato as orig_ug
     on orig_ug.cod_unidade_gestora = c.cod_unidade_gestora_origem
@@ -488,7 +493,7 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 			&f.ObjetoCompleto, &f.Modalidade, &f.Regime, &f.Local, &f.Processo, &f.Edital, &f.Situacao, &f.Sistema,
 			&f.Inicio, &f.Fim, &f.FimAtual, &grupo, &f.RamoOrigem, &oficial.Codigo, &oficial.Nome, &lido.Tipo, &lido.Texto, &lido.Fonte, &lido.Data,
 			&f.FimAssinatura, &f.Equivalente, &f.NovaLei,
-			&codUG, &anoAss, &origUG, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato, &f.OrigemValorCadeia, &f.DiferencaOmitidaCadastros)
+			&codUG, &anoAss, &origUG, &origNum, &origOrgao, &origSlugOrgao, &origSlugContrato, &f.OrigemValorCadeia, &f.DiferencaOmitidaCadastros, &f.Recadastrado, &f.InicioPeriodoNovo, &f.FimPeriodoNovo)
 		if err != nil {
 			return f, err
 		}
@@ -512,7 +517,7 @@ where c.slug_orgao = $1 and c.slug_contrato = $2`, slugOrgao, slugContrato)
 		f.AvisoPagamento = avisoPagamentoContrato(codUG, anoAss)
 		if f.Fora == nil {
 			switch f.OrigemValorCadeia {
-			case "maior_cadastro":
+			case "maior_cadastro", "renovacao_periodo_novo":
 				f.AvisoCadastroTardio = ""
 			case "primeiro_cadastro":
 				f.AvisoCadastroTardio = avisoCadastroTardio(origUG, origNum)

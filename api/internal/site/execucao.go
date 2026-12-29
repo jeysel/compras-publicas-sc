@@ -42,7 +42,7 @@ const (
 left join marts.mart_contrato_pagamento as pago
     on pago.cod_unidade_gestora = c.cod_unidade_gestora and pago.nu_contrato = c.nu_contrato
 left join marts.mart_documentos_corte as periodo
-    on periodo.mes_pago_inicio <= date_trunc('month', c.dt_assinatura) and coalesce(c.motivo_fora, '') not in ('repetido', 'mudou_unidade')`
+    on periodo.mes_pago_inicio <= date_trunc('month', c.dt_assinatura) and coalesce(c.motivo_fora, '') not in ('repetido', 'mudou_unidade', 'outro_numero')`
 )
 
 // execucao devolve nulo enquanto não houver pagamentos carregados.
