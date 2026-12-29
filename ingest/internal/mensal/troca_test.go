@@ -80,7 +80,7 @@ func TestTrocaEsquemasFalhaAntesETravaOcupada(t *testing.T) {
 	}
 
 	// 1. Guarda raw/control antes de escrever.
-	if _, err := GuardarTabelasBrutas(ctx, conn); err != nil {
+	if _, err := GuardarTabelasBrutas(ctx, conn, "exec-1"); err != nil {
 		t.Fatalf("GuardarTabelasBrutas: %v", err)
 	}
 
@@ -119,7 +119,7 @@ func TestTrocaEsquemasFalhaAntesETravaOcupada(t *testing.T) {
 	if _, err := btx.Exec(ctx, `ALTER SCHEMA marts RENAME TO marts_lock_test`); err != nil {
 		t.Fatal(err)
 	}
-	if err := TrocarEsquemas(ctx, conn, "", 150*time.Millisecond); err == nil {
+	if err := TrocarEsquemas(ctx, conn, "exec-1", "", 150*time.Millisecond); err == nil {
 		t.Fatal("esperava falha por lock_timeout com tabela travada")
 	}
 	_ = btx.Rollback(ctx)
@@ -131,7 +131,7 @@ func TestTrocaEsquemasFalhaAntesETravaOcupada(t *testing.T) {
 	}
 
 	// 4. Sem trava -> troca atômica ativa *_novo e preserva *_anterior.
-	if err := TrocarEsquemas(ctx, conn, "", 2*time.Second); err != nil {
+	if err := TrocarEsquemas(ctx, conn, "exec-1", "", 2*time.Second); err != nil {
 		t.Fatalf("TrocarEsquemas: %v", err)
 	}
 	var vDepois, vAnt string

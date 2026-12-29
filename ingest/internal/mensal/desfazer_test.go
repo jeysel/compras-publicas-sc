@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-func TestDesfazerAtualizacaoCompleta(t *testing.T) {
+func TestDesfazerAtualizacaoCompletaECasosDeBorda(t *testing.T) {
 	ctx := context.Background()
 	conn, _ := novoBancoTroca(t, "_desfazer")
 
@@ -31,8 +31,44 @@ func TestDesfazerAtualizacaoCompleta(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Executa uma atualização simulada completa (guarda -> grava -> monta _novo -> troca -> promove acervo).
-	if _, err := GuardarTabelasBrutas(ctx, conn); err != nil {
+	// CASO 1: Gravação SEM troca -> desfazer volta só tabelas brutas e NÃO toca em marts (Item 1.3).
+	if _, err := GuardarTabelasBrutas(ctx, conn, "2026-12-28-sem-troca"); err != nil {
+		t.Fatal(err)
+	}
+	// Simula marts_anterior velho de outro mês: NÃO pode ser restaurado quando a troca não ocorreu!
+	if _, err := conn.Exec(ctx, `
+		CREATE SCHEMA marts_anterior;
+		CREATE TABLE marts_anterior.mart_corte (v text);
+		INSERT INTO marts_anterior.mart_corte VALUES ('mes-passado-errado');
+		INSERT INTO raw.contratos VALUES (99, 'parcial');
+	`); err != nil {
+		t.Fatal(err)
+	}
+	res1, err := DesfazerAtualizacao(ctx, conn, "", acervoDir, 2*time.Second)
+	if err != nil {
+		t.Fatalf("Desfazer sem troca: %v", err)
+	}
+	if res1.EsquemasVoltaram != 0 || res1.TabelasBrutasVoltaram != 2 {
+		t.Fatalf("esperava 0 esquemas e 2 tabelas brutas, deu %+v", res1)
+	}
+	var vMarts string
+	_ = conn.QueryRow(ctx, `SELECT v FROM marts.mart_corte`).Scan(&vMarts)
+	if vMarts != "antes" {
+		t.Fatalf("marts foi trocado indevidamente por versão velha: %q", vMarts)
+	}
+	h1, _, _ := HashTabela(ctx, conn, "raw", "contratos")
+	if h1 != hashRawAntes {
+		t.Fatalf("raw.contratos não voltou no caso sem troca")
+	}
+
+	// CASO 2: Segunda chamada seguida -> avisa que já foi desfeita e não faz nada.
+	res2, err := DesfazerAtualizacao(ctx, conn, "", acervoDir, 2*time.Second)
+	if err != nil || !res2.JaEstavaDesfeita {
+		t.Fatalf("esperava JaEstavaDesfeita=true, deu res=%+v err=%v", res2, err)
+	}
+
+	// CASO 3: Atualização completa (grava + troca) + conferência aceita no meio -> InspecionarDesfazer avisa!
+	if _, err := GuardarTabelasBrutas(ctx, conn, "2026-12-28-completa"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := conn.Exec(ctx, `
@@ -44,7 +80,7 @@ func TestDesfazerAtualizacaoCompleta(t *testing.T) {
 	`); err != nil {
 		t.Fatal(err)
 	}
-	if err := TrocarEsquemas(ctx, conn, "", 2*time.Second); err != nil {
+	if err := TrocarEsquemas(ctx, conn, "2026-12-28-completa", "", 2*time.Second); err != nil {
 		t.Fatal(err)
 	}
 	v2File := filepath.Join(t.TempDir(), "contratos-v2.csv")
@@ -52,17 +88,35 @@ func TestDesfazerAtualizacaoCompleta(t *testing.T) {
 	if err := PromoverParaAcervo(v2File, acervoDir, "contratos.csv"); err != nil {
 		t.Fatal(err)
 	}
+	// Insere uma conferência aceita DEPOIS da atualização (simula aceite humano entre troca e desfazer).
+	if _, err := conn.Exec(ctx, `
+		CREATE TABLE IF NOT EXISTS control.conferencia_aceita (
+			id bigserial primary key, tipo text, cod_unidade_gestora varchar, nu_contrato varchar,
+			chave text, dt_conferencia date default current_date, criado_em timestamp default now()
+		);
+		INSERT INTO control.conferencia_aceita (tipo, chave, criado_em)
+		VALUES ('maior_aumento', '530001|CT-00033/2024', now() + interval '1 second');
+	`); err != nil {
+		t.Fatal(err)
+	}
 
-	// Desfaz tudo em um comando só (R46).
-	res, err := DesfazerAtualizacao(ctx, conn, "", acervoDir, 2*time.Second)
+	plano, err := InspecionarDesfazer(ctx, conn)
+	if err != nil {
+		t.Fatalf("InspecionarDesfazer: %v", err)
+	}
+	if !plano.VoltaEsquemas || !plano.VoltaBrutas || len(plano.ConferenciasPosteriores) != 1 {
+		t.Fatalf("plano inesperado (esperava 1 conferência posterior): %+v", plano)
+	}
+
+	// Desfaz tudo em uma transação única (R46).
+	res3, err := DesfazerAtualizacao(ctx, conn, "", acervoDir, 2*time.Second)
 	if err != nil {
 		t.Fatalf("DesfazerAtualizacao: %v", err)
 	}
-	if res.EsquemasVoltaram != 3 || res.TabelasBrutasVoltaram != 2 || res.ArquivosAcervoVoltaram != 1 {
-		t.Fatalf("ResultadoDesfazer inesperado: %+v", res)
+	if res3.EsquemasVoltaram != 3 || res3.TabelasBrutasVoltaram != 2 || res3.ArquivosAcervoVoltaram != 1 {
+		t.Fatalf("ResultadoDesfazer inesperado: %+v", res3)
 	}
 
-	// Verifica igualdade exata dos hashes, marts e acervo.
 	hashRawDepois, _, _ := HashTabela(ctx, conn, "raw", "contratos")
 	hashCtrlDepois, _, _ := HashTabela(ctx, conn, "control", "pipeline_metadata")
 	if hashRawDepois != hashRawAntes {
@@ -71,7 +125,6 @@ func TestDesfazerAtualizacaoCompleta(t *testing.T) {
 	if hashCtrlDepois != hashCtrlAntes {
 		t.Fatalf("control.pipeline_metadata divergiu: antes=%s depois=%s", hashCtrlAntes, hashCtrlDepois)
 	}
-	var vMarts string
 	_ = conn.QueryRow(ctx, `SELECT v FROM marts.mart_corte`).Scan(&vMarts)
 	if vMarts != "antes" {
 		t.Fatalf("marts não voltou: %q", vMarts)
@@ -79,10 +132,5 @@ func TestDesfazerAtualizacaoCompleta(t *testing.T) {
 	bAcervo, _ := os.ReadFile(filepath.Join(acervoDir, "contratos.csv"))
 	if string(bAcervo) != "csv-v1" {
 		t.Fatalf("acervo não voltou: %q", string(bAcervo))
-	}
-
-	// Segunda chamada sem *_anterior deve orientar volta pelo backup (R47).
-	if _, err := DesfazerAtualizacao(ctx, conn, "", acervoDir, 2*time.Second); err == nil {
-		t.Fatal("esperava erro orientando restauração pelo backup quando *_anterior não existe")
 	}
 }

@@ -54,15 +54,29 @@ func listarTabelasSchema(ctx context.Context, tx pgx.Tx, schema string) ([]strin
 }
 
 // GuardarTabelasBrutas cria uma cópia das tabelas de raw e control no esquema
-// backup_anterior do mesmo banco, antes de qualquer escrita (R44, R46).
-func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
+// backup_anterior do mesmo banco, antes de qualquer escrita (R44, R46), e
+// registra a execução em control.execucao_atualizacao (Item 1.3).
+func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn, execucaoID string) (int, error) {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
 		return 0, err
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
-	if _, err := tx.Exec(ctx, `DROP SCHEMA IF EXISTS backup_anterior CASCADE; CREATE SCHEMA backup_anterior;`); err != nil {
+	if _, err := tx.Exec(ctx, `
+		CREATE SCHEMA IF NOT EXISTS control;
+		CREATE TABLE IF NOT EXISTS control.execucao_atualizacao (
+			id bigserial primary key,
+			execucao_id text not null unique,
+			etapa text not null,
+			backup_anterior_exec_id text,
+			esquemas_anteriores_exec_id text,
+			aplicado_em timestamp not null default now(),
+			desfeito_em timestamp
+		);
+		DROP SCHEMA IF EXISTS backup_anterior CASCADE;
+		CREATE SCHEMA backup_anterior;
+	`); err != nil {
 		return 0, fmt.Errorf("erro ao preparar backup_anterior: %w", err)
 	}
 
@@ -73,6 +87,9 @@ func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 			return 0, err
 		}
 		for _, tbl := range tabelas {
+			if sch == "control" && tbl == "execucao_atualizacao" {
+				continue
+			}
 			dest := fmt.Sprintf("backup_anterior.%s__%s", sch, tbl)
 			q := fmt.Sprintf(`CREATE TABLE %s AS TABLE %s.%s`, dest, sch, tbl)
 			if _, err := tx.Exec(ctx, q); err != nil {
@@ -81,21 +98,30 @@ func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 			copiadas++
 		}
 	}
+
+	if execucaoID != "" {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO control.execucao_atualizacao (execucao_id, etapa, backup_anterior_exec_id, aplicado_em)
+			VALUES ($1, 'gravado', $1, now())
+			ON CONFLICT (execucao_id) DO UPDATE
+				SET etapa = 'gravado',
+				    backup_anterior_exec_id = EXCLUDED.backup_anterior_exec_id,
+				    aplicado_em = now(),
+				    desfeito_em = NULL
+		`, execucaoID); err != nil {
+			return 0, fmt.Errorf("erro ao registrar execução em control.execucao_atualizacao: %w", err)
+		}
+	}
+
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
 	return copiadas, nil
 }
 
-// RestaurarTabelasBrutas restaura todas as tabelas de raw e control a partir de
-// backup_anterior em uma única transação (R44, R46).
-func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
-	tx, err := conn.Begin(ctx)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback(ctx) //nolint:errcheck
-
+// restaurarTabelasBrutasTx restaura raw.* e control.* (exceto execucao_atualizacao)
+// a partir de backup_anterior dentro de uma transação já aberta.
+func restaurarTabelasBrutasTx(ctx context.Context, tx pgx.Tx) (int, error) {
 	tabelas, err := listarTabelasSchema(ctx, tx, "backup_anterior")
 	if err != nil {
 		return 0, err
@@ -116,6 +142,9 @@ func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 		} else if len(bkp) > 9 && bkp[:9] == "control__" {
 			sch, tbl = "control", bkp[9:]
 		} else {
+			continue
+		}
+		if sch == "control" && tbl == "execucao_atualizacao" {
 			continue
 		}
 		pares = append(pares, parTabela{sch: sch, tbl: tbl, bkp: bkp})
@@ -148,6 +177,22 @@ func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 		}
 		restauradas++
 	}
+	return restauradas, nil
+}
+
+// RestaurarTabelasBrutas restaura todas as tabelas de raw e control a partir de
+// backup_anterior em uma única transação (R44, R46).
+func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	restauradas, err := restaurarTabelasBrutasTx(ctx, tx)
+	if err != nil {
+		return 0, err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return 0, err
 	}
@@ -166,9 +211,10 @@ func DescartarEsquemasNovos(ctx context.Context, conn *pgx.Conn) error {
 }
 
 // TrocarEsquemas executa a troca atômica de *_novo para os esquemas ativos,
-// guardando os anteriores em *_anterior e aplicando permissões ao papel de
-// leitura da API, tudo em uma única transação com lock_timeout (R42, R43).
-func TrocarEsquemas(ctx context.Context, conn *pgx.Conn, papelLeitura string, lockTimeout time.Duration) error {
+// guardando os anteriores em *_anterior, aplicando permissões ao papel de
+// leitura da API e registrando execucaoID em control.execucao_atualizacao,
+// tudo em uma única transação com lock_timeout (R42, R43).
+func TrocarEsquemas(ctx context.Context, conn *pgx.Conn, execucaoID, papelLeitura string, lockTimeout time.Duration) error {
 	if lockTimeout <= 0 {
 		lockTimeout = 5 * time.Second
 	}
@@ -221,6 +267,20 @@ func TrocarEsquemas(ctx context.Context, conn *pgx.Conn, papelLeitura string, lo
 			`, pgx.Identifier{papelLeitura}.Sanitize())); err != nil {
 				return fmt.Errorf("erro ao conceder permissão de leitura a %s: %w", papelLeitura, err)
 			}
+		}
+	}
+
+	if execucaoID != "" {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO control.execucao_atualizacao (execucao_id, etapa, esquemas_anteriores_exec_id, aplicado_em)
+			VALUES ($1, 'trocado', $1, now())
+			ON CONFLICT (execucao_id) DO UPDATE
+				SET etapa = 'trocado',
+				    esquemas_anteriores_exec_id = EXCLUDED.esquemas_anteriores_exec_id,
+				    aplicado_em = now(),
+				    desfeito_em = NULL
+		`, execucaoID); err != nil {
+			return fmt.Errorf("erro ao atualizar etapa da execução na troca: %w", err)
 		}
 	}
 

@@ -14,6 +14,31 @@ import (
 // unidade nova (mesma raiz CNPJ + mesma data de assinatura + mesmo documento) e
 // unidade anterior que parou de assinar.
 func DetectarUnidadesSucessorasCandidatas(ctx context.Context, conn *pgx.Conn, schemaMarts string) ([]ParUnidadeCandidato, error) {
+	var temSucessoras, temDecisoes bool
+	if err := conn.QueryRow(ctx, `SELECT to_regclass('staging.stg_unidades_sucessoras') IS NOT NULL, to_regclass('control.unidades_sucessoras_decisao') IS NOT NULL`).
+		Scan(&temSucessoras, &temDecisoes); err != nil {
+		return nil, fmt.Errorf("erro ao verificar tabelas de unidades sucessoras: %w", err)
+	}
+	filtroSucessoras := ""
+	if temSucessoras {
+		filtroSucessoras = `
+		AND NOT EXISTS (
+			SELECT 1 FROM staging.stg_unidades_sucessoras s
+			WHERE (s.cod_unidade_origem = p.orig AND s.cod_unidade_destino = p.dest)
+			   OR (s.cod_unidade_origem = p.dest AND s.cod_unidade_destino = p.orig)
+		)`
+	}
+	filtroDecisoes := ""
+	if temDecisoes {
+		// Um "sim" ou "nao" vale nos dois sentidos do par (spec 057, R54).
+		filtroDecisoes = `
+		AND NOT EXISTS (
+			SELECT 1 FROM control.unidades_sucessoras_decisao d
+			WHERE ((d.cod_unidade_origem = p.orig AND d.cod_unidade_destino = p.dest)
+			    OR (d.cod_unidade_origem = p.dest AND d.cod_unidade_destino = p.orig))
+			  AND d.decisao IN ('sim', 'nao')
+		)`
+	}
 	q := fmt.Sprintf(`
 		WITH base AS (
 			SELECT
@@ -58,24 +83,13 @@ func DetectarUnidadesSucessorasCandidatas(ctx context.Context, conn *pgx.Conn, s
 		)
 		SELECT p.orig, p.dest, p.qt::int, p.sinal
 		FROM pares_brutos p
-		WHERE NOT EXISTS (
-			SELECT 1 FROM staging.stg_unidades_sucessoras s
-			WHERE (s.cod_unidade_origem = p.orig AND s.cod_unidade_destino = p.dest)
-			   OR (s.cod_unidade_origem = p.dest AND s.cod_unidade_destino = p.orig)
-		)
-		AND NOT EXISTS (
-			SELECT 1 FROM control.unidades_sucessoras_decisao d
-			WHERE d.cod_unidade_origem = p.orig
-			  AND d.cod_unidade_destino = p.dest
-			  AND d.decisao IN ('sim', 'nao')
-		)
+		WHERE true %s %s
 		ORDER BY p.qt DESC, p.orig, p.dest
-	`, schemaMarts)
+	`, schemaMarts, filtroSucessoras, filtroDecisoes)
 
 	rows, err := conn.Query(ctx, q)
 	if err != nil {
-		// Se control.unidades_sucessoras_decisao ou staging ainda não existirem, retorna vazio sem falhar.
-		return nil, nil
+		return nil, fmt.Errorf("erro ao detectar unidades sucessoras candidatas: %w", err)
 	}
 	defer rows.Close()
 	var out []ParUnidadeCandidato

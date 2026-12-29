@@ -72,6 +72,15 @@ func garantirTabelasControle(ctx context.Context, tx pgx.Tx) error {
 			atualizado_em timestamp not null default now(),
 			primary key (cod_unidade_origem, cod_unidade_destino)
 		);
+		CREATE TABLE IF NOT EXISTS control.execucao_atualizacao (
+			id bigserial primary key,
+			execucao_id text not null unique,
+			etapa text not null,
+			backup_anterior_exec_id text,
+			esquemas_anteriores_exec_id text,
+			aplicado_em timestamp not null default now(),
+			desfeito_em timestamp
+		);
 	`)
 	if err != nil {
 		return fmt.Errorf("erro ao garantir tabelas em control: %w", err)
@@ -381,9 +390,107 @@ type ConferenciaAceita struct {
 	DtConferencia         string
 }
 
+// ValidarConferenciaAceita exige os campos obrigatórios de cada tipo de
+// conferência aceita sem mudança de código (spec 057, R33/R52/R56).
+func ValidarConferenciaAceita(c ConferenciaAceita) error {
+	req := func(val, nome string) error {
+		if val == "" {
+			return fmt.Errorf("campo obrigatório ausente para tipo %q: %s", c.Tipo, nome)
+		}
+		return nil
+	}
+	reqPtr := func(val *string, nome string) error {
+		if val == nil || *val == "" {
+			return fmt.Errorf("campo obrigatório ausente para tipo %q: %s", c.Tipo, nome)
+		}
+		return nil
+	}
+	switch c.Tipo {
+	case "renovacao_valor_total":
+		for _, err := range []error{
+			req(c.CodUnidadeGestora, "--ug"),
+			req(c.CodGestao, "--gestao"),
+			req(c.NuContrato, "--contrato"),
+			reqPtr(c.NuContratoRelacionado, "--contrato-relacionado"),
+			reqPtr(c.VlConta, "--valor"),
+			reqPtr(c.DtInicioPeriodo, "--inicio-periodo"),
+			reqPtr(c.DtFimPeriodo, "--fim-periodo"),
+			req(c.Texto, "--texto"),
+			req(c.Fonte, "--fonte"),
+		} {
+			if err != nil {
+				return err
+			}
+		}
+	case "maior_contrato", "maior_fornecedor", "maior_aumento":
+		for _, err := range []error{
+			req(c.Chave, "--chave"),
+			req(c.Fonte, "--fonte"),
+		} {
+			if err != nil {
+				return err
+			}
+		}
+		if c.Texto == "" && c.URLFonte == "" {
+			return fmt.Errorf("tipo %q exige --texto ou --url", c.Tipo)
+		}
+	case "assinatura", "assinatura_sem_final", "final", "empenhado", "original", "original_sem_final":
+		for _, err := range []error{
+			req(c.CodUnidadeGestora, "--ug"),
+			req(c.NuContrato, "--contrato"),
+			reqPtr(c.VlConta, "--valor"),
+			req(c.Texto, "--texto"),
+			req(c.Fonte, "--fonte"),
+		} {
+			if err != nil {
+				return err
+			}
+		}
+	case "em_dobro":
+		for _, err := range []error{
+			req(c.CodUnidadeGestora, "--ug"),
+			req(c.NuContrato, "--contrato"),
+			reqPtr(c.NuContratoRelacionado, "--contrato-relacionado"),
+			req(c.Texto, "--texto"),
+			req(c.Fonte, "--fonte"),
+		} {
+			if err != nil {
+				return err
+			}
+		}
+	case "valor_excluido":
+		for _, err := range []error{
+			req(c.CodUnidadeGestora, "--ug"),
+			req(c.NuContrato, "--contrato"),
+			req(c.Texto, "--texto"),
+			req(c.Fonte, "--fonte"),
+		} {
+			if err != nil {
+				return err
+			}
+		}
+	case "excecao_cadastro_tardio":
+		for _, err := range []error{
+			req(c.CodUnidadeGestora, "--ug"),
+			req(c.NuContrato, "--contrato"),
+			req(c.Fonte, "--fonte"),
+		} {
+			if err != nil {
+				return err
+			}
+		}
+	default:
+		return fmt.Errorf("tipo de conferência desconhecido: %q", c.Tipo)
+	}
+	return nil
+}
+
 // RegistrarConferenciaAceita grava uma conferência aceita em control.conferencia_aceita
 // e, quando aplicável, marca eventual pendência em control.valor_original_historico como resolvida.
 func (s *PostgresSink) RegistrarConferenciaAceita(ctx context.Context, c ConferenciaAceita) error {
+	if err := ValidarConferenciaAceita(c); err != nil {
+		return err
+	}
 	tx, err := s.conn.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("erro ao iniciar transação de conferência: %w", err)
