@@ -328,8 +328,8 @@ func CompararTotaisComResumo(ctx context.Context, conn *pgx.Conn, schemaNovo str
 // rotaResumo traz a manchete, os totais por ano e as duas datas.
 const rotaResumo = "/api/v1/home/resumo"
 
-// errSiteDiverge marca números do site diferentes dos do resumo aprovado.
-var errSiteDiverge = errors.New("o site ainda não mostra os números do resumo")
+// ErrSiteDiverge marca números do site diferentes dos do resumo aprovado.
+var ErrSiteDiverge = errors.New("o site ainda não mostra os números do resumo")
 
 // EsperaSite controla o ritmo da conferência do site.
 type EsperaSite struct {
@@ -366,7 +366,7 @@ func ConferirSitePublico(ctx context.Context, baseURL string, e EsperaSite, m *M
 	}
 	for esperado := time.Duration(0); ; esperado += e.Intervalo {
 		err := conferirHomeResumoJSON(resumo, *m)
-		if err == nil || !errors.Is(err, errSiteDiverge) || e.Intervalo <= 0 || esperado+e.Intervalo > e.Limite {
+		if err == nil || !errors.Is(err, ErrSiteDiverge) || e.Intervalo <= 0 || esperado+e.Intervalo > e.Limite {
 			return err
 		}
 		if e.Aviso != nil {
@@ -418,7 +418,7 @@ func lerRota(ctx context.Context, cli *http.Client, base, rota string) ([]byte, 
 	return body, nil
 }
 
-// conferirHomeResumoJSON devolve errSiteDiverge quando a resposta é válida e os
+// conferirHomeResumoJSON devolve ErrSiteDiverge quando a resposta é válida e os
 // números não são os esperados.
 func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 	var home struct {
@@ -451,10 +451,10 @@ func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 		return strings.TrimSpace(iso)
 	}
 	if m.EsperadoDataSigef != "" && fmtData(home.Corte.Sigef) != m.EsperadoDataSigef {
-		return fmt.Errorf("%w: data SIGEF no site (%s) diverge do resumo (%s)", errSiteDiverge, fmtData(home.Corte.Sigef), m.EsperadoDataSigef)
+		return fmt.Errorf("%w: data SIGEF no site (%s) diverge do resumo (%s)", ErrSiteDiverge, fmtData(home.Corte.Sigef), m.EsperadoDataSigef)
 	}
 	if m.EsperadoDataSicop != "" && fmtData(home.Corte.Sicop) != m.EsperadoDataSicop {
-		return fmt.Errorf("%w: data SICOP no site (%s) diverge do resumo (%s)", errSiteDiverge, fmtData(home.Corte.Sicop), m.EsperadoDataSicop)
+		return fmt.Errorf("%w: data SICOP no site (%s) diverge do resumo (%s)", ErrSiteDiverge, fmtData(home.Corte.Sicop), m.EsperadoDataSicop)
 	}
 
 	// 2. Confere manchete
@@ -472,7 +472,7 @@ func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 			mancheteSite = fmt.Sprintf("%d: %d contratos, %s", home.Corte.Ano, home.Total.Contratos, fmtReais(home.Total.Valor))
 		}
 		if mancheteSite != m.EsperadoManchete {
-			return fmt.Errorf("%w: manchete no site (%q) diverge do resumo (%q)", errSiteDiverge, mancheteSite, m.EsperadoManchete)
+			return fmt.Errorf("%w: manchete no site (%q) diverge do resumo (%q)", ErrSiteDiverge, mancheteSite, m.EsperadoManchete)
 		}
 	}
 
@@ -494,11 +494,11 @@ func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 			}
 			obt, ok := obtidos[esp.Ano]
 			if !ok {
-				return fmt.Errorf("%w: ano %d ausente em /api/v1/home/resumo (esperado %d contratos, %s)", errSiteDiverge,
+				return fmt.Errorf("%w: ano %d ausente em /api/v1/home/resumo (esperado %d contratos, %s)", ErrSiteDiverge,
 					esp.Ano, esp.DepoisQt, fmtReais(esp.DepoisVl))
 			}
 			if obt.qt != esp.DepoisQt || math.Abs(obt.vl-esp.DepoisVl) >= 0.005 {
-				return fmt.Errorf("%w: ano %d no site diverge do resumo: obtido %d contratos (%s), esperado %d (%s)", errSiteDiverge,
+				return fmt.Errorf("%w: ano %d no site diverge do resumo: obtido %d contratos (%s), esperado %d (%s)", ErrSiteDiverge,
 					esp.Ano, obt.qt, fmtReais(obt.vl), esp.DepoisQt, fmtReais(esp.DepoisVl))
 			}
 		}

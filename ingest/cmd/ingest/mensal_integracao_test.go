@@ -471,7 +471,7 @@ func TestAplicarDesisteDoSiteDepoisDoLimite(t *testing.T) {
 	pasta := c.preparar()
 	site, pedidos := c.site(1000, 0)
 	code, out := c.aplicarProducao(pasta, site)
-	exigirTexto(t, code, out, true, "data SIGEF no site", "ingest desfazer")
+	exigirTexto(t, code, out, true, "data SIGEF no site", "ingest aplicar", "ingest desfazer")
 	if n := pedidos.Load(); n != 7 {
 		t.Fatalf("esperava 1 pedido e 6 novas tentativas, foram %d", n)
 	}

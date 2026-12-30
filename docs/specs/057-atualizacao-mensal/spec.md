@@ -256,8 +256,10 @@ sistema em 31/01.
 - R44: IF algo falhar antes da troca, THEN o site não muda e as tabelas brutas voltam ao que eram. IF falhar
   depois, THEN o comando oferece a volta (R46). Voltar inclui remover as tabelas que a gravação criou.
 - R45: Depois da troca, THE SYSTEM SHALL conferir o site público, um pedido por vez, com 2 segundos de pausa.
-  Se os números divergirem, pergunta de novo uma vez por minuto, por um pouco mais que os 5 minutos em que a
-  API guarda respostas. Se o site recusar o pedido (403, 429 ou 444), para na hora.
+  Se os números divergirem, pergunta de novo uma vez por minuto, por até 12 minutos: a página inicial guarda por
+  5 minutos uma data que já podia estar guardada havia quase 5, e a resposta vale mais 1 minuto pelo Cache-Control.
+  IF a espera acabar e eles ainda divergirem, THEN a mensagem orienta primeiro a repetir o mesmo `aplicar`, que só
+  confere o site de novo, e só depois o `desfazer`. Se o site recusar o pedido (403, 429 ou 444), para na hora.
 
 ### Desfazer
 - R46: THE SYSTEM SHALL ter um comando que volta a última atualização inteira: esquemas, tabelas brutas,

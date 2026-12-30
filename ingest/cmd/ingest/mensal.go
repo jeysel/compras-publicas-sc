@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -752,9 +753,20 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	return pasta, 0
 }
 
-// esperaSite é o ritmo da conferência do site. A API guarda respostas em memória
-// por 5 minutos (CACHE_TTL_SECONDS); o limite passa um pouco disso.
-var esperaSite = mensal.EsperaSite{Pausa: 2 * time.Second, Intervalo: time.Minute, Limite: 6 * time.Minute}
+// esperaSite é o ritmo da conferência do site. As guardas se somam: a página
+// inicial guarda por 5 minutos (CACHE_TTL_SECONDS) uma data de carga que já podia
+// estar guardada havia quase 5, e a resposta ainda vale mais 1 minuto fora da API
+// (Cache-Control). São até 11 minutos; o limite passa um pouco disso.
+var esperaSite = mensal.EsperaSite{Pausa: 2 * time.Second, Intervalo: time.Minute, Limite: 12 * time.Minute}
+
+// orientacaoSite diz o que fazer quando a conferência do site falha depois da troca.
+func orientacaoSite(err error) string {
+	if errors.Is(err, mensal.ErrSiteDiverge) {
+		return "A atualização já está aplicada. Primeiro, espere alguns minutos e repita o mesmo 'ingest aplicar': ele só confere o site de novo, sem gravar os dados outra vez.\n" +
+			"Se os números continuarem diferentes, a segunda opção é reverter com 'ingest desfazer'."
+	}
+	return "Use 'ingest desfazer' se precisar reverter."
+}
 
 func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger *slog.Logger) int {
 	fs := flag.NewFlagSet("aplicar", flag.ContinueOnError)
@@ -1082,7 +1094,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		if err := mensal.ConferirSitePublico(ctx, *siteURL, espera, &manifesto); err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
-			fmt.Fprintf(stderr, "ERRO na conferência do site (%s): %v\nUse 'ingest desfazer' se precisar reverter.\n", *siteURL, err)
+			fmt.Fprintf(stderr, "ERRO na conferência do site (%s): %v\n%s\n", *siteURL, err, orientacaoSite(err))
 			return 1
 		}
 		fmt.Fprintf(stdout, "  Conferência do site (%s): rotas HTTP 200, manchete, totais por ano e datas conferem.\n", *siteURL)

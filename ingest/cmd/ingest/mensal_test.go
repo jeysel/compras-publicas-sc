@@ -2,11 +2,13 @@ package main
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/mensal"
 	"github.com/jeysel/compras-publicas-sc/ingest/internal/sink"
@@ -144,5 +146,20 @@ func TestResumirFichasOriginaisParaComFichaIlegivel(t *testing.T) {
 	}
 	if _, _, err := resumirFichasOriginais(filepath.Join(t.TempDir(), "nao-existe"), trocados); err == nil {
 		t.Fatal("pasta de fichas inexistente deveria parar o preparar")
+	}
+}
+
+func TestOrientacaoQuandoOSiteAindaDiverge(t *testing.T) {
+	msg := orientacaoSite(fmt.Errorf("%w: total", mensal.ErrSiteDiverge))
+	repetir, desfazer := strings.Index(msg, "repita o mesmo 'ingest aplicar'"), strings.Index(msg, "'ingest desfazer'")
+	if repetir < 0 || desfazer < repetir {
+		t.Fatalf("a mensagem deveria orientar a repetir o aplicar antes do desfazer:\n%s", msg)
+	}
+	if msg := orientacaoSite(errors.New("HTTP 403")); strings.Contains(msg, "repita") {
+		t.Fatalf("com o site recusando o pedido, não se orienta a repetir:\n%s", msg)
+	}
+	// 5 minutos da página inicial, mais 5 da data guardada, mais 1 do Cache-Control.
+	if esperaSite.Limite < 11*time.Minute {
+		t.Fatalf("a espera de %s é menor que o tempo das respostas guardadas", esperaSite.Limite)
 	}
 }
