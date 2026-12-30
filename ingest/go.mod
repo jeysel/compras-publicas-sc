@@ -3,7 +3,7 @@ module github.com/jeysel/compras-publicas-sc/ingest
 go 1.26.0
 
 require (
-	github.com/jackc/pgx/v5 v5.13.0
+	github.com/jackc/pgx/v5 v5.14.0
 	golang.org/x/text v0.45.0
 )
 
