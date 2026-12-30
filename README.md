@@ -230,7 +230,16 @@ Este é um resumo. O detalhe de cada opção está no [guia da atualização men
 
 ### De onde vêm os dados e quando mudam
 
-O portal do Estado atualiza os contratos de madrugada. Este projeto não copia isso sozinho: a atualização é manual, e uma pessoa lê o resumo do que mudou antes de publicar.
+O portal do Estado atualiza os contratos de madrugada. Este projeto não copia isso sozinho: a atualização é manual, e uma pessoa lê o resumo do que mudou antes de publicar. A rotina roda sem IA: são só os comandos abaixo.
+
+| O que o portal fornece | Quando é lido | Entra sozinho? |
+|---|---|---|
+| **Contratos**: um arquivo com todos, de 2013 em diante | no começo do `preparar` | Sim |
+| **Classificação oficial**, usada para o ramo de atividade | depois dos contratos, só nos meses com contrato novo | Com `--classificar` |
+| **Ficha do contrato**, para conferir o valor na assinatura | só nos contratos em que a fonte trocou o valor original | Com `--ler-fichas` |
+| **Empenhos e pagamentos**: um arquivo de cada por mês | depois da classificação | Só a pedido, com `--baixar-docs` |
+
+O site usa o **empenho**, que reserva o dinheiro, e o **pagamento**, que é o dinheiro que saiu. A **liquidação**, que confirma a entrega, não é usada ([spec 055](docs/specs/055-empenhado-e-pago-por-contrato/spec.md)).
 
 ### O caminho da carga
 
@@ -305,6 +314,12 @@ ingest preparar --origem-db '<copia_origem>' --copia-db '<copia_trabalho>' --cla
 ```
 
 **3. Leia o resumo.** Na pasta `AAAA-MM-DD`, dentro de `ATUALIZACAO_RAIZ`, leia o `resumo.txt` inteiro e os arquivos `detalhes-*.csv`.
+
+Para ver que o arquivo é novo e veio do portal, abra na mesma pasta o `pedidos-portal.jsonl`:
+
+- cada linha `pedido` é uma leitura feita no portal, com hora, endereço e resultado. `HTTP 200` é resposta normal;
+- `reaproveitado` é o que já tinha sido baixado no mesmo dia, sem pedido novo;
+- as linhas `arquivo` trazem o retrato do CSV `novo` e do `anterior`. Se o `sha256` for diferente, o conteúdo mudou. Se for igual, o portal ainda não publicou nada novo.
 
 **4. Aplique.** O comando mostra o resumo de novo e só segue com `sim`. `<papel_da_api>` é o usuário só de leitura do site, e `<url>` é o endereço do site.
 
