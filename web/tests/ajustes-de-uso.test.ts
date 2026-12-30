@@ -119,6 +119,13 @@ test("mapa: o valor vem antes do nome, mesmo com um nome muito comprido", async 
   assert.equal(negrito.textContent.replace(/\u00a0/g, " "), `R$ 223,1 milhões: ${nome}`);
 });
 
+test("mapa: o número do contrato vem antes do órgão, que é o único cortado no celular", async () => {
+  const { onde } = await abrirMapa();
+  const origem = onde.todos("span").find((e) => e.attrs.get("class") === "mapa-origem")!;
+  assert.equal(origem.textContent, "Contrato CT0, Órgão 0.");
+  assert.equal(origem.todos("a")[0]!.attrs.get("href"), "/contratos/o/ct0");
+});
+
 test("mapa: Esc solta e as setas andam entre os blocos", async () => {
   const { blocos, mostra } = await abrirMapa();
   const tecla = (key: string): void => (document as unknown as Elemento).disparar("keydown", { key });

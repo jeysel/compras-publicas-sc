@@ -442,6 +442,8 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .ficha dd { border-top: 0; padding-top: 2px; }
   .marca-estado { margin-left: 0; }
 }
+/* Em 320px o número de contrato mais comprido só cabe inteiro com letra menor. */
+@media (max-width: 340px) { .mapa-origem { font-size: 13px; } }
 
 @media print {
   .topo, .busca, .filtros, .abas, .faixa-processo, .botao { display: none !important; }
