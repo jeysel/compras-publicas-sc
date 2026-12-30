@@ -196,7 +196,8 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .par { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
 .par i { flex: 0 1 26px; min-width: 0; }
 .par .empenhado { border-bottom: 0; }
-.outros-anos p { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+/* A altura já vem reservada, para o texto não descer quando os anos chegam. */
+.outros-anos { display: flex; flex-wrap: wrap; gap: 0 20px; min-height: 40px; }
 .outros-anos a, .outros-anos strong { padding: 8px 0; }
 details.dados { font-size: 14px; }
 details.dados summary { cursor: pointer; padding: 11px 0; color: var(--apoio); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
@@ -410,6 +411,7 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .numeros { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px 0; }
   .numeros dd { font-size: 28px; }
   .abertura { gap: 10px; }
+  .outros-anos { min-height: 80px; }
   .contrato-fornecedor { font-size: 18px; }
   .contrato-objeto { font-size: 15px; }
   .par-ano { gap: 1px; }

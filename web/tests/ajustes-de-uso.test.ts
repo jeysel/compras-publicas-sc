@@ -168,3 +168,17 @@ test("mapa: as três faixas e as quatro linhas da tabela levam à lista", async 
   assert.deepEqual(enderecos(onde.todos("details")[0]!), [de("a-partir-de-10-milhoes"), de("de-1-a-10-milhoes"), de("de-100-mil-a-1-milhao"), de("ate-100-mil")]);
   assert.match(mapa.todos("a")[2]!.attrs.get("aria-label") ?? "", /^40 de até R\$.100.mil .*Ver em lista$/);
 });
+
+test("página do ano: os outros anos ficam só no topo", async () => {
+  const p = await rodar({
+    "/dados": {
+      ano: 2026, anos: [2026, 2025, 2024], corte, formas_contratacao: [], obras_fora_da_base: false,
+      grupos: [{ grupo: "total", contratos: 2, contratado: 300, pago: null, com_pagamento: null }],
+    },
+  }, async () => (await import("../src/paginas/ano.ts")).iniciar());
+  const topo = p.el("outros-anos");
+  assert.deepEqual(topo.todos("a").map((a) => a.attrs.get("href")), ["/anos/2025", "/anos/2024"]);
+  assert.equal(topo.todos("strong")[0]!.attrs.get("aria-current"), "page");
+  assert.equal(p.el("corpo").todos("nav").length, 0);
+  assert.doesNotMatch(p.el("corpo").lido(), /Outros anos/);
+});
