@@ -1396,6 +1396,8 @@ export interface components {
         };
         ListaContratos: {
             corte: components["schemas"]["Corte"];
+            /** @description Com o filtro fornecedor, o nome da empresa, como na página dela */
+            empresa?: string;
             itens: components["schemas"]["Contrato"][];
             /** @description Na aba fora-da-soma, quantos registros há por motivo com os outros filtros */
             motivos?: components["schemas"]["RegraFora"][] | null;

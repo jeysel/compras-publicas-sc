@@ -1453,3 +1453,29 @@ func TestIntegrationParcelasPorAnoEDistribuicao(t *testing.T) {
 		t.Errorf("p-trinta não apareceu em sem_divisao: %+v", a.Distribuicao.SemDivisao)
 	}
 }
+
+func TestIntegrationNomeDaEmpresaNoFiltro(t *testing.T) {
+	h, _ := servidor(t, contratoTeste("X-A", "vl_original", "100"),
+		`insert into marts.mart_fornecedor (cod_fornecedor, raiz_cnpj, nm_fornecedor, qt_registros, qt_contratos, qt_orgaos, qt_estabelecimentos)
+values ('99999999', '99999999', 'EMPRESA X LTDA', 1, 1, 1, 1)`)
+	type lista struct {
+		Empresa string
+		Total   struct{ Registros int }
+	}
+	pagina := ler[struct{ Nome string }](t, h, "/api/v1/fornecedores/99999999/resumo").Nome
+	for caminho, registros := range map[string]int{
+		"?fornecedor=99999999":                  1,
+		"?fornecedor=99999999&ano=2001":         0,
+		"?fornecedor=99999999&q=123.456.789-09": 0,
+	} {
+		v := ler[lista](t, h, "/api/v1/contratos"+caminho)
+		if v.Empresa != pagina || v.Empresa == "" || v.Total.Registros != registros {
+			t.Errorf("%s = %+v, quero %q e %d registros", caminho, v, pagina, registros)
+		}
+	}
+	for _, caminho := range []string{"", "?fornecedor=00000001"} {
+		if corpo := pedir(t, h, "/api/v1/contratos"+caminho); corpo.Code != http.StatusOK || strings.Contains(corpo.Body.String(), `"empresa"`) {
+			t.Errorf("%q não devia trazer o nome da empresa (%d)", caminho, corpo.Code)
+		}
+	}
+}

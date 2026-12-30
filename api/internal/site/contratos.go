@@ -2,6 +2,7 @@ package site
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strings"
@@ -358,6 +359,11 @@ func (s *Store) Contratos(ctx context.Context, r Recorte, pagina int) (ListaCont
 		return ListaContratos{}, err
 	}
 	out := ListaContratos{Corte: corte, Pagina: pagina, PorPagina: contratosPorPagina, Itens: []Contrato{}}
+	if r.Fornecedor != "" {
+		if out.Empresa, err = s.NomeFornecedor(ctx, r.Fornecedor); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+			return out, err
+		}
+	}
 	if buscaBloqueada(r.Q) {
 		return out, nil
 	}

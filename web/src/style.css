@@ -241,6 +241,8 @@ main + .rodape { border-top: 1px solid var(--linha); }
 .filtros .botao { height: 48px; }
 .barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 8px 0; }
 .barra p { flex: 1 1 260px; }
+.ativos { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.ativos .botao { gap: 8px; max-width: 100%; padding: 6px 12px; text-align: left; overflow-wrap: anywhere; }
 .contagem { font-size: 18px; line-height: 1.4; }
 .observacao { padding: 12px 0 12px 16px; border-left: 3px solid var(--linha-forte); max-width: 74ch; margin-bottom: 16px; }
 .abas { display: flex; flex-wrap: wrap; gap: 0 24px; border-bottom: 1px solid var(--linha-forte); margin-bottom: 20px; }

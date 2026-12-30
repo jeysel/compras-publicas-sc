@@ -1,10 +1,10 @@
 import { pedir, umPorVez } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
-import { comSinal, contar, data, numero, reaisPorExtenso, reais } from "../formato.ts";
-import { foraDaSoma, MOTIVOS, nomeFornecedor, tabelaContratos, type Visao } from "../partes/contratos.ts";
+import { comSinal, contar, data, numero, raizCNPJ, reaisPorExtenso, reais } from "../formato.ts";
+import { foraDaSoma, MOTIVOS, nomeFornecedor, tabelaContratos, TIPOS, type Visao } from "../partes/contratos.ts";
 import { carregando, falha, limpar, vazio } from "../partes/estados.ts";
 import { paginar } from "../partes/paginas.ts";
-import type { Filtros, ListaContratos } from "../tipos.ts";
+import type { Contrato, Filtros, ListaContratos } from "../tipos.ts";
 import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
 
 const CHAVES = ["aba", "motivo", "prazo", "q", "ramo", "orgao", "ano", "forma", "tipo", "fornecedor", "ordenar", "pagina"] as const;
@@ -22,6 +22,39 @@ export function normalizarAba(valor: string | undefined): { aba: AbaAPI; abaVisi
   if (valor === "terminam-em-breve") return { aba: "terminam-em-breve", abaVisivel: "terminam-em-breve" };
   if (valor === "fora-da-soma") return { aba: "fora-da-soma", abaVisivel: "fora-da-soma" };
   return { aba: "todos", abaVisivel: "todos" };
+}
+
+export interface FiltroAtivo {
+  chave: string;
+  texto: string;
+}
+
+/** O que já se sabe dos nomes: as opções dos campos e as empresas que a API devolveu. */
+export interface Nomes {
+  filtros?: Pick<Filtros, "ramos" | "orgaos" | "formas"> | undefined;
+  empresas: ReadonlyMap<string, string>;
+}
+
+/** Um item por filtro que muda a lista. Nome que ainda não chegou espera, para a tela não mostrar um código. */
+export function filtrosAtivos(estado: Estado, nomes: Nomes): FiltroAtivo[] {
+  const opcao = (campo: "ramos" | "orgaos" | "formas") => (v: string): string | undefined =>
+    nomes.filtros && (nomes.filtros[campo]?.find((o) => o.valor === v)?.nome ?? v);
+  const igual = (v: string): string => v;
+  const filtros: [string, string, (v: string) => string | undefined][] = [
+    ["q", "Busca", igual],
+    ["motivo", "Motivo", (v) => MOTIVOS[v] ?? v],
+    ["ramo", "Ramo", opcao("ramos")],
+    ["orgao", "Órgão", opcao("orgaos")],
+    ["ano", "Ano", igual],
+    ["forma", "Forma", opcao("formas")],
+    ["tipo", "Tipo", (v) => TIPOS[v as Contrato["tipo"]] ?? v],
+    ["fornecedor", "Empresa", (v) => nomes.empresas.get(v)],
+  ];
+  return filtros.flatMap(([chave, rotulo, nome]) => {
+    const valor = estado[chave] ?? "";
+    const texto = valor === "" ? undefined : nome(valor);
+    return texto === undefined ? [] : [{ chave, texto: `${rotulo}: ${texto}` }];
+  });
 }
 
 const TEXTOS: Record<string, string> = {
@@ -105,6 +138,11 @@ export function iniciar(): void {
   const subPrazos = (["3", "6", "12"] as const).map((p) => achar<HTMLButtonElement>(`prazo-${p}`));
   const aviso = achar("estado");
   const tabela = achar("lista");
+  const ativos = achar("ativos");
+  const empresas = new Map<string, string>();
+  let opcoes: Nomes["filtros"];
+  let desenhados = "";
+  let relogio: number | undefined;
   const sinal = umPorVez();
   let estado = ler();
 
@@ -118,6 +156,27 @@ export function iniciar(): void {
   }
 
   const aba = (): AbaAPI => normalizarAba(estado.aba).aba;
+
+  /** Só redesenha quando muda, para o foco não se perder quando a lista chega. */
+  const desenharAtivos = (): void => {
+    const lista = filtrosAtivos(estado, { filtros: opcoes, empresas });
+    const agora = JSON.stringify(lista);
+    if (agora === desenhados) return;
+    desenhados = agora;
+    ativos.hidden = lista.length === 0;
+    ativos.replaceChildren(...lista.map((f, i) =>
+      h("button", { type: "button", class: "botao", "aria-label": `Remover filtro ${f.texto}`, click: () => remover(f.chave, i) },
+        f.texto, h("span", { "aria-hidden": "true" }, "×"))));
+  };
+
+  const remover = (chave: string, posicao: number): void => {
+    if (chave === "q") {
+      window.clearTimeout(relogio);
+      q.value = "";
+    }
+    ir({ [chave]: "" });
+    ((ativos.children[posicao] as HTMLElement | undefined) ?? achar("contagem")).focus();
+  };
 
   /** Põe o estado da URL nos campos; opção que não existe fica em branco. */
   const refletir = (): void => {
@@ -147,9 +206,10 @@ export function iniciar(): void {
     if (ata) ata.hidden = ata.disabled = atual !== "todos";
     for (const c of campos) c.value = estado[c.id] ?? "";
     if (document.activeElement !== q) q.value = estado.q ?? "";
-    const ativos = ["motivo", "q", "ramo", "orgao", "ano", "forma", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
-    achar("abrir-filtros").textContent = ativos === 0 ? "Filtros" : `Filtros (${ativos})`;
-    achar<HTMLButtonElement>("limpar").disabled = ativos === 0 && (estado.ordenar ?? "") === "";
+    desenharAtivos();
+    const quantos = ["motivo", "q", "ramo", "orgao", "ano", "forma", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
+    achar("abrir-filtros").textContent = quantos === 0 ? "Filtros" : `Filtros (${quantos})`;
+    achar<HTMLButtonElement>("limpar").disabled = quantos === 0 && (estado.ordenar ?? "") === "";
   };
 
   const abrir = async (): Promise<void> => {
@@ -157,10 +217,16 @@ export function iniciar(): void {
     if (tabela.childElementCount === 0) carregando(aviso, 8);
     tabela.classList.add("carregando");
     const busca = montarBusca(estado, PADRAO);
+    const empresa = estado.fornecedor ?? "";
+    const nomear = (nome: string | undefined): void => {
+      if (empresa !== "" && (nome || !empresas.has(empresa))) empresas.set(empresa, nome ? nome : raizCNPJ(empresa));
+      desenharAtivos();
+    };
     achar<HTMLAnchorElement>("csv").href = `/api/v1/contratos.csv${montarBusca({ ...estado, pagina: "" }, PADRAO)}`;
     try {
       const d = await pedir<ListaContratos>(`/api/v1/contratos${busca}`, sinal());
       limpar(aviso);
+      nomear(d.empresa);
       tabela.classList.remove("carregando");
       const visao: Visao = aba() === "todos" ? (estado.tipo === "ata" ? "atas" : "todos") : (aba() as Visao);
       trocar(achar("contagem"), ...contagem(d, visao, estado));
@@ -181,6 +247,7 @@ export function iniciar(): void {
       tabela.replaceChildren(tabelaContratos(legenda, d.itens, visao, { corte: d.corte }));
     } catch (e) {
       if (e instanceof DOMException) return;
+      nomear(undefined);
       tabela.replaceChildren();
       tabela.classList.remove("carregando");
       achar("contagem").textContent = "";
@@ -230,7 +297,6 @@ export function iniciar(): void {
     });
   });
   for (const c of campos) c.addEventListener("change", () => ir({ [c.id]: c.value }));
-  let relogio: number | undefined;
   q.addEventListener("input", () => {
     window.clearTimeout(relogio);
     relogio = window.setTimeout(() => ir({ q: q.value.trim() }, "replace"), 300);
@@ -261,9 +327,12 @@ export function iniciar(): void {
     por("orgao", f.orgaos);
     por("forma", f.formas ?? []);
     por("ano", f.anos.map((a) => ({ valor: String(a), nome: String(a) })));
+    opcoes = f;
     refletir();
   }).catch(() => {
     // sem as opções, a busca por texto e as abas continuam funcionando
+    opcoes = { ramos: [], orgaos: [], formas: [] };
+    desenharAtivos();
   });
   void abrir();
 }
