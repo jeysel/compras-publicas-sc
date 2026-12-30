@@ -4,7 +4,9 @@
 [ ] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
+
+Publicada em produção em 30/12/2026.
 
 ## Resumo
 Sete ajustes pequenos nas telas. Nenhuma página nova, nenhum item novo no menu, nenhuma biblioteca
@@ -21,7 +23,8 @@ e nenhum número diferente.
 
 ### 2. Mapa do dinheiro
 - Até 680px, o detalhe do bloco fica acima do mapa, com altura reservada e texto cortado em linhas
-  fixas. O link do contrato aparece sempre.
+  fixas. O valor vem antes do nome da empresa, para não ser cortado. O link do contrato aparece
+  sempre.
 - Com o mouse, passar mostra e clicar fixa. Clicar em outro bloco troca; clicar no mesmo ou apertar
   Esc solta. As setas do teclado continuam como antes.
 - Bloco sem texto também muda de aparência ao passar o mouse.
