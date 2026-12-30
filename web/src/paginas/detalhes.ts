@@ -196,7 +196,7 @@ export function contrato(): void {
     const absorveLeitura = recadastroAbsorveLeitura(d);
     const nota = conferencia ? EM_CONFERENCIA : undefined;
     trocar(corpo,
-      motivo(d) ? h("p", { class: "observacao" }, "Este registro não entra nas somas do site. ", motivo(d)) : null,
+      motivo(d) ? h("p", { class: "observacao aviso-fora" }, h("strong", {}, "Fora da soma."), " Este registro não entra nas somas do site. ", motivo(d)) : null,
       d.origem_valor_cadeia === "renovacao_periodo_novo" && d.origem_unidade
         ? h("p", { class: "observacao" },
           `Renovação cadastrada com o valor de todo o contrato. Contamos só o período novo, de ${data(d.inicio_periodo_novo ?? "")} a ${data(d.fim_periodo_novo ?? "")}. O portal publica ${exato(d.valor_original)} como valor original. Primeiro cadastro: `,

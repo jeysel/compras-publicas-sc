@@ -182,3 +182,24 @@ test("página do ano: os outros anos ficam só no topo", async () => {
   assert.equal(p.el("corpo").todos("nav").length, 0);
   assert.doesNotMatch(p.el("corpo").lido(), /Outros anos/);
 });
+
+const ficha = {
+  corte, numero: "2026CT000001", orgao: "Órgão X", orgao_slug: "orgao-x", fornecedor: "Empresa X", raiz_cnpj: "99999999", objeto: "objeto", objeto_completo: "objeto",
+  tipo: "contrato", ramo: "Ramo", ramo_slug: "ramo", ramo_origem: "texto", situacao: "Ativo", assinatura: "2026-02-01", inicio: "", fim: "", fim_atual: "", fim_na_assinatura: "",
+  valor_original: 100, valor_na_assinatura: 100, valor_atual: 100, diferenca: 0, valor_na_soma: null, limite_ata: null, origem_valor: "original", outros_registros: [],
+  link_oficial: "https://exemplo.test", detalhe_oficial: true, aviso_cadastro_tardio: "Este contrato entrou na base muito tempo depois da assinatura.",
+};
+const avisos = async (dados: unknown): Promise<Elemento[]> => {
+  const p = await rodar({ "/dados": dados }, async () => (await import("../src/paginas/detalhes.ts")).contrato());
+  assert.equal(p.el("estado").textContent, "");
+  return p.el("corpo").todos("p").filter((e) => e.attrs.get("class")?.includes("observacao"));
+};
+
+test("ficha fora da soma: só esse aviso se destaca e começa com Fora da soma", async () => {
+  const [fora, ...outros] = await avisos({ ...ficha, fora_das_somas: { codigo: "teste", texto: "Cadastro de teste na fonte" } });
+  assert.equal(fora!.attrs.get("class"), "observacao aviso-fora");
+  assert.equal(fora!.textContent, "Fora da soma. Este registro não entra nas somas do site. Cadastro de teste na fonte");
+  assert.equal(fora!.todos("strong")[0]!.textContent, "Fora da soma.");
+  assert.ok(outros.length > 0 && outros.every((e) => e.attrs.get("class") === "observacao"));
+  assert.ok((await avisos(ficha)).every((e) => e.attrs.get("class") === "observacao"));
+});
