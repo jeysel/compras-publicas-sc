@@ -1,13 +1,13 @@
 import { pedir, umPorVez } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, numero, raizCNPJ, reaisPorExtenso, reais } from "../formato.ts";
-import { foraDaSoma, MOTIVOS, nomeFornecedor, tabelaContratos, TIPOS, type Visao } from "../partes/contratos.ts";
+import { FAIXAS, foraDaSoma, MOTIVOS, nomeFornecedor, tabelaContratos, TIPOS, type Visao } from "../partes/contratos.ts";
 import { carregando, falha, limpar, vazio } from "../partes/estados.ts";
 import { paginar } from "../partes/paginas.ts";
 import type { Contrato, Filtros, ListaContratos } from "../tipos.ts";
 import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
 
-const CHAVES = ["aba", "motivo", "prazo", "q", "ramo", "orgao", "ano", "forma", "tipo", "fornecedor", "ordenar", "pagina"] as const;
+const CHAVES = ["aba", "motivo", "prazo", "q", "ramo", "orgao", "ano", "forma", "tipo", "faixa", "fornecedor", "ordenar", "pagina"] as const;
 const PADRAO: Estado = { aba: "todos" };
 const ABAS_API = ["todos", "aumentos", "reducoes", "terminam-em-breve", "fora-da-soma"] as const;
 const ABAS_VISIVEIS = ["todos", "mudancas", "terminam-em-breve", "fora-da-soma"] as const;
@@ -23,6 +23,10 @@ export function normalizarAba(valor: string | undefined): { aba: AbaAPI; abaVisi
   if (valor === "fora-da-soma") return { aba: "fora-da-soma", abaVisivel: "fora-da-soma" };
   return { aba: "todos", abaVisivel: "todos" };
 }
+
+/** A faixa compara o valor que entra na soma: sai em outra aba, nas atas e quando a chave não existe. */
+export const ajustarFaixa = (estado: Estado): Estado =>
+  normalizarAba(estado.aba).aba === "todos" && estado.tipo !== "ata" && FAIXAS[estado.faixa ?? ""] !== undefined ? estado : { ...estado, faixa: "" };
 
 export interface FiltroAtivo {
   chave: string;
@@ -48,6 +52,7 @@ export function filtrosAtivos(estado: Estado, nomes: Nomes): FiltroAtivo[] {
     ["ano", "Ano", igual],
     ["forma", "Forma", opcao("formas")],
     ["tipo", "Tipo", (v) => TIPOS[v as Contrato["tipo"]] ?? v],
+    ["faixa", "Faixa de valor", (v) => FAIXAS[v] ?? v],
     ["fornecedor", "Empresa", (v) => nomes.empresas.get(v)],
   ];
   return filtros.flatMap(([chave, rotulo, nome]) => {
@@ -129,7 +134,7 @@ function contagem(d: ListaContratos, visao: Visao, estado: Estado): Filho[] {
 
 export function iniciar(): void {
   const form = achar<HTMLFormElement>("filtros");
-  const campos = ["motivo", "ramo", "orgao", "ano", "forma", "tipo", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
+  const campos = ["motivo", "ramo", "orgao", "ano", "forma", "tipo", "faixa", "ordenar"].map((id) => achar<HTMLSelectElement>(id));
   const q = achar<HTMLInputElement>("q");
   const abas = ABAS_VISIVEIS.map((a) => achar<HTMLButtonElement>(`aba-${a}`));
   const escolhaMudanca = achar("escolha-mudanca");
@@ -152,7 +157,7 @@ export function iniciar(): void {
     // Motivo que não existe mais, em endereço guardado, abre a aba inteira.
     if (e.aba !== "fora-da-soma" || MOTIVOS[e.motivo ?? ""] === undefined) e.motivo = "";
     if (e.aba !== "terminam-em-breve" || (e.prazo !== "6" && e.prazo !== "12")) e.prazo = "";
-    return e;
+    return ajustarFaixa(e);
   }
 
   const aba = (): AbaAPI => normalizarAba(estado.aba).aba;
@@ -199,6 +204,7 @@ export function iniciar(): void {
     const texto = achar("texto-aba");
     achar("campo-motivo").hidden = atual !== "fora-da-soma";
     achar("campo-tipo").hidden = atual === "terminam-em-breve";
+    achar("campo-faixa").hidden = atual !== "todos" || estado.tipo === "ata";
     texto.hidden = TEXTOS[atual] === undefined;
     texto.textContent = TEXTOS[atual] ?? "";
     achar("ordenar").replaceChildren(...(ORDENS[atual] ?? []).map(([v, t]) => h("option", { value: v }, t)));
@@ -207,7 +213,7 @@ export function iniciar(): void {
     for (const c of campos) c.value = estado[c.id] ?? "";
     if (document.activeElement !== q) q.value = estado.q ?? "";
     desenharAtivos();
-    const quantos = ["motivo", "q", "ramo", "orgao", "ano", "forma", "tipo", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
+    const quantos = ["motivo", "q", "ramo", "orgao", "ano", "forma", "tipo", "faixa", "fornecedor"].filter((k) => (estado[k] ?? "") !== "").length;
     achar("abrir-filtros").textContent = quantos === 0 ? "Filtros" : `Filtros (${quantos})`;
     achar<HTMLButtonElement>("limpar").disabled = quantos === 0 && (estado.ordenar ?? "") === "";
   };
@@ -257,7 +263,7 @@ export function iniciar(): void {
   };
 
   const ir = (muda: Estado, modo: "push" | "replace" = "push"): void => {
-    estado = { ...estado, pagina: "", ...muda };
+    estado = ajustarFaixa({ ...estado, pagina: "", ...muda });
     gravarURL(montarBusca(estado, PADRAO), modo);
     void abrir();
   };
@@ -308,7 +314,7 @@ export function iniciar(): void {
   });
   achar("limpar").addEventListener("click", () => {
     q.value = "";
-    ir({ motivo: "", prazo: "", q: "", ramo: "", orgao: "", ano: "", forma: "", tipo: "", fornecedor: "", ordenar: "" });
+    ir({ motivo: "", prazo: "", q: "", ramo: "", orgao: "", ano: "", forma: "", tipo: "", faixa: "", fornecedor: "", ordenar: "" });
   });
   achar("abrir-filtros").addEventListener("click", (e) => {
     const aberto = form.classList.toggle("aberto");

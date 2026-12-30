@@ -12,6 +12,7 @@ export class Elemento {
   dataset: Record<string, string> = {};
   hidden = false;
   value = "";
+  id = "";
   clientWidth = 700;
   clientHeight = 400;
   scrollWidth = 0;
@@ -74,7 +75,7 @@ export interface Pagina {
 export async function rodar(respostas: Record<string, unknown>, abrir: () => Promise<void> | void, busca = ""): Promise<Pagina> {
   const porId = new Map<string, Elemento>();
   const el = (id: string): Elemento => {
-    if (!porId.has(id)) porId.set(id, new Elemento("div"));
+    if (!porId.has(id)) porId.set(id, Object.assign(new Elemento("div"), { id }));
     return porId.get(id)!;
   };
   const pedidos: string[] = [];

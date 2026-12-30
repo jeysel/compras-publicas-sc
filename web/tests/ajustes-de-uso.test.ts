@@ -1,7 +1,7 @@
 // Spec 066: filtros ativos, faixa de valor, mapa e avisos.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { filtrosAtivos } from "../src/paginas/contratos.ts";
+import { ajustarFaixa, filtrosAtivos } from "../src/paginas/contratos.ts";
 import { type Elemento, rodar, type Pagina } from "./apoio/dom-falso.ts";
 
 const corte = { ano: 2026, sigef: "2026-12-30", sicop: "2026-12-06", data: "2026-12-06", data_ano_anterior: "", texto: "" };
@@ -30,12 +30,12 @@ const ultimo = (p: Pagina): string => p.pedidos.at(-1) ?? "";
 test("cada filtro que muda a lista vira um item com o nome que a pessoa conhece", () => {
   const estado = {
     aba: "fora-da-soma", q: "uniforme escolar", motivo: "teste", ramo: "alimentacao", orgao: "saude", ano: "2026", forma: "pregao",
-    tipo: "autorizacao", fornecedor: "83665141", prazo: "6", ordenar: "maior", pagina: "2",
+    tipo: "autorizacao", fornecedor: "83665141", faixa: "de-1-a-10-milhoes", prazo: "6", ordenar: "maior", pagina: "2",
   };
   const empresas = new Map([["83665141", "Setep Construções S.A."]]);
-  assert.deepEqual(filtrosAtivos(estado, { filtros: opcoes, empresas }).map((f) => f.texto), [
+  assert.deepEqual(filtrosAtivos(estado, { filtros: opcoes, empresas }).map((f) => f.texto.replaceAll("\u00a0", " ")), [
     "Busca: uniforme escolar", "Motivo: Cadastros de teste", "Ramo: Alimentação", "Órgão: Secretaria da Saúde", "Ano: 2026",
-    "Forma: Pregão", "Tipo: Autorização de fornecimento", "Empresa: Setep Construções S.A.",
+    "Forma: Pregão", "Tipo: Autorização de fornecimento", "Faixa de valor: De R$ 1 milhão a R$ 10 milhões", "Empresa: Setep Construções S.A.",
   ]);
   assert.deepEqual(filtrosAtivos({ prazo: "6", ordenar: "maior", pagina: "2", aba: "todos" }, { filtros: opcoes, empresas }), []);
   assert.deepEqual(filtrosAtivos({ orgao: "saude", ano: "2026" }, { empresas }).map((f) => f.texto), ["Ano: 2026"], "o nome do órgão ainda não chegou");
@@ -126,4 +126,45 @@ test("mapa: Esc solta e as setas andam entre os blocos", async () => {
   assert.equal(ativo(), blocos[0]);
   blocos[0]!.disparar("focus");
   assert.equal(mostra(), "Empresa 0");
+});
+
+test("a faixa vale só na aba Todos, sem atas e com chave conhecida", () => {
+  const com = { aba: "todos", faixa: "ate-100-mil", ano: "2026" };
+  assert.equal(ajustarFaixa(com).faixa, "ate-100-mil");
+  assert.equal(ajustarFaixa({ ...com, tipo: "obra" }).faixa, "ate-100-mil");
+  for (const muda of [{ tipo: "ata" }, { faixa: "outra" }, ...["mudancas", "aumentos", "reducoes", "terminam-em-breve", "fora-da-soma"].map((aba) => ({ aba }))]) {
+    assert.equal(ajustarFaixa({ ...com, ...muda }).faixa, "", JSON.stringify(muda));
+  }
+});
+
+test("a faixa do endereço chega à API e ao CSV, e sai ao mudar de aba", async () => {
+  const p = await abrirLista("?ano=2026&faixa=ate-100-mil");
+  assert.equal(p.pedidos.find((u) => u.includes("faixa")), "/api/v1/contratos?ano=2026&faixa=ate-100-mil");
+  assert.equal((p.el("csv") as unknown as { href: string }).href, "/api/v1/contratos.csv?ano=2026&faixa=ate-100-mil");
+  assert.equal(p.el("faixa").value, "ate-100-mil");
+  p.el("aba-fora-da-soma").dataset.aba = "fora-da-soma";
+  p.el("aba-fora-da-soma").disparar("click");
+  assert.equal(ultimo(p), "/api/v1/contratos?aba=fora-da-soma&ano=2026");
+  assert.equal(p.el("campo-faixa").hidden, true);
+  await espera();
+});
+
+test("escolher atas tira a faixa; endereço guardado com aba e faixa também", async () => {
+  const p = await abrirLista("?faixa=ate-100-mil");
+  assert.equal(p.el("campo-faixa").hidden, false);
+  assert.equal(ultimo(p), "/api/v1/contratos?faixa=ate-100-mil");
+  p.el("tipo").value = "ata";
+  p.el("tipo").disparar("change");
+  assert.equal(ultimo(p), "/api/v1/contratos?tipo=ata");
+  await espera();
+  assert.equal(ultimo(await abrirLista("?aba=aumentos&faixa=ate-100-mil")).includes("faixa"), false);
+});
+
+test("mapa: as três faixas e as quatro linhas da tabela levam à lista", async () => {
+  const { onde, mapa } = await abrirMapa();
+  const enderecos = (e: Elemento): string[] => e.todos("a").map((a) => a.attrs.get("href") ?? "");
+  const de = (f: string): string => `/contratos?ano=2026&faixa=${f}`;
+  assert.deepEqual(enderecos(mapa), [de("de-1-a-10-milhoes"), de("de-100-mil-a-1-milhao"), de("ate-100-mil")]);
+  assert.deepEqual(enderecos(onde.todos("details")[0]!), [de("a-partir-de-10-milhoes"), de("de-1-a-10-milhoes"), de("de-100-mil-a-1-milhao"), de("ate-100-mil")]);
+  assert.match(mapa.todos("a")[2]!.attrs.get("aria-label") ?? "", /^40 de até R\$.100.mil .*Ver em lista$/);
 });

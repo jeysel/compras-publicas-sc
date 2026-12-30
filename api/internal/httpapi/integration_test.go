@@ -9,6 +9,7 @@ import (
 	"encoding/xml"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -1477,5 +1478,79 @@ values ('99999999', '99999999', 'EMPRESA X LTDA', 1, 1, 1, 1)`)
 		if corpo := pedir(t, h, "/api/v1/contratos"+caminho); corpo.Code != http.StatusOK || strings.Contains(corpo.Body.String(), `"empresa"`) {
 			t.Errorf("%q não devia trazer o nome da empresa (%d)", caminho, corpo.Code)
 		}
+	}
+}
+
+func TestIntegrationFaixaDeValor(t *testing.T) {
+	const faixas = "ate-100-mil,de-100-mil-a-1-milhao,de-1-a-10-milhoes,a-partir-de-10-milhoes"
+	h, _ := servidor(t,
+		contratoTeste("X-1", "vl_original", "100000"), contratoTeste("X-2", "vl_original", "100000.01"),
+		contratoTeste("X-3", "vl_original", "999999.99"), contratoTeste("X-4", "vl_original", "1000000"),
+		contratoTeste("X-5", "vl_original", "9999999.99"), contratoTeste("X-6", "vl_original", "10000000"),
+		// Conta outro valor: vale o que entra na soma, e não o publicado.
+		contratoTeste("X-7", "vl_original, vl_conta, origem_valor", "50000000, 300000, 'empenhado'"),
+		// Fora da soma, depois do corte e ata: nenhum entra em faixa.
+		contratoTeste("X-F", "vl_original, motivo_fora", "500, 'teste'"), `update marts.mart_contrato set fl_conta_no_total = false where cod_unidade_gestora = 'X1' and nu_contrato = 'X-F'`,
+		contratoTeste("X-D", "vl_original", "500"), `update marts.mart_contrato set fl_depois_do_corte = true where cod_unidade_gestora = 'X1' and nu_contrato = 'X-D'`,
+		contratoTeste("X-T", "vl_limite_ata", "500"), `update marts.mart_contrato set tipo_instrumento = 'ata', fl_conta_no_total = false where cod_unidade_gestora = 'X1' and nu_contrato = 'X-T'`)
+	quero := map[string][]string{
+		"ate-100-mil": {"X-1"}, "de-100-mil-a-1-milhao": {"X-2", "X-3", "X-7"}, "de-1-a-10-milhoes": {"X-4", "X-5"}, "a-partir-de-10-milhoes": {"X-6"},
+	}
+	const lista = "/api/v1/contratos?orgao=orgao-x&faixa="
+	for _, f := range strings.Split(faixas, ",") {
+		v := ler[listaContratos](t, h, lista+f)
+		veio := v.numeros()
+		slices.Sort(veio)
+		iguais(t, f, veio, quero[f])
+		if v.Total.Contratos != v.Total.Registros {
+			t.Errorf("%s traz registro fora da soma: %+v", f, v.Total)
+		}
+		linhas := strings.Split(strings.TrimSpace(pedir(t, h, strings.Replace(lista, "contratos?", "contratos.csv?", 1)+f).Body.String()), "\r\n")[1:]
+		var csv []string
+		for _, l := range linhas {
+			csv = append(csv, strings.SplitN(l, ";", 2)[0])
+		}
+		slices.Sort(csv)
+		iguais(t, f+" no CSV", csv, quero[f])
+	}
+	for filtro, quantos := range map[string]int{
+		"&ano=2024": 3, "&ano=2023": 0, "&q=x-3": 1, "&tipo=contrato&fornecedor=99999999&ramo=ramo-x": 3, "&tipo=obra": 0,
+	} {
+		if v := ler[listaContratos](t, h, lista+"de-100-mil-a-1-milhao"+filtro); v.Total.Registros != quantos {
+			t.Errorf("faixa com %s = %d registros, quero %d", filtro, v.Total.Registros, quantos)
+		}
+	}
+	// Fora da aba "Todos" e nas atas a faixa não vale.
+	for _, outro := range []string{"&aba=fora-da-soma", "&tipo=ata", "&aba=aumentos"} {
+		sem, com := ler[listaContratos](t, h, "/api/v1/contratos?orgao=orgao-x"+outro), ler[listaContratos](t, h, lista+"a-partir-de-10-milhoes"+outro)
+		iguais(t, "faixa ignorada em "+outro, com.numeros(), sem.numeros())
+	}
+	if rec := pedir(t, h, "/api/v1/contratos?faixa=outra"); rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("faixa inexistente = %d, quero 422", rec.Code)
+	}
+}
+
+// Sobre os dados que o dbt montou, cada faixa da lista bate com a da página inicial.
+func TestIntegrationFaixasIguaisAsDaPaginaInicial(t *testing.T) {
+	h, _ := servidor(t)
+	home := ler[struct {
+		Corte  struct{ Ano int }
+		Total  struct{ Contratos int }
+		Faixas []struct {
+			Chave     string
+			Contratos int
+			Valor     float64
+		}
+	}](t, h, "/api/v1/home/resumo")
+	soma := 0
+	for _, f := range home.Faixas {
+		v := ler[listaContratos](t, h, fmt.Sprintf("/api/v1/contratos?ano=%d&faixa=%s", home.Corte.Ano, f.Chave)).Total
+		if v.Contratos != f.Contratos || v.Registros != f.Contratos || math.Abs(v.Valor-f.Valor) > 0.005 {
+			t.Errorf("%s: a lista tem %d contratos e %.2f; a página inicial, %d e %.2f", f.Chave, v.Contratos, v.Valor, f.Contratos, f.Valor)
+		}
+		soma += v.Contratos
+	}
+	if len(home.Faixas) != 4 || soma != home.Total.Contratos || soma == 0 {
+		t.Errorf("%d faixas somam %d contratos, quero 4 e %d", len(home.Faixas), soma, home.Total.Contratos)
 	}
 }

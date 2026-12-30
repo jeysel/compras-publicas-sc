@@ -1970,6 +1970,8 @@ export interface operations {
                 forma?: string;
                 /** @description Janela em meses (3, 6 ou 12) na aba terminam-em-breve; padrão 3 */
                 prazo?: number;
+                /** @description Faixa do valor que conta, como na página inicial. Traz só o que entra na soma e só vale na aba todos, sem atas */
+                faixa?: "ate-100-mil" | "de-100-mil-a-1-milhao" | "de-1-a-10-milhoes" | "a-partir-de-10-milhoes";
                 pagina?: number;
             };
             header?: never;
@@ -2064,6 +2066,8 @@ export interface operations {
                 forma?: string;
                 /** @description Janela em meses (3, 6 ou 12) na aba terminam-em-breve; padrão 3 */
                 prazo?: number;
+                /** @description Faixa do valor que conta, como na página inicial. Traz só o que entra na soma e só vale na aba todos, sem atas */
+                faixa?: "ate-100-mil" | "de-100-mil-a-1-milhao" | "de-1-a-10-milhoes" | "a-partir-de-10-milhoes";
             };
             header?: never;
             path?: never;

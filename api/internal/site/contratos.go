@@ -56,6 +56,15 @@ var ordens = map[string]string{
 	"relevante":       "c.fl_conta_no_total desc, c.dt_assinatura desc, c.cod_unidade_gestora, c.nu_contrato",
 }
 
+// limitesDaFaixa são os de mart_home, sobre o valor que conta: 100 mil exatos
+// ficam na primeira faixa, e 10 milhões exatos, na última.
+var limitesDaFaixa = map[string]string{
+	"ate-100-mil":            "c.vl_conta <= 100000",
+	"de-100-mil-a-1-milhao":  "c.vl_conta > 100000 and c.vl_conta < 1000000",
+	"de-1-a-10-milhoes":      "c.vl_conta >= 1000000 and c.vl_conta < 10000000",
+	"a-partir-de-10-milhoes": "c.vl_conta >= 10000000",
+}
+
 // Recorte são os filtros da lista de contratos e do CSV.
 type Recorte struct {
 	Q          string `query:"q" maxLength:"100" doc:"Trechos do número, do fornecedor ou do objeto; todos precisam aparecer"`
@@ -69,6 +78,7 @@ type Recorte struct {
 	Ordenar    string `query:"ordenar" enum:"recentes,antigos,maior,menor,aumento,reducao,fim"`
 	Forma      string `query:"forma" maxLength:"40" doc:"Slug da forma de contratação"`
 	Prazo      int    `query:"prazo" minimum:"0" maximum:"12" doc:"Janela em meses (3, 6 ou 12) na aba terminam-em-breve; padrão 3"`
+	Faixa      string `query:"faixa" enum:"ate-100-mil,de-100-mil-a-1-milhao,de-1-a-10-milhoes,a-partir-de-10-milhoes" doc:"Faixa do valor que conta, como na página inicial. Traz só o que entra na soma e só vale na aba todos, sem atas"`
 }
 
 func (r Recorte) prazoMeses() int {
@@ -81,7 +91,7 @@ func (r Recorte) prazoMeses() int {
 }
 
 func (r Recorte) semFiltro() bool {
-	return r.Q == "" && r.Ramo == "" && r.Orgao == "" && r.Fornecedor == "" && r.Ano == 0 && r.Tipo == "" && r.Motivo == "" && r.Forma == "" && r.Prazo == 0
+	return r.Q == "" && r.Ramo == "" && r.Orgao == "" && r.Fornecedor == "" && r.Ano == 0 && r.Tipo == "" && r.Motivo == "" && r.Forma == "" && r.Prazo == 0 && r.Faixa == ""
 }
 
 func (r Recorte) ordem() string {
@@ -135,6 +145,10 @@ func (r Recorte) onde() (string, []any) {
 		cond = append(cond, foraDaSoma)
 		if r.Motivo != "" && r.Motivo != motivoExtinto {
 			add("c.motivo_fora = $%d", r.Motivo)
+		}
+	default:
+		if limites, ok := limitesDaFaixa[r.Faixa]; ok && r.Tipo != "ata" {
+			cond = append(cond, naSoma, limites)
 		}
 	}
 	if r.Forma != "" {

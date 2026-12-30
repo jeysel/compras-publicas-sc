@@ -4,6 +4,7 @@ import { comPeriodo, tituloMapa } from "../frases.ts";
 import { montarMapa } from "../mapa.ts";
 import type { Bloco, Home } from "../tipos.ts";
 import { legenda } from "./anual.ts";
+import { FAIXAS as NOMES_DAS_FAIXAS } from "./contratos.ts";
 import { dadosEmTabela, quadro } from "./tabela.ts";
 
 const FAIXAS = [
@@ -75,10 +76,17 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
     marcar();
   });
 
-  const tiras = faixas.map((f, i) =>
-    h("div", { class: `mapa-faixa${i === 0 ? " maior" : ""}` },
-      h("strong", {}, i === 0 ? `${contar(f.contratos, "contrato", "contratos")} ${f.texto}` : `${numero(f.contratos)} ${f.texto}`),
-      h("span", {}, reaisPorExtenso(f.valor))));
+  const naLista = (faixa: string): string => `/contratos?ano=${home.corte.ano}&faixa=${faixa}`;
+  // O texto some quando não cabe; o nome acessível fica.
+  const tiras = faixas.map((f, i) => {
+    const quantos = i === 0 ? `${contar(f.contratos, "contrato", "contratos")} ${f.texto}` : `${numero(f.contratos)} ${f.texto}`;
+    return h("a", { href: naLista(f.chave), class: `mapa-faixa${i === 0 ? " maior" : ""}`, "aria-label": `${quantos} ${reaisPorExtenso(f.valor)}. Ver em lista` },
+      h("strong", {}, quantos),
+      h("span", {}, reaisPorExtenso(f.valor)));
+  });
+  tiras.forEach((el, i) => {
+    el.hidden = faixas[i]!.contratos === 0;
+  });
 
   const mapa = h("div", {
     class: "mapa", role: "group", "aria-label": "Contratos de R$ 10 milhões ou mais, do maior para o menor. Use as setas para andar.",
@@ -116,7 +124,7 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
     dadosEmTabela(quadro(`${comPeriodo(`Contratos de ${home.corte.ano} por faixa de valor`, home.corte)}.`,
       ["Faixa", "Contratos", "Valor na assinatura", "Parte do valor"],
       [...home.faixas].reverse().map((f) => [
-        f.chave === "a-partir-de-10-milhoes" ? "R$ 10 milhões ou mais" : (FAIXAS.find((x) => x.chave === f.chave)?.texto.replace("de até", "Até").replace(/^de /, "De ") ?? f.chave),
+        link(naLista(f.chave), NOMES_DAS_FAIXAS[f.chave] ?? f.chave),
         numero(f.contratos), reais(f.valor), porcento(f.valor, home.total.valor)]))));
   // No celular o detalhe vem antes do mapa, também para o teclado e o leitor de tela.
   const posicionar = (): void => (emPe.matches ? mapa.before(detalhe) : mapa.after(detalhe));
