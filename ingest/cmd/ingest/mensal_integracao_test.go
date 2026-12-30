@@ -564,3 +564,19 @@ func TestAplicarNaoReaproveitaExecucaoDeOutroDestino(t *testing.T) {
 		t.Fatal("algo foi gravado apesar da recusa")
 	}
 }
+
+func TestSituacaoAnotadaEhADoContrato(t *testing.T) {
+	c := novoCenario(t)
+	conn := c.conectar(c.local, bancoCopia)
+	defer conn.Close(context.Background())
+	var ug, gestao, contrato, esperada string
+	if err := conn.QueryRow(context.Background(), `SELECT cod_unidade_gestora, cod_gestao, nu_contrato, ds_situacao
+		FROM staging.stg_contratos WHERE cod_gestao IS NOT NULL AND ds_situacao IS NOT NULL LIMIT 1`).
+		Scan(&ug, &gestao, &contrato, &esperada); err != nil {
+		t.Fatal(err)
+	}
+	s, err := situacaoPublicada(context.Background(), conn, ug, gestao, contrato)
+	if err != nil || s == nil || *s != esperada {
+		t.Fatalf("situação = %v, erro = %v; esperava %q", s, err, esperada)
+	}
+}

@@ -110,7 +110,7 @@ jobs:
           # então o dbt não esperaria a recarga terminar.
           dbt build --exclude-resource-type seed
 
-      - name: Original trocado pela fonte não reprova os testes (spec 057, R29)
+      - name: Original trocado pela fonte e conferência aceita (spec 057, R29 e R33)
         run: dbt/scripts/testa_original_mantido.sh
 
       - name: Trava do seed (sem a variável, raw.contratos não é tocada)

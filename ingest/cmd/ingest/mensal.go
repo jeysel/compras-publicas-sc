@@ -600,6 +600,10 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 				dtA := fc.DtAssinatura
 				conf.DtAssinaturaConferida = &dtA
 			}
+			// Sem a situação anotada, uma mudança futura dela passaria sem aviso.
+			if conf.DsSituacaoConferida, err = situacaoPublicada(ctx, connCopia, fc.CodUG, fc.CodGestao, fc.NuContrato); err != nil {
+				fmt.Fprintf(stderr, "AVISO: não li a situação do contrato na cópia: %v\n", err)
+			}
 			if err := pgCopia.RegistrarConferenciaAceita(ctx, conf); err != nil {
 				fmt.Fprintf(stderr, "AVISO: erro ao gravar conferência de ficha na cópia: %v\n", err)
 			} else {
@@ -1663,6 +1667,16 @@ func contratoNaSoma(ctx context.Context, conn *pgx.Conn, ug, num string) bool {
 		WHERE cod_unidade_gestora = $1 AND nu_contrato = $2
 	`, ug, num).Scan(&ok)
 	return ok
+}
+
+// situacaoPublicada lê a situação como o dbt a compara depois, com o mesmo tratamento.
+func situacaoPublicada(ctx context.Context, conn *pgx.Conn, ug, gestao, contrato string) (*string, error) {
+	var sit *string
+	err := conn.QueryRow(ctx, `
+		SELECT ds_situacao FROM staging.stg_contratos
+		WHERE cod_unidade_gestora = $1 AND cod_gestao = $2 AND nu_contrato = $3
+		ORDER BY ds_situacao LIMIT 1`, ug, gestao, contrato).Scan(&sit)
+	return sit, err
 }
 
 type fichaFechadaCandidata struct {
