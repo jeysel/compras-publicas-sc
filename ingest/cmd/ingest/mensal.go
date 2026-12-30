@@ -318,7 +318,10 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		fmt.Fprintln(stdout, "[4/7] Leitura de fichas no portal: não solicitada ou sem originais trocados.")
 	}
 	if fichasDirFinal != "" && len(dryRes.Preview.OriginaisTrocados) > 0 {
-		notasFicha, fichasFechadas = resumirFichasOriginais(fichasDirFinal, dryRes.Preview.OriginaisTrocados)
+		if notasFicha, fichasFechadas, err = resumirFichasOriginais(fichasDirFinal, dryRes.Preview.OriginaisTrocados); err != nil {
+			fmt.Fprintf(stderr, "ERRO: %v\n", err)
+			return "", 1
+		}
 	}
 
 	classDirFinal := strings.TrimSpace(*classificacaoDir)
@@ -1673,12 +1676,12 @@ type fichaFechadaCandidata struct {
 	Nota         string
 }
 
-func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) (map[string]string, map[string]fichaFechadaCandidata) {
+func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) (map[string]string, map[string]fichaFechadaCandidata, error) {
 	out := map[string]string{}
 	fechadas := map[string]fichaFechadaCandidata{}
 	entries, err := os.ReadDir(fichasDir)
 	if err != nil {
-		return out, fechadas
+		return nil, nil, fmt.Errorf("pasta de fichas: %w", err)
 	}
 	porChave := map[string]fichas.Ficha{}
 	for _, e := range entries {
@@ -1687,7 +1690,7 @@ func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) (
 		}
 		lista, err := fichas.LerArquivo(filepath.Join(fichasDir, e.Name()))
 		if err != nil {
-			continue
+			return nil, nil, fmt.Errorf("ficha guardada não pôde ser lida: %w", err)
 		}
 		for _, f := range lista {
 			k := f.UnidadeGestora + "|" + f.Gestao + "|" + f.Numero
@@ -1747,7 +1750,7 @@ func resumirFichasOriginais(fichasDir string, trocados []sink.OriginalTrocado) (
 			out[k] = fmt.Sprintf("%d alterações; atual=%.2f, fechado=%.2f (conferir: %s)", len(f.Alteracoes), float64(f.Atual)/100.0, fechado, calc.Motivo)
 		}
 	}
-	return out, fechadas
+	return out, fechadas, nil
 }
 
 func carregarDocumentosNoBanco(ctx context.Context, pg *sink.PostgresSink, manifestoPath string, logger *slog.Logger) (string, error) {
