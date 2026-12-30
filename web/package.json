@@ -11,7 +11,7 @@
     "generate-types": "npm exec --yes --package=openapi-typescript@7 --package=typescript@5 -- openapi-typescript ${API:-http://localhost:8000}/openapi.json -o src/api-types.ts"
   },
   "devDependencies": {
-    "typescript": "~7.0.2",
+    "typescript": "~7.1.2",
     "vite": "^8.4.6"
   },
   "dependencies": {
