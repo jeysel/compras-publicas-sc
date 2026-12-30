@@ -36,7 +36,7 @@ flowchart LR
 
 | Camada | Tecnologia | Responsabilidade |
 |---|---|---|
-| **Ingestão** | Go 1.26 (`ingest/`, `pgx.CopyFrom`) + Bash/dbt | CLI estático (`process`, `upsert` e `gen-seed`) com validação tolerante de schema, reparo de aspas fora de RFC 4180, quarentena cumulativa e upsert transacional |
+| **Ingestão** | Go 1.26 (`ingest/`, `pgx.CopyFrom`) + Bash/dbt | CLI estático com validação tolerante de schema, reparo de aspas fora de RFC 4180 e upsert transacional. A atualização dos dados usa `preparar`, `aplicar` e `desfazer` ([como funciona](#como-atualizar-os-dados)); `upsert` e `gen-seed` servem ao ambiente local |
 | **Warehouse** | PostgreSQL 16 (prod/CI) · 17 (dev local) | Schemas isolados (`raw`, `staging`, `intermediate`, `marts`, `control`) com índices nos marts |
 | **Transformação & Qualidade** | dbt-core 1.12 (`dbt-postgres` 1.11) + `sqlfluff` | Modelagem em camadas, macros reutilizáveis (`normalizar_modalidade`, `classificar_ramo_atividade`), `vars` de outliers e testes genéricos/singulares |
 | **Serving & Frontend** | Go 1.26 (`chi` + `Huma v2` + `pgx/v5` + `sqlc` + `html/template`) + Vite/TS | Binário único em imagem `distroless/static` ([medições](#medições-da-migração-para-go)) com `embed.FS`, quatro páginas de dados, OpenAPI 3.1 automático, CSV em transmissão linha a linha e cache TTL com consultas agrupadas |
@@ -141,7 +141,7 @@ compras-publicas-sc/
 │   ├── seeds/               # Destino do seed fictício (gerado por `ingest gen-seed`, não versionado)
 │   ├── tests/               # Asserts SQL (invariantes de negócio e cobertura)
 │   └── scripts/             # Teste da trava do seed
-├── ingest/                  # CLI Go 1.26 estático (upsert via pgx.CopyFrom · gen-seed)
+├── ingest/                  # CLI Go 1.26 estático (preparar · aplicar · desfazer · upsert · gen-seed)
 ├── api/                     # Serving API Go 1.26 (chi + Huma v2 + sqlc + html/template + embed.FS)
 ├── web/                     # Frontend Vite + TypeScript (embutido em api/webembed/static)
 ├── deploy/k8s/              # Deployment/Service/NetworkPolicy + overlays staging/production
@@ -187,13 +187,19 @@ docker compose --profile api up api -d --build
 
 `dbt seed` e `dbt build` recarregam `raw.contratos` com os dados fictícios. Por isso só rodam com `PERMITE_SEED_CONTRATOS=1`, já definida no compose e no CI. Em base com dados reais, use `dbt run` e `dbt test`.
 
-Para trabalhar com dados reais, exporte o CSV do [Portal da Transparência](https://transparencia.sc.gov.br/contratos) e carregue com `ingest upsert` ([spec 039](docs/specs/039-estrategia-atualizacao-dados-portal/spec.md)).
+Para trabalhar com dados reais **no ambiente local**, exporte o CSV do [Portal da Transparência](https://transparencia.sc.gov.br/contratos) e carregue com `ingest upsert` ([spec 039](docs/specs/039-estrategia-atualizacao-dados-portal/spec.md)). Para atualizar um site publicado, não use o `upsert`: siga [Como atualizar os dados](#como-atualizar-os-dados).
 
 ### Testes Automatizados (Docker-first)
 ```bash
 # Testes unitários e de integração do CLI de ingestão em Go (sem instalar Go no host)
 docker compose --profile ingest-dev run --rm ingest-dev go test -v -race ./...
-docker compose --profile ingest-dev run --rm ingest-dev go test -v -race -tags=integration ./internal/sink/...
+docker compose --profile ingest-dev run --rm ingest-dev go test -v -race -p 1 -tags=integration ./internal/sink ./internal/mensal
+
+# Testes do comando de atualização: rodam fora do contêiner, com Go, pg_dump e pg_restore 17 ou mais novos,
+# a base fictícia do passo 5 e um segundo Postgres, que faz o papel do destino
+docker run -d --name cp-teste-destino -p 127.0.0.1:5434:5432 -e POSTGRES_USER=cp_user -e POSTGRES_PASSWORD=cp_pass postgres:17
+(cd ingest && TESTE_DESTINO_PORT=5434 go test -v -race -tags=integration ./cmd/ingest)
+docker rm -f -v cp-teste-destino
 
 # Testes unitários e de integração da API em Go (requer Postgres populado via dbt seed/build)
 docker compose --profile api-dev run --rm api-dev go test -v -race -tags=integration ./...
@@ -215,6 +221,114 @@ docker compose run --rm -p 8080:8080 dbt docs serve --host 0.0.0.0 --port 8080
 
 docker compose up pgadmin -d   # http://localhost:8080
 ```
+
+---
+
+## Como atualizar os dados
+
+Este é um resumo. O detalhe de cada opção está no [guia da atualização mensal](docs/guia-atualizacao-mensal.md).
+
+### De onde vêm os dados e quando mudam
+
+O portal do Estado atualiza os contratos de madrugada. Este projeto não copia isso sozinho: a atualização é manual, e uma pessoa lê o resumo do que mudou antes de publicar.
+
+### O caminho da carga
+
+```mermaid
+flowchart TD
+    A["Baixar e validar o arquivo"] --> B["Gravar em uma cópia local"]
+    B --> C["dbt e testes na cópia"]
+    C --> D["Resumo do que muda"]
+    D --> E{"Aprovado?"}
+    E -->|"não"| F["Nada é gravado"]
+    E -->|"sim"| G["Backup testado"]
+    G --> H["Gravar no destino"]
+    H --> I["dbt em esquemas novos"]
+    I --> J["Conferir os totais com o resumo"]
+    J --> K["Trocar os esquemas"]
+    K --> L["Conferir o site"]
+```
+
+### Antes de começar
+
+- **Postgres local** com um usuário que possa criar bancos, na mesma versão principal do destino.
+- **`pg_dump` e `pg_restore`** dessa versão ou de uma mais nova.
+- **dbt na mesma versão do destino**, com o mesmo código de `dbt/`. Se forem diferentes, os totais não batem e a carga para.
+- **Go 1.26**, para compilar o `ingest`. A pasta `$(go env GOPATH)/bin` precisa estar no `PATH`.
+- **Uma pasta fora do repositório**, com permissão `0700`, para os arquivos de cada execução.
+- **Duas conexões:** `LOCAL_POSTGRES_*` é o Postgres da sua máquina; `POSTGRES_*` é o destino. O comando recusa se as duas chegarem ao mesmo servidor.
+
+Na raiz do repositório, troque o que está entre `<` e `>`:
+
+```bash
+(cd ingest && go install ./cmd/ingest)
+(cd dbt && dbt deps)
+
+export LOCAL_POSTGRES_HOST=localhost LOCAL_POSTGRES_PORT=5432
+export LOCAL_POSTGRES_USER='<usuario_local>' LOCAL_POSTGRES_PASSWORD='<senha_local>'
+
+export POSTGRES_HOST='<servidor>' POSTGRES_PORT=5432 POSTGRES_DB='<banco>'
+export POSTGRES_USER='<usuario>' POSTGRES_PASSWORD='<senha>'
+
+export PORTAL_API_BASE='<url_da_api_do_portal>'
+export ATUALIZACAO_RAIZ='<pasta>'
+install -d -m 700 "$ATUALIZACAO_RAIZ"
+
+# O ingest informa o banco e a ação (run ou test) de cada passo
+export DBT_PROFILES_DIR="$PWD/dbt"
+export ATUALIZACAO_DBT_CMD="cd '$PWD/dbt' && dbt \"\$DBT_ACAO\""
+```
+
+### Passo a passo
+
+**1. Faça o backup do destino e restaure em duas cópias locais.** Uma é a origem, só lida. A outra é a de trabalho. Faça cópias novas a cada tentativa.
+
+```bash
+PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h "$POSTGRES_HOST" -p "$POSTGRES_PORT" -U "$POSTGRES_USER" \
+  -d "$POSTGRES_DB" -Fc -f "$ATUALIZACAO_RAIZ/base.dump"
+
+(
+  export PGHOST="$LOCAL_POSTGRES_HOST" PGPORT="$LOCAL_POSTGRES_PORT"
+  export PGUSER="$LOCAL_POSTGRES_USER" PGPASSWORD="$LOCAL_POSTGRES_PASSWORD"
+  createdb '<copia_origem>'
+  pg_restore --no-owner --no-privileges -d '<copia_origem>' "$ATUALIZACAO_RAIZ/base.dump"
+  createdb -T '<copia_origem>' '<copia_trabalho>'
+)
+```
+
+Com `pg_restore` 17 ou mais novo e servidor 16, aparece um erro sobre `transaction_timeout`. Ele não afeta os dados. Qualquer outro erro precisa ser resolvido antes de seguir.
+
+**2. Prepare a atualização.** Baixa e valida o arquivo, grava na cópia de trabalho, roda o dbt e os testes e monta o resumo. Não grava no destino.
+
+```bash
+ingest preparar --origem-db '<copia_origem>' --copia-db '<copia_trabalho>' --classificar --ler-fichas
+```
+
+**3. Leia o resumo.** Na pasta `AAAA-MM-DD`, dentro de `ATUALIZACAO_RAIZ`, leia o `resumo.txt` inteiro e os arquivos `detalhes-*.csv`.
+
+**4. Aplique.** O comando mostra o resumo de novo e só segue com `sim`. `<papel_da_api>` é o usuário só de leitura do site, e `<url>` é o endereço do site.
+
+```bash
+ingest aplicar --pasta "$ATUALIZACAO_RAIZ/AAAA-MM-DD" --producao --papel-leitura '<papel_da_api>' --site-url '<url>'
+```
+
+**5. Confira o site.** O comando já compara os totais e as datas, e espera até 12 minutos pelos números novos. Depois, abra algumas páginas e veja se está tudo certo.
+
+### Se algo der errado
+
+- **Falha antes da troca:** o comando volta tudo sozinho, e o site continua com os dados antigos.
+- **Só a conferência do site divergiu:** a atualização já está aplicada. Espere um pouco e repita o mesmo `ingest aplicar`; ele só confere o site.
+- **É preciso voltar atrás:** `ingest desfazer` volta a última atualização inteira, também só com `sim`.
+
+```bash
+ingest desfazer --producao --papel-leitura '<papel_da_api>' --acervo "$ATUALIZACAO_RAIZ/acervo"
+```
+
+### Quando não rodar
+
+- Com outra carga em andamento.
+- Se o portal recusar o pedido. O comando para na hora; não tente de novo no mesmo dia.
+- Entre 20 de dezembro e o fim de janeiro, carregue só os contratos, sem empenhos e pagamentos: a contabilidade do Estado está em encerramento. Nesse período, o comando pede confirmação.
 
 ---
 
