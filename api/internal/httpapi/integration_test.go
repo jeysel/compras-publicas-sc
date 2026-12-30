@@ -805,7 +805,7 @@ select 'X1', 'X-' || n, 'x-' || n, 'Órgão X', 'orgao-x', '=SOMA(A1)', false, '
 	if !strings.Contains(linhas[1], "10,50") || !strings.Contains(linhas[1], `"objeto; com ""aspas"""`) || strings.Contains(linhas[1], ";=SOMA") {
 		t.Errorf("linha do CSV = %s", linhas[1])
 	}
-	if nome := rec.Header().Get("Content-Disposition"); !regexp.MustCompile(`corte-\d{4}-\d{2}-\d{2}`).MatchString(nome) || !strings.Contains(nome, "portal-transparencia-sc") {
+	if nome := rec.Header().Get("Content-Disposition"); !regexp.MustCompile(`_(dados-ate-\d{4}-\d{2}-\d{2}|bens-ate-\d{4}-\d{2}-\d{2}_obras-ate-\d{4}-\d{2}-\d{2})\.csv`).MatchString(nome) || !strings.Contains(nome, "portal-transparencia-sc") {
 		t.Errorf("nome do arquivo = %s", nome)
 	}
 }
@@ -879,6 +879,7 @@ func TestIntegrationViradaDeAnoCenariosABMarcoAbril(t *testing.T) {
 			`update marts.mart_contrato set dt_assinatura='2026-01-15', ano_assinatura=2026 where nu_contrato='2026-JAN'`,
 			`update marts.mart_contrato set dt_assinatura='2026-06-15', ano_assinatura=2026 where nu_contrato='2026-JUN'`,
 			`update marts.mart_contrato set dt_assinatura='2027-01-20', ano_assinatura=2027 where nu_contrato='2027-JAN'`,
+			`update marts.mart_contrato set slug_ramo = (select min(slug_ramo) from marts.mart_ramo)`,
 			`insert into marts.mart_ano (ano, tipo_instrumento, qt_contratos, vl_original, qt_mesmo_periodo, vl_original_mesmo_periodo, fl_incompleto) values
 			 (2026, 'contrato', 2, 600, 2, 600, true),
 			 (2027, 'contrato', 1, 120, 1, 120, true)`,
@@ -894,6 +895,19 @@ func TestIntegrationViradaDeAnoCenariosABMarcoAbril(t *testing.T) {
 		}](t, hB, "/api/v1/anos/2027/resumo")
 		if ano2027.Comparacao == nil || ano2027.Comparacao.Total != 120 || ano2027.Comparacao.TotalAnterior != 100 {
 			t.Fatalf("cenário B /anos/2027 comparou errado (esperava 120 vs 100 de jan/2026): %+v", ano2027.Comparacao)
+		}
+		ramos := ler[struct {
+			Itens []struct {
+				Slug     string  `json:"slug"`
+				Anterior float64 `json:"valor_anterior"`
+			} `json:"itens"`
+		}](t, hB, "/api/v1/ramos/lista?ano=2027")
+		var anterior float64
+		for _, r := range ramos.Itens {
+			anterior += r.Anterior
+		}
+		if anterior != 100 {
+			t.Fatalf("cenário B /ramos?ano=2027 comparou com %v, quero 100 (só jan/2026)", anterior)
 		}
 	})
 

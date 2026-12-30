@@ -24,6 +24,15 @@ func (c Corte) texto() string {
 	return "Bens e serviços até " + dataBR(c.Sigef) + ". Obras até " + dataBR(c.Sicop) + ". Cada sistema conta até a própria data."
 }
 
+// sufixo põe as datas dos dados no nome dos CSVs, com a de cada sistema quando
+// são diferentes.
+func (c Corte) sufixo() string {
+	if c.Sigef == "" || c.Sicop == "" || c.Sigef == c.Sicop {
+		return "dados-ate-" + c.Data
+	}
+	return "bens-ate-" + c.Sigef + "_obras-ate-" + c.Sicop
+}
+
 // dataBR troca AAAA-MM-DD por DD/MM/AAAA.
 func dataBR(iso string) string {
 	t, err := time.Parse(time.DateOnly, iso)
@@ -243,40 +252,40 @@ type Classificacao struct {
 
 type Ficha struct {
 	Contrato
-	RamoOrigem     string               `json:"ramo_origem" enum:"oficial,oficial_e_texto,texto,obra" doc:"O que definiu o ramo: a classificação oficial, ela e o texto do contrato, só o texto, ou o sistema de obras"`
-	Classificacao  *Classificacao       `json:"classificacao,omitempty" doc:"Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida"`
-	Execucao       *Execucao            `json:"execucao,omitempty" doc:"Ausente enquanto não houver pagamentos carregados"`
-	ObjetoCompleto string               `json:"objeto_completo"`
-	Modalidade     string               `json:"modalidade"`
-	Regime         string               `json:"regime_execucao"`
-	Local          string               `json:"local_execucao"`
-	Processo       string               `json:"processo"`
-	Edital         string               `json:"edital"`
-	Situacao       string               `json:"situacao"`
-	Sistema        string               `json:"sistema" enum:"SIGEF,SICOP"`
-	Inicio         string               `json:"inicio"`
-	Fim            string               `json:"fim"`
-	FimAtual       string               `json:"fim_atual"`
-	PessoaFisica   bool                 `json:"pessoa_fisica"`
-	Registros      []RegistroDoContrato `json:"outros_registros" nullable:"false" doc:"Outros números do mesmo contrato"`
-	Leitura        *Leitura             `json:"leitura,omitempty"`
-	DetalheOficial bool                 `json:"detalhe_oficial" doc:"Falso quando o link leva à consulta geral do portal"`
-	Corte          Corte                `json:"corte"`
-	FimAssinatura  string               `json:"fim_na_assinatura" doc:"Fim da vigência na assinatura. Vazio quando não foi confirmado: o fim publicado pode já incluir prorrogações"`
-	Equivalente    *float64             `json:"equivalente_12_meses,omitempty" doc:"Conta do site, só em bens e serviços com prazo confirmado acima de 13 meses: valor na assinatura ÷ meses × 12"`
-	NovaLei        bool                 `json:"nova_lei" doc:"Bens e serviços pela Lei 14.133, com mais de 13 meses na assinatura"`
-	Conta          *ContaAssinatura     `json:"conta_da_assinatura,omitempty" doc:"Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha"`
-	Alteracoes     *AlteracoesFicha     `json:"alteracoes_da_ficha,omitempty" doc:"Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha"`
-	OrigemUnidade       *OrigemUnidade       `json:"origem_unidade,omitempty" doc:"Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão"`
-	AvisoPagamento      string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
-	AvisoCadastroTardio string               `json:"aviso_cadastro_tardio,omitempty" doc:"Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original"`
-	OrigemValorCadeia   string               `json:"origem_valor_cadeia,omitempty" enum:"primeiro_cadastro,maior_cadastro,renovacao_periodo_novo" doc:"Indica quando o valor na assinatura vem do primeiro cadastro, do maior cadastro da cadeia ou só do período novo de uma renovação"`
-	DiferencaOmitidaCadastros bool           `json:"diferenca_omitida_cadastros,omitempty" doc:"Verdadeiro quando o contrato reúne cadastros anteriores e o valor atualizado não cobre o mesmo período da assinatura"`
-	Recadastrado              bool           `json:"recadastrado,omitempty" doc:"Verdadeiro quando o contrato foi recadastrado com outro número na mesma unidade gestora e conta pelo primeiro cadastro"`
-	InicioPeriodoNovo         string         `json:"inicio_periodo_novo,omitempty" doc:"Início do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
-	FimPeriodoNovo            string         `json:"fim_periodo_novo,omitempty" doc:"Fim do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
-	Parcelas                  []ParcelaAno   `json:"parcelas_por_ano,omitempty" doc:"Valor na assinatura dividido pelos dias do prazo, só para bens e serviços com prazo confirmado acima de 13 meses e até 10 anos e 1 mês"`
-	PrazoAcimaLimite          bool           `json:"prazo_acima_limite,omitempty" doc:"Verdadeiro quando o prazo na assinatura passa de 10 anos e 1 mês e o valor não é dividido por ano"`
+	RamoOrigem                string               `json:"ramo_origem" enum:"oficial,oficial_e_texto,texto,obra" doc:"O que definiu o ramo: a classificação oficial, ela e o texto do contrato, só o texto, ou o sistema de obras"`
+	Classificacao             *Classificacao       `json:"classificacao,omitempty" doc:"Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida"`
+	Execucao                  *Execucao            `json:"execucao,omitempty" doc:"Ausente enquanto não houver pagamentos carregados"`
+	ObjetoCompleto            string               `json:"objeto_completo"`
+	Modalidade                string               `json:"modalidade"`
+	Regime                    string               `json:"regime_execucao"`
+	Local                     string               `json:"local_execucao"`
+	Processo                  string               `json:"processo"`
+	Edital                    string               `json:"edital"`
+	Situacao                  string               `json:"situacao"`
+	Sistema                   string               `json:"sistema" enum:"SIGEF,SICOP"`
+	Inicio                    string               `json:"inicio"`
+	Fim                       string               `json:"fim"`
+	FimAtual                  string               `json:"fim_atual"`
+	PessoaFisica              bool                 `json:"pessoa_fisica"`
+	Registros                 []RegistroDoContrato `json:"outros_registros" nullable:"false" doc:"Outros números do mesmo contrato"`
+	Leitura                   *Leitura             `json:"leitura,omitempty"`
+	DetalheOficial            bool                 `json:"detalhe_oficial" doc:"Falso quando o link leva à consulta geral do portal"`
+	Corte                     Corte                `json:"corte"`
+	FimAssinatura             string               `json:"fim_na_assinatura" doc:"Fim da vigência na assinatura. Vazio quando não foi confirmado: o fim publicado pode já incluir prorrogações"`
+	Equivalente               *float64             `json:"equivalente_12_meses,omitempty" doc:"Conta do site, só em bens e serviços com prazo confirmado acima de 13 meses: valor na assinatura ÷ meses × 12"`
+	NovaLei                   bool                 `json:"nova_lei" doc:"Bens e serviços pela Lei 14.133, com mais de 13 meses na assinatura"`
+	Conta                     *ContaAssinatura     `json:"conta_da_assinatura,omitempty" doc:"Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha"`
+	Alteracoes                *AlteracoesFicha     `json:"alteracoes_da_ficha,omitempty" doc:"Alterações da ficha oficial quando o original publicado é o valor na assinatura e a conta fecha"`
+	OrigemUnidade             *OrigemUnidade       `json:"origem_unidade,omitempty" doc:"Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão"`
+	AvisoPagamento            string               `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
+	AvisoCadastroTardio       string               `json:"aviso_cadastro_tardio,omitempty" doc:"Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original"`
+	OrigemValorCadeia         string               `json:"origem_valor_cadeia,omitempty" enum:"primeiro_cadastro,maior_cadastro,renovacao_periodo_novo" doc:"Indica quando o valor na assinatura vem do primeiro cadastro, do maior cadastro da cadeia ou só do período novo de uma renovação"`
+	DiferencaOmitidaCadastros bool                 `json:"diferenca_omitida_cadastros,omitempty" doc:"Verdadeiro quando o contrato reúne cadastros anteriores e o valor atualizado não cobre o mesmo período da assinatura"`
+	Recadastrado              bool                 `json:"recadastrado,omitempty" doc:"Verdadeiro quando o contrato foi recadastrado com outro número na mesma unidade gestora e conta pelo primeiro cadastro"`
+	InicioPeriodoNovo         string               `json:"inicio_periodo_novo,omitempty" doc:"Início do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
+	FimPeriodoNovo            string               `json:"fim_periodo_novo,omitempty" doc:"Fim do período novo quando a renovação foi cadastrada com o valor de todo o contrato"`
+	Parcelas                  []ParcelaAno         `json:"parcelas_por_ano,omitempty" doc:"Valor na assinatura dividido pelos dias do prazo, só para bens e serviços com prazo confirmado acima de 13 meses e até 10 anos e 1 mês"`
+	PrazoAcimaLimite          bool                 `json:"prazo_acima_limite,omitempty" doc:"Verdadeiro quando o prazo na assinatura passa de 10 anos e 1 mês e o valor não é dividido por ano"`
 }
 
 type TotalLista struct {
@@ -352,23 +361,23 @@ type ListaOrgaos struct {
 }
 
 type OrgaoResumo struct {
-	Corte        Corte             `json:"corte"`
-	Nome         string            `json:"nome"`
-	Sigla        string            `json:"sigla"`
-	Slug         string            `json:"slug"`
-	Ativo        bool              `json:"ativo"`
-	Primeiro     string            `json:"primeiro_contrato"`
-	Ultimo       string            `json:"ultimo_contrato"`
-	Fora         int64             `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
-	Contratos    int64             `json:"contratos"`
-	Valor        float64           `json:"valor"`
-	NoAno        Periodo           `json:"no_ano"`
-	Mediana      *float64          `json:"mediana_no_ano"`
-	Anos         []Ano             `json:"anos" nullable:"false"`
-	Maior        *Contrato         `json:"maior_contrato,omitempty"`
-	Fornecedores []FornecedorValor `json:"fornecedores" nullable:"false"`
-	Recentes     []Contrato        `json:"recentes" nullable:"false"`
-	BensNoAno    BensServicos      `json:"bens_e_servicos_no_ano"`
+	Corte          Corte             `json:"corte"`
+	Nome           string            `json:"nome"`
+	Sigla          string            `json:"sigla"`
+	Slug           string            `json:"slug"`
+	Ativo          bool              `json:"ativo"`
+	Primeiro       string            `json:"primeiro_contrato"`
+	Ultimo         string            `json:"ultimo_contrato"`
+	Fora           int64             `json:"fora_da_soma" doc:"Registros da aba fora-da-soma"`
+	Contratos      int64             `json:"contratos"`
+	Valor          float64           `json:"valor"`
+	NoAno          Periodo           `json:"no_ano"`
+	Mediana        *float64          `json:"mediana_no_ano"`
+	Anos           []Ano             `json:"anos" nullable:"false"`
+	Maior          *Contrato         `json:"maior_contrato,omitempty"`
+	Fornecedores   []FornecedorValor `json:"fornecedores" nullable:"false"`
+	Recentes       []Contrato        `json:"recentes" nullable:"false"`
+	BensNoAno      BensServicos      `json:"bens_e_servicos_no_ano"`
 	Pago           *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
 	PorAno         []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
 	AvisoPagamento string            `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`

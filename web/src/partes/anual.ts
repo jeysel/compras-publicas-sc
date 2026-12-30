@@ -1,5 +1,6 @@
 import { h } from "../dom.ts";
-import { contar, data, diaMes, escala, numero, reaisPorExtenso } from "../formato.ts";
+import { contar, escala, numero, reaisPorExtenso } from "../formato.ts";
+import { comPeriodo, duasDatas, periodoDoAno, nomeDoAno } from "../frases.ts";
 import type { Ano, Corte } from "../tipos.ts";
 import { dadosEmTabela, quadro } from "./tabela.ts";
 
@@ -19,6 +20,14 @@ export function completarAnos(anos: readonly Ano[], corte: Corte): Ano[] {
   });
 }
 
+/** O período do ano em curso, para o leitor de tela e para a legenda da tabela. */
+export const rotuloIncompleto = (corte: Corte): string => comPeriodo(`${corte.ano}, incompleto`, corte);
+
+/** Por que a barra do ano em curso é tracejada. */
+export const notaDoTracejado = (corte: Corte): string =>
+  `${corte.ano} está tracejado porque ${duasDatas(corte) ? "ainda está incompleto: " : "vai só "}${periodoDoAno(corte)}. ` +
+  "Contratos podem entrar no sistema meses depois da assinatura, então o total ainda deve subir.";
+
 /** Barras por ano, obras sobre bens e serviços; ano incompleto tracejado. */
 export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte): HTMLElement {
   const anos = completarAnos(dados, corte);
@@ -30,7 +39,7 @@ export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte
   const realce = (a: Ano): string => (a === pico || a === ultimo ? " realce" : "");
   const resumo = `Barras por ano, de ${anos[0]?.ano} a ${ultimo?.ano}, em ${e.unidade}.` +
     (pico ? ` O maior é ${pico.ano}, com ${e.escrever(total(pico))}.` : "") +
-    (ultimo?.incompleto ? ` ${ultimo.ano}, até ${diaMes(corte.data)}, soma ${e.escrever(total(ultimo))}.` : "");
+    (ultimo?.incompleto ? ` ${rotuloIncompleto(corte)}. Soma ${e.escrever(total(ultimo))}.` : "");
 
   return h("div", { class: "grafico" },
     h("h2", {}, titulo),
@@ -38,7 +47,7 @@ export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte
     legenda(),
     h("div", { class: "barras-anos", role: "group", "aria-label": resumo }, ...anos.map((a) => {
       const soma = total(a);
-      const rotulo = `${a.ano}${a.incompleto ? ` (até ${diaMes(corte.data)})` : ""}: ${reaisPorExtenso(soma)} em ${contar(a.contratos, "contrato", "contratos")}. Ver contratado e pago`;
+      const rotulo = `${a.incompleto ? `${rotuloIncompleto(corte)}. Soma` : `${a.ano}:`} ${reaisPorExtenso(soma)} em ${contar(a.contratos, "contrato", "contratos")}. Ver contratado e pago`;
       return h("a", {
         href: `/anos/${a.ano}`,
         class: `coluna-ano${realce(a)}${a.incompleto ? " incompleto" : ""}`,
@@ -53,9 +62,9 @@ export function graficoAnual(titulo: string, dados: readonly Ano[], corte: Corte
     h("p", { class: "nota" }, "Mostra contratos novos, no ano da assinatura. Prorrogação sem número próprio não aparece aqui."),
     h("p", { class: "nota" }, h("a", { href: `/anos/${corte.ano}` }, "Ver contratado e pago por ano de assinatura")),
     ultimo?.incompleto === true && h("p", { class: "nota" },
-      `${ultimo.ano} está tracejado porque vai só até ${diaMes(corte.data)}. Contratos podem entrar no sistema meses depois da assinatura, então o total ainda deve subir.`),
-    dadosEmTabela(quadro(`Valor na assinatura, em ${e.unidade}. Corte em ${data(corte.data)}.`,
+      notaDoTracejado(corte)),
+    dadosEmTabela(quadro(`Valor na assinatura, em ${e.unidade}. ${rotuloIncompleto(corte)}.`,
       ["Ano", "Bens e serviços", "Obras", "Total", "Contratos"],
-      anos.map((a) => [a.incompleto ? `${a.ano} (até ${data(corte.data).slice(0, 5)})` : String(a.ano),
+      anos.map((a) => [nomeDoAno(a.ano, corte),
         e.escrever(a.bens_e_servicos), e.escrever(a.obras), e.escrever(total(a)), numero(a.contratos)]))));
 }

@@ -1,8 +1,8 @@
 // Páginas /ramos e /ramos/{slug} (spec 063).
 import { pedir, umPorVez } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
-import { contar, data, diaMes, numero, porcento, reais } from "../formato.ts";
-import { comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo, tituloAnual } from "../frases.ts";
+import { contar, data, numero, porcento, reais } from "../formato.ts";
+import { anoIncompleto, comparacao, comPeriodo, CONTA_DO_SITE, periodoPorExtenso, periodoTotal, nomeDoAno, rumo, semPrazo, tituloAnual } from "../frases.ts";
 import { graficoAnual } from "../partes/anual.ts";
 import { tabelaContratos, tabelaFornecedores } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
@@ -17,7 +17,7 @@ const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 function preencherAnos(sel: HTMLSelectElement, anos: number[], corte: Corte, atual: string): void {
   sel.replaceChildren(
-    ...anos.map((a) => h("option", { value: a === corte.ano ? "" : a }, a === corte.ano ? `${a} (até ${data(corte.data).slice(0, 5)})` : String(a))),
+    ...anos.map((a) => h("option", { value: a === corte.ano ? "" : a }, nomeDoAno(a, corte))),
     h("option", { value: TODOS }, "Todos os anos"));
   sel.value = atual;
 }
@@ -44,9 +44,9 @@ export function listaRamos(): void {
       preencherAnos(anoSel, d.anos, d.corte, estado.ano ?? "");
       ordemSel.value = estado.ordenar || "valor";
       const periodo = d.ano === 0
-        ? `De 2016 a ${data(d.corte.data)}`
-        : d.ano === d.corte.ano
-          ? maiuscula(periodoPorExtenso(d.corte))
+        ? periodoTotal(d.corte)
+        : anoIncompleto(d.ano, d.corte)
+          ? maiuscula(periodoPorExtenso(d.corte, d.ano))
           : `Ano de ${d.ano}`;
       achar("periodo").textContent = periodo;
       achar("contagem").textContent = `${d.itens.length} ramos, ${contar(d.contratos, "contrato", "contratos")}, somando ${reais(d.total)} na assinatura.`;
@@ -63,7 +63,7 @@ export function listaRamos(): void {
         { titulo: "Contratos", papel: "valor-apoio" as const, celula: (r: ListaRamos["itens"][number]) => numero(r.contratos) },
         { titulo: "Participação", papel: "valor-apoio" as const, celula: (r: ListaRamos["itens"][number]) => porcento(r.valor, d.total) },
         ...(comComp ? [{
-          titulo: d.ano === d.corte.ano ? `Mesmo período de ${d.ano - 1}` : `Em ${d.ano - 1}`,
+          titulo: anoIncompleto(d.ano, d.corte) ? `Mesmo período de ${d.ano - 1}` : `Em ${d.ano - 1}`,
           papel: "valor-apoio" as const,
           celula: (r: ListaRamos["itens"][number]) => {
             const p: Periodo = { contratos: r.contratos, contratos_anterior: r.contratos_anterior, valor: r.valor, valor_anterior: r.valor_anterior };
@@ -105,7 +105,7 @@ const secao = (titulo: string, ...filhos: Filho[]): HTMLElement =>
 
 function noAno(p: Periodo, corte: Corte): HTMLElement {
   const ano = corte.ano;
-  const base = `${contar(p.contratos, "contrato", "contratos")} até ${diaMes(corte.data)}. `;
+  const base = `${comPeriodo(contar(p.contratos, "contrato", "contratos"), corte)}. `;
   const antes = rumo(p) === "sem-base"
     ? `No mesmo período de ${ano - 1}, nenhum contrato entrou na soma.`
     : p.valor === 0

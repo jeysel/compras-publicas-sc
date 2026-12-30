@@ -1,5 +1,6 @@
 import { h, link, type Filho } from "../dom.ts";
 import { comSinal, contar, data, raizCNPJ, reais } from "../formato.ts";
+import { duasDatas } from "../frases.ts";
 import type { Contrato, Corte, FornecedorValor } from "../tipos.ts";
 import { montarBusca, type Estado } from "../url.ts";
 import { lista, type Coluna } from "./tabela.ts";
@@ -9,8 +10,9 @@ export const DEPOIS_DO_CORTE_CURTO = "ainda fora da soma";
 export const temDepoisDoCorte = (itens: readonly Pick<Contrato, "fora_das_somas">[]): boolean =>
   itens.some((c) => c.fora_das_somas?.codigo === "depois_do_corte");
 
-export const textoDepoisDoCorte = (corte: Pick<Corte, "data">): string =>
-  `Contratos assinados depois de ${data(corte.data)} ainda não entram na soma, porque os dados de obras param nessa data.`;
+export const textoDepoisDoCorte = (corte: Pick<Corte, "data" | "sigef" | "sicop">): string =>
+  "Contratos assinados depois da data dos dados do seu sistema ainda não entram na soma. Os dados vão até " +
+  (duasDatas(corte) ? `${data(corte.sigef)} em bens e serviços e até ${data(corte.sicop)} em obras.` : `${data(corte.data)}.`);
 
 export const TIPOS: Record<Contrato["tipo"], string> = {
   contrato: "Contrato",
@@ -65,7 +67,7 @@ export function tabelaContratos(
   legenda: string,
   itens: readonly Contrato[],
   visao: Visao,
-  mostrar: { orgao?: boolean; fornecedor?: boolean; corte?: Pick<Corte, "data"> } = {},
+  mostrar: { orgao?: boolean; fornecedor?: boolean; corte?: Pick<Corte, "data" | "sigef" | "sicop"> } = {},
 ): HTMLElement {
   const comOrgao = mostrar.orgao ?? true;
   const comFornecedor = mostrar.fornecedor ?? true;

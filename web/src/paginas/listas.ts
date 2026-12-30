@@ -2,7 +2,7 @@
 import { pedir, umPorVez } from "../api.ts";
 import { achar, h, link } from "../dom.ts";
 import { contar, data, numero, raizCNPJ, reais, reaisPorExtenso } from "../formato.ts";
-import { aberturaFornecedores, aberturaOrgaos, periodoPorExtenso } from "../frases.ts";
+import { aberturaFornecedores, aberturaOrgaos, anoIncompleto, periodoPorExtenso, periodoTotal, nomeDoAno } from "../frases.ts";
 import { carregando, falha, limpar, vazio } from "../partes/estados.ts";
 import { paginar } from "../partes/paginas.ts";
 import { lista } from "../partes/tabela.ts";
@@ -14,14 +14,14 @@ const TODOS = "todos";
 /** O ano pedido, no formato da API: sem ano, vale o do corte. */
 const paramAno = (ano: string): Estado => (ano === TODOS ? { todos_os_anos: "true" } : { ano });
 
-const quando = (ano: number, corte: Corte): string =>
-  ano === 0 ? `De 2016 a ${data(corte.data)}` : ano === corte.ano ? maiuscula(periodoPorExtenso(corte)) : `Ano de ${ano}`;
+export const quando = (ano: number, corte: Corte): string =>
+  ano === 0 ? periodoTotal(corte) : anoIncompleto(ano, corte) ? maiuscula(periodoPorExtenso(corte, ano)) : `Ano de ${ano}`;
 
 const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 function preencherAnos(sel: HTMLSelectElement, anos: number[], corte: Corte, atual: string): void {
   sel.replaceChildren(
-    ...anos.map((a) => h("option", { value: a === corte.ano ? "" : a }, a === corte.ano ? `${a} (até ${data(corte.data).slice(0, 5)})` : String(a))),
+    ...anos.map((a) => h("option", { value: a === corte.ano ? "" : a }, nomeDoAno(a, corte))),
     h("option", { value: TODOS }, "Todos os anos"));
   sel.value = atual;
 }

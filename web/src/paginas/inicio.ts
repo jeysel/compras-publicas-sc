@@ -1,7 +1,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar } from "../dom.ts";
 import { diaMes, milhoes, reais, reaisPorExtenso } from "../formato.ts";
-import { apoio, avisoSistemaFaltando, conferidos, manchete, perguntaDoCorte, periodoPorExtenso, prazoLongo, tituloAnual, tituloOrgaos } from "../frases.ts";
+import { apoio, avisoSistemaFaltando, conferidos, duasDatas, manchete, perguntaDoCorte, periodoPorExtenso, prazoLongo, tituloAnual, tituloOrgaos } from "../frases.ts";
 import { graficoAnual } from "../partes/anual.ts";
 import { falha, limpar } from "../partes/estados.ts";
 import { mapaDoDinheiro } from "../partes/mapa.ts";
@@ -33,8 +33,8 @@ function orgaos(home: Home): HTMLElement {
   const ano = home.corte.ano;
   const teto = Math.max(...lista.flatMap((o) => [o.valor, o.valor_anterior]), 1);
   const pos = (v: number): string => ((v / teto) * 100).toFixed(2);
-  const duasDatas = home.corte.sigef !== "" && home.corte.sicop !== "" && home.corte.sigef !== home.corte.sicop;
-  const rotuloPeriodo = duasDatas
+  const separadas = duasDatas(home.corte);
+  const rotuloPeriodo = separadas
     ? `no mesmo período de cada sistema (${periodoPorExtenso(home.corte)})`
     : `até ${diaMes(home.corte.data)}`;
   return h("div", { class: "grafico" },
@@ -51,7 +51,7 @@ function orgaos(home: Home): HTMLElement {
         h("strong", {}, milhoes(o.valor)));
     })),
     h("p", { class: "nota" }, link("/orgaos", "Ver todos os órgãos")),
-    dadosEmTabela(quadro(duasDatas
+    dadosEmTabela(quadro(separadas
       ? `Valor na assinatura, no mesmo período de cada sistema (${periodoPorExtenso(home.corte)}).`
       : `Valor na assinatura, de 1º de janeiro a ${diaMes(home.corte.data)} de cada ano.`,
       ["Órgão", String(ano - 1), String(ano)], lista.map((o) => [o.nome, reais(o.valor_anterior), reais(o.valor)]))));

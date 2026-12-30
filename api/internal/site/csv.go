@@ -187,7 +187,7 @@ func (s *Store) registrarCSV(api huma.API) {
     coalesce(c.forma_contratacao, '')
 from (select * from marts.mart_contrato as c where ` + onde + ` order by ` + in.ordem() + ` limit ` + fmt.Sprint(linhasDoCSV) + `) as c` +
 				juntasContrato + juntasPago + ` order by ` + in.ordem()
-			nome := "contratos-sc_portal-transparencia-sc_corte-" + corte.Data + ".csv"
+			nome := "contratos-sc_portal-transparencia-sc_" + corte.sufixo() + ".csv"
 			return s.transmitir(nome, func(ctx context.Context) (pgx.Rows, error) { return s.pool.Query(ctx, sql, args...) },
 				cabecalho, linhaContrato), nil
 		})
@@ -207,7 +207,7 @@ from (select * from marts.mart_contrato as c where ` + onde + ` order by ` + in.
 				_, err = responder(s, "orgaos.csv", 0, err)
 				return nil, err
 			}
-			nome := "orgaos-sc_portal-transparencia-sc_" + sufixoAno(ano) + "_corte-" + corte.Data + ".csv"
+			nome := "orgaos-sc_portal-transparencia-sc_" + sufixoAno(ano) + "_" + corte.sufixo() + ".csv"
 			return s.transmitir(nome, func(ctx context.Context) (pgx.Rows, error) {
 				return s.pool.Query(ctx, `select max(c.nm_orgao), coalesce(max(c.sigla_orgao), ''), c.cod_unidade_gestora, count(*),
     sum(c.vl_conta)::text, round((percentile_cont(0.5) within group (order by c.vl_conta))::numeric, 2)::text,
@@ -252,7 +252,7 @@ order by sum(c.vl_conta) desc nulls last, c.cod_unidade_gestora`, ano)
 			}
 			sql := cte + ` select r.posicao, r.nm_fornecedor, coalesce(r.raiz_cnpj, ''), r.qt_contratos, r.qt_orgaos, r.vl_original::text
 from r where ` + cond + ` order by r.posicao limit ` + fmt.Sprint(linhasDoCSV)
-			nome := "fornecedores-sc_portal-transparencia-sc_" + sufixoAno(ano) + "_corte-" + corte.Data + ".csv"
+			nome := "fornecedores-sc_portal-transparencia-sc_" + sufixoAno(ano) + "_" + corte.sufixo() + ".csv"
 			return s.transmitir(nome, func(ctx context.Context) (pgx.Rows, error) { return s.pool.Query(ctx, sql, args...) },
 				[]string{"posicao", "fornecedor", "raiz_cnpj", "empresa_publica_estadual", "contratos", "orgaos", "valor_na_soma"},
 				func(rows pgx.Rows, e *escritorCSV) error {

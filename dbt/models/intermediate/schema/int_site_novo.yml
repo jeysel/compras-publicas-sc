@@ -736,6 +736,44 @@ unit_tests:
         - {nu_contrato: "sem fim atual", ano: 2022}
         - {nu_contrato: "em curso", ano: 2024}
 
+  - name: int_contratos_vigencia_ano_data_de_cada_sistema
+    description: >
+      Cada contrato começa a contar até a data do seu sistema (spec 057, R49): bens e serviços
+      até 27/12 e obras até 06/12.
+    model: int_contratos_vigencia_ano
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2026-12-27", dt_carga_sicop: "2026-12-06", ano_corte: 2026}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "bens, dentro", sistema_origem: "SIGEF", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2026-12-01", ano_assinatura: 2026, dt_inicio: "2026-12-27", dt_fim: "2027-12-19", dt_fim_atual: "2027-12-19"}
+          - {cod_unidade_gestora: "1", nu_contrato: "bens, depois", sistema_origem: "SIGEF", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2026-12-01", ano_assinatura: 2026, dt_inicio: "2026-12-28", dt_fim: "2027-12-19", dt_fim_atual: "2027-12-19"}
+          - {cod_unidade_gestora: "1", nu_contrato: "obra, dentro", sistema_origem: "SICOP", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2026-12-01", ano_assinatura: 2026, dt_inicio: "2026-12-06", dt_fim: "2027-12-19", dt_fim_atual: "2027-12-19"}
+          - {cod_unidade_gestora: "1", nu_contrato: "obra, depois", sistema_origem: "SICOP", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2026-12-01", ano_assinatura: 2026, dt_inicio: "2026-12-07", dt_fim: "2027-12-19", dt_fim_atual: "2027-12-19"}
+    expect:
+      rows:
+        - {nu_contrato: "bens, dentro", ano: 2026}
+        - {nu_contrato: "obra, dentro", ano: 2026}
+
+  - name: int_contratos_vigencia_ano_virada
+    description: >
+      Bens e serviços já em 2027 e obras paradas em 2026, com a página inicial em 2026: o
+      ano novo aparece só para bens e serviços.
+    model: int_contratos_vigencia_ano
+    given:
+      - input: ref('mart_corte')
+        rows:
+          - {dt_corte: "2026-12-06", dt_carga_sigef: "2027-01-31", dt_carga_sicop: "2026-12-06", ano_corte: 2026}
+      - input: ref('mart_contrato')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "bens", sistema_origem: "SIGEF", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2027-01-10", ano_assinatura: 2027, dt_inicio: "2027-01-15", dt_fim: "2028-01-14", dt_fim_atual: "2028-01-14"}
+          - {cod_unidade_gestora: "1", nu_contrato: "obra", sistema_origem: "SICOP", cod_fornecedor: "1", fl_conta_no_total: true, dt_assinatura: "2026-11-10", ano_assinatura: 2026, dt_inicio: "2026-12-01", dt_fim: "2027-12-01", dt_fim_atual: "2027-12-01"}
+    expect:
+      rows:
+        - {nu_contrato: "bens", ano: 2027}
+        - {nu_contrato: "obra", ano: 2026}
+
   - name: int_contratos_mudanca_unidade_regras
     description: >
       Testa todos os casos de mudança de unidade (spec 062): repetido, saldo transferido,

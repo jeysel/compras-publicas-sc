@@ -124,7 +124,7 @@ API em Python/FastAPI → API em Go, medidas em 12/12/2026:
 | **Como foi feito** (`/como-foi-feito`) | Do requisito à tela |
 | **Metodologia** (`/metodologia`) | De onde vêm os números, o que sai da conta e o que os dados não permitem concluir |
 
-As listas têm **exportação CSV**. A medida oficial é o valor na assinatura; o ano em curso para na carga mais antiga entre os dois sistemas de origem. Os endereços antigos redirecionam (`308`) direto ao destino final.
+As listas têm **exportação CSV**. A medida oficial é o valor na assinatura; no ano em curso, cada sistema de origem conta até a sua própria data. Os endereços antigos redirecionam (`308`) direto ao destino final.
 
 ---
 
