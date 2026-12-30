@@ -173,6 +173,7 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .coluna-ano .barra-ano { height: 252px; }
 .coluna-ano .ano-rotulo { font-size: 14px; line-height: 26px; text-align: center; color: var(--apoio); }
 .coluna-ano.realce .ano-rotulo { font-weight: 700; color: var(--texto); }
+.coluna-ano:hover, .coluna-ano:focus-visible { background: var(--faixa); }
 .coluna-ano:hover .ano-rotulo, .coluna-ano:focus-visible .ano-rotulo { text-decoration: underline; color: var(--texto); }
 
 /* Assinado e pago lado a lado, na empresa e no órgão */
