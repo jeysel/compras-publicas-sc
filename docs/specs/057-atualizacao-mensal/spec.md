@@ -6,7 +6,7 @@
 ## Status
 [ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
-Spec e decisões aprovadas em 28/12/2026 e atualizadas em 29/12/2026 após a publicação das specs 058 a 065. Código e modelos dbt publicados em 29/12/2026 (T11, primeira carga mensal real em janeiro, pendente).
+Spec e decisões aprovadas em 28/12/2026 e atualizadas em 29/12/2026 após a publicação das specs 058 a 065. Código e modelos dbt publicados em 29/12/2026. Primeira carga em produção (T11) em 30/12/2026, só com contratos. A de empenhos e pagamentos fica para o fim de janeiro de 2027.
 
 ## Resumo
 Um comando baixa os dados do mês, confere tudo em uma cópia local, mostra um resumo e, só depois de um
@@ -393,6 +393,45 @@ Digite "sim" para atualizar o site:
 
 Medidos: contratos, documentos por mês, dbt e troca. Estimados: classificação dos novos e fichas, que
 dependem de quantos contratos mudarem. A média desde março foi de cerca de 70 originais trocados por mês.
+
+### Primeira carga em produção (30/12/2026)
+Só contratos, sem erro e sem precisar desfazer.
+
+| Etapa | Tempo |
+|---|---|
+| Baixar e validar os contratos | 7 s |
+| Preparar inteiro: gravar na cópia, 2 fichas, classificação de 5 meses, dbt e resumo | 5 min 31 s |
+| dbt na cópia local, já dentro do preparar | 2 min 12 s |
+| Backup e restauração de teste | 1 min 12 s |
+| Gravar | 25 s |
+| Montar e testar os esquemas novos | 7 min 51 s |
+| Trocar | 3 s |
+| Esperar e conferir o site | 3 min 10 s |
+| **Aplicar inteiro** | **12 min 41 s** |
+
+| Ano | Antes | Depois |
+|---|---|---|
+| 2016 a 2024 | 47.624 contratos | sem mudança |
+| 2025 | 5.360 contratos, R$ 3.855.171.052,16 | 5.359 contratos, R$ 3.855.167.222,16 |
+| 2026 | 4.489 contratos, R$ 4.949.409.094,23 | 4.500 contratos, R$ 4.952.904.381,86 |
+| **Total** | **57.473 contratos, R$ 37.237.518.164,87** | **57.483 contratos, R$ 37.241.009.622,50** |
+
+A produção ficou igual ao resumo em todos os anos. A quantidade de atas e o limite somado delas não mudaram.
+
+**O que esta carga não incluiu:**
+- empenhos e pagamentos, que seguem até 24/12/2026 e só voltam a ser carregados no fim de janeiro;
+- obras: o SICOP veio vazio, e ficaram os dados de 06/12/2026 (R22);
+- decisões sobre unidades sucessoras, fichas e destaques da página inicial. Os casos continuam em aberto.
+
+**Melhorias anotadas, ainda não implementadas:**
+- **Alarme falso em "reconferir".** `int_reconferir` compara atas, que têm valor nulo no site. Por isso o resumo diz,
+  em toda carga, que `540091/2024CT010186` e `160085/2025CT003501` foram para zero.
+- **Caracteres invisíveis no objeto.** 16 contratos ainda têm os códigos 2, 15 ou 26, que vêm assim da fonte.
+- **Pares de unidades sucessoras.** Muitos pares sugeridos parecem compras conjuntas, e não a troca de uma unidade
+  por outra. O critério de 3 contratos em comum precisa ser revisto.
+- **Conferência do site.** Logo depois de o comando aprovar o site, um pedido à página inicial ainda trouxe a data
+  antiga. Minutos depois, trouxe a nova. A causa provável é cada cópia da API ter a própria memória de 5 minutos.
+  O comando poderia exigir algumas respostas certas seguidas.
 
 ## Casos de borda
 - Original que volta ao valor mantido → sai da lista, sem mudança na soma.
