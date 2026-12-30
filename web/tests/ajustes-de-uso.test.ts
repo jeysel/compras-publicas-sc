@@ -81,14 +81,14 @@ const home = {
     { chave: "de-1-a-10-milhoes", contratos: 5, valor: 46e6 }, { chave: "a-partir-de-10-milhoes", contratos: 3, valor: 147e6 },
   ],
 };
-async function abrirMapa(): Promise<{ onde: Elemento; blocos: Elemento[]; mapa: Elemento; mostra: () => string }> {
+async function abrirMapa(dados: unknown = home): Promise<{ onde: Elemento; blocos: Elemento[]; mapa: Elemento; mostra: () => string }> {
   const p = await rodar({}, async () => {
     const { mapaDoDinheiro } = await import("../src/partes/mapa.ts");
-    mapaDoDinheiro(document.getElementById("mapa")!, home as never);
+    mapaDoDinheiro(document.getElementById("mapa")!, dados as never);
   });
   const onde = p.el("mapa");
   const blocos = onde.todos("button");
-  const mostra = (): string => onde.todos("p").find((e) => e.attrs.get("class") === "mapa-detalhe")!.textContent.slice(0, 9);
+  const mostra = (): string => onde.todos("p").find((e) => e.attrs.get("class") === "mapa-detalhe")!.textContent.match(/Empresa \d/)?.[0] ?? "";
   return { onde, blocos, mapa: blocos[0]!.pai!, mostra };
 }
 const presos = (blocos: Elemento[]): number[] => blocos.flatMap((b, i) => (b.attrs.get("aria-pressed") === "true" ? [i] : []));
@@ -110,6 +110,13 @@ test("mapa: passar o mouse mostra; clicar fixa, troca e solta", async () => {
   assert.deepEqual(presos(blocos), []);
   a!.disparar("mouseenter");
   assert.equal(mostra(), "Empresa 0");
+});
+
+test("mapa: o valor vem antes do nome, mesmo com um nome muito comprido", async () => {
+  const nome = `${"Consórcio de Engenharia e Construções Rodoviárias ".repeat(6)}S.A.`;
+  const { onde } = await abrirMapa({ ...home, grandes: [{ ...bloco(0), fornecedor: nome, valor: 223.1e6 }] });
+  const negrito = onde.todos("p").find((e) => e.attrs.get("class") === "mapa-detalhe")!.todos("strong")[0]!;
+  assert.equal(negrito.textContent.replace(/\u00a0/g, " "), `R$ 223,1 milhões: ${nome}`);
 });
 
 test("mapa: Esc solta e as setas andam entre os blocos", async () => {

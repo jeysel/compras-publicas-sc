@@ -35,8 +35,9 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
       el.toggleAttribute("data-ativo", k === i);
       el.tabIndex = k === i ? 0 : -1;
     });
+    // O valor vem primeiro: no celular, um nome comprido é cortado no fim.
     detalhe.replaceChildren(
-      h("strong", {}, `${b.fornecedor}: ${reaisPorExtenso(b.valor)}.`), " ",
+      h("strong", {}, `${reaisPorExtenso(b.valor)}: ${b.fornecedor.replace(/\.$/, "")}.`), " ",
       h("span", { class: "mapa-objeto" }, b.objeto.replace(/[.\s]+$/, "").replace(/([^…])$/, "$1.")), " ",
       h("span", { class: "mapa-origem" }, h("span", { class: "mapa-orgao" }, b.orgao), ", contrato ", h("span", { class: "junto" }, link(b.href, b.numero), ".")));
   };
