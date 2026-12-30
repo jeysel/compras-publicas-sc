@@ -33,6 +33,20 @@ func PostgresConfigFromEnv() PostgresConfig {
 	}
 }
 
+// PostgresLocalFromEnv lê LOCAL_POSTGRES_*, o servidor desta estação com as cópias
+// de trabalho da atualização mensal. Não tem padrão para o host e nunca cai nas
+// variáveis POSTGRES_*, que são as do destino.
+func PostgresLocalFromEnv() (PostgresConfig, bool) {
+	c := PostgresConfig{
+		Host:     strings.TrimSpace(os.Getenv("LOCAL_POSTGRES_HOST")),
+		Port:     envOrDefault("LOCAL_POSTGRES_PORT", "5432"),
+		DBName:   strings.TrimSpace(os.Getenv("LOCAL_POSTGRES_DB")),
+		User:     envOrDefault("LOCAL_POSTGRES_USER", "postgres"),
+		Password: os.Getenv("LOCAL_POSTGRES_PASSWORD"),
+	}
+	return c, c.Host != ""
+}
+
 func envOrDefault(key, def string) string {
 	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
 		return v

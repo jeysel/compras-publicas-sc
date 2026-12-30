@@ -1,9 +1,13 @@
 package mensal
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
 	"sort"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -47,12 +51,41 @@ type ResultadoEspacoDiscos struct {
 	NaoMedidos    []string
 }
 
+// Alvos passados aos comandos configuráveis (dbt e medida de disco).
+const (
+	AlvoLocal    = "local"
+	AlvoProducao = "producao"
+)
+
+// DiscoBanco diz de quem é o disco de dados e, se houver, o comando que o mede.
+// O comando recebe DISCO_ALVO e imprime só os bytes livres.
+type DiscoBanco struct {
+	Alvo    string
+	Comando string
+}
+
+func (d DiscoBanco) medir(ctx context.Context) (uint64, error) {
+	cmd := exec.CommandContext(ctx, "sh", "-c", d.Comando)
+	cmd.Env = append(os.Environ(), "DISCO_ALVO="+d.Alvo)
+	var erros bytes.Buffer
+	cmd.Stderr = &erros
+	out, err := cmd.Output()
+	if err != nil {
+		return 0, fmt.Errorf("o comando de medida falhou: %w (%s)", err, strings.TrimSpace(erros.String()))
+	}
+	livre, err := strconv.ParseUint(strings.TrimSpace(string(out)), 10, 64)
+	if err != nil {
+		return 0, fmt.Errorf("o comando de medida não devolveu só os bytes livres: %q", strings.TrimSpace(string(out)))
+	}
+	return livre, nil
+}
+
 // VerificarEspacoTodosDiscos confere o espaço livre (mínimo 2x estimadoBytes) na
 // estação, na pasta do backup e no disco de dados do banco (R40a).
 // Se um disco medido não tiver espaço suficiente, retorna erro imediato.
 // Se algum disco não puder ser medido (ex.: banco remoto ou sem permissão em
 // data_directory), devolve a lista em NaoMedidos para que o chamador pare e peça confirmação.
-func VerificarEspacoTodosDiscos(ctx context.Context, conn *pgx.Conn, hostBanco, estacaoDir, backupDir string, estimadoBytes uint64) (ResultadoEspacoDiscos, error) {
+func VerificarEspacoTodosDiscos(ctx context.Context, conn *pgx.Conn, disco DiscoBanco, estacaoDir, backupDir string, estimadoBytes uint64) (ResultadoEspacoDiscos, error) {
 	res := ResultadoEspacoDiscos{EstimadoBytes: estimadoBytes}
 	if err := VerificarEspacoLivre(estacaoDir, estimadoBytes); err != nil {
 		return res, fmt.Errorf("disco da estação: %w", err)
@@ -65,12 +98,25 @@ func VerificarEspacoTodosDiscos(ctx context.Context, conn *pgx.Conn, hostBanco, 
 			res.NaoMedidos = append(res.NaoMedidos, fmt.Sprintf("disco do backup (%s): %v", backupDir, err))
 		}
 	}
-	if conn == nil {
-		res.NaoMedidos = append(res.NaoMedidos, "disco do banco: conexão não fornecida")
+	if strings.TrimSpace(disco.Comando) != "" {
+		livre, err := disco.medir(ctx)
+		if err != nil {
+			res.NaoMedidos = append(res.NaoMedidos, "disco do banco: "+err.Error())
+			return res, nil
+		}
+		if livre < estimadoBytes*2 {
+			return res, fmt.Errorf("disco do banco: espaço livre insuficiente: disponível %d MB, necessário ao menos %d MB (2x estimado)",
+				livre>>20, estimadoBytes*2>>20)
+		}
 		return res, nil
 	}
-	if !EhHostLocal(hostBanco) {
-		res.NaoMedidos = append(res.NaoMedidos, fmt.Sprintf("disco do banco (%s): banco não local, não é possível medir statfs diretamente", hostBanco))
+	// A pasta de dados só pode ser lida aqui quando o servidor é o desta estação.
+	if disco.Alvo != AlvoLocal {
+		res.NaoMedidos = append(res.NaoMedidos, "disco do banco: fica em outro servidor (informe --disco-cmd para medir)")
+		return res, nil
+	}
+	if conn == nil {
+		res.NaoMedidos = append(res.NaoMedidos, "disco do banco: conexão não fornecida")
 		return res, nil
 	}
 	var dataDir string
@@ -87,7 +133,8 @@ func VerificarEspacoTodosDiscos(ctx context.Context, conn *pgx.Conn, hostBanco, 
 	return res, nil
 }
 
-// EhHostLocal informa se o host PostgreSQL aponta para a própria máquina local.
+// EhHostLocal informa se o host aponta para esta máquina. É só a primeira
+// barreira: um túnel também atende em localhost (ver IdentificarServidor).
 func EhHostLocal(host string) bool {
 	h := strings.ToLower(strings.TrimSpace(host))
 	return h == "" || h == "localhost" || h == "127.0.0.1" || h == "::1" || strings.HasPrefix(h, "/")
@@ -140,6 +187,7 @@ func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn, execucaoID string
 		);
 		DROP SCHEMA IF EXISTS backup_anterior CASCADE;
 		CREATE SCHEMA backup_anterior;
+		CREATE TABLE backup_anterior.tabelas_existentes (nome text primary key);
 	`); err != nil {
 		return 0, fmt.Errorf("erro ao preparar backup_anterior: %w", err)
 	}
@@ -158,6 +206,9 @@ func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn, execucaoID string
 			q := fmt.Sprintf(`CREATE TABLE %s AS TABLE %s.%s`, dest, sch, tbl)
 			if _, err := tx.Exec(ctx, q); err != nil {
 				return 0, fmt.Errorf("erro ao copiar %s.%s para backup_anterior: %w", sch, tbl, err)
+			}
+			if _, err := tx.Exec(ctx, `INSERT INTO backup_anterior.tabelas_existentes VALUES ($1)`, sch+"."+tbl); err != nil {
+				return 0, fmt.Errorf("erro ao anotar %s.%s em backup_anterior: %w", sch, tbl, err)
 			}
 			copiadas++
 		}
@@ -183,8 +234,37 @@ func GuardarTabelasBrutas(ctx context.Context, conn *pgx.Conn, execucaoID string
 	return copiadas, nil
 }
 
-// restaurarTabelasBrutasTx restaura raw.* e control.* (exceto execucao_atualizacao)
-// a partir de backup_anterior dentro de uma transação já aberta.
+// removerTabelasNovasTx apaga as tabelas de raw e control que a gravação criou:
+// elas podem ter linhas de uma atualização que não valeu. Sem CASCADE, para não
+// levar junto uma view em uso; quem depende delas sai antes (os esquemas *_novo
+// ou os esquemas trocados).
+func removerTabelasNovasTx(ctx context.Context, tx pgx.Tx) error {
+	rows, err := tx.Query(ctx, `
+		SELECT quote_ident(table_schema) || '.' || quote_ident(table_name)
+		FROM information_schema.tables
+		WHERE table_schema IN ('raw', 'control') AND table_type = 'BASE TABLE'
+		  AND (table_schema, table_name) <> ('control', 'execucao_atualizacao')
+		  AND NOT EXISTS (
+		      SELECT 1 FROM backup_anterior.tabelas_existentes
+		      WHERE nome = table_schema || '.' || table_name)`)
+	if err != nil {
+		return fmt.Errorf("erro ao procurar tabelas criadas na gravação: %w", err)
+	}
+	novas, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return fmt.Errorf("erro ao procurar tabelas criadas na gravação: %w", err)
+	}
+	if len(novas) == 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, "DROP TABLE "+strings.Join(novas, ", ")); err != nil {
+		return fmt.Errorf("erro ao remover tabelas criadas na gravação (%s): %w", strings.Join(novas, ", "), err)
+	}
+	return nil
+}
+
+// restaurarTabelasBrutasTx devolve raw.* e control.* (exceto execucao_atualizacao)
+// ao que estava em backup_anterior, dentro de uma transação já aberta.
 func restaurarTabelasBrutasTx(ctx context.Context, tx pgx.Tx) (int, error) {
 	tabelas, err := listarTabelasSchema(ctx, tx, "backup_anterior")
 	if err != nil {
@@ -218,8 +298,12 @@ func restaurarTabelasBrutasTx(ctx context.Context, tx pgx.Tx) (int, error) {
 		return 0, fmt.Errorf("nenhuma tabela raw/control encontrada em backup_anterior")
 	}
 
-	// Trunca todas de uma vez com CASCADE para respeitar chaves estrangeiras (ex.: raw.documentos_contrato -> raw.documentos_mes).
-	if _, err := tx.Exec(ctx, "TRUNCATE TABLE "+strings.Join(nomesTrunc, ", ")+" CASCADE"); err != nil {
+	if err := removerTabelasNovasTx(ctx, tx); err != nil {
+		return 0, err
+	}
+
+	// Todas de uma vez, por causa das chaves estrangeiras (ex.: raw.documentos_contrato -> raw.documentos_mes).
+	if _, err := tx.Exec(ctx, "TRUNCATE TABLE "+strings.Join(nomesTrunc, ", ")); err != nil {
 		return 0, fmt.Errorf("erro ao limpar tabelas na restauração: %w", err)
 	}
 
@@ -244,8 +328,9 @@ func restaurarTabelasBrutasTx(ctx context.Context, tx pgx.Tx) (int, error) {
 	return restauradas, nil
 }
 
-// RestaurarTabelasBrutas restaura todas as tabelas de raw e control a partir de
-// backup_anterior em uma única transação (R44, R46).
+// RestaurarTabelasBrutas descarta os esquemas *_novo e devolve raw e control ao
+// que eram, em uma única transação (R44). Os *_novo saem primeiro: as views
+// deles dependem das tabelas que a volta remove.
 func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 	tx, err := conn.Begin(ctx)
 	if err != nil {
@@ -253,6 +338,9 @@ func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 	}
 	defer tx.Rollback(ctx) //nolint:errcheck
 
+	if err := descartarEsquemasNovosTx(ctx, tx); err != nil {
+		return 0, err
+	}
 	restauradas, err := restaurarTabelasBrutasTx(ctx, tx)
 	if err != nil {
 		return 0, err
@@ -263,12 +351,11 @@ func RestaurarTabelasBrutas(ctx context.Context, conn *pgx.Conn) (int, error) {
 	return restauradas, nil
 }
 
-// DescartarEsquemasNovos remove staging_novo, intermediate_novo e marts_novo
-// quando ocorre falha antes da troca (R44).
-func DescartarEsquemasNovos(ctx context.Context, conn *pgx.Conn) error {
+// descartarEsquemasNovosTx remove staging_novo, intermediate_novo e marts_novo.
+func descartarEsquemasNovosTx(ctx context.Context, tx pgx.Tx) error {
 	for _, s := range esquemasDBT {
-		if _, err := conn.Exec(ctx, fmt.Sprintf(`DROP SCHEMA IF EXISTS %s_novo CASCADE`, s)); err != nil {
-			return err
+		if _, err := tx.Exec(ctx, fmt.Sprintf(`DROP SCHEMA IF EXISTS %s_novo CASCADE`, s)); err != nil {
+			return fmt.Errorf("erro ao limpar %s_novo: %w", s, err)
 		}
 	}
 	return nil
@@ -321,17 +408,8 @@ func TrocarEsquemas(ctx context.Context, conn *pgx.Conn, execucaoID, papelLeitur
 		}
 	}
 
-	if papelLeitura != "" {
-		var existePapel bool
-		if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, papelLeitura).Scan(&existePapel); err == nil && existePapel {
-			if _, err := tx.Exec(ctx, fmt.Sprintf(`
-				GRANT USAGE ON SCHEMA marts TO %[1]s;
-				GRANT SELECT ON ALL TABLES IN SCHEMA marts TO %[1]s;
-				ALTER DEFAULT PRIVILEGES IN SCHEMA marts GRANT SELECT ON TABLES TO %[1]s;
-			`, pgx.Identifier{papelLeitura}.Sanitize())); err != nil {
-				return fmt.Errorf("erro ao conceder permissão de leitura a %s: %w", papelLeitura, err)
-			}
-		}
+	if err := concederLeitura(ctx, tx, papelLeitura); err != nil {
+		return err
 	}
 
 	if execucaoID != "" {
@@ -352,17 +430,27 @@ func TrocarEsquemas(ctx context.Context, conn *pgx.Conn, execucaoID, papelLeitur
 }
 
 // HashTabela calcula um hash determinístico do conteúdo de schema.tabela para
-// provar igualdade exata após restauração ou desfazer (R40, R46).
+// provar igualdade exata após restauração ou desfazer (R40, R46). Fuso e formato
+// de data são fixos: o texto de uma data com hora depende deles, e os servidores
+// comparados podem ter configurações diferentes.
 func HashTabela(ctx context.Context, conn *pgx.Conn, schema, tabela string) (string, int64, error) {
 	var h string
 	var n int64
+	tx, err := conn.Begin(ctx)
+	if err != nil {
+		return "", 0, err
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+	if _, err := tx.Exec(ctx, `SET LOCAL timezone = 'UTC'; SET LOCAL datestyle = 'ISO, YMD'`); err != nil {
+		return "", 0, err
+	}
 	q := fmt.Sprintf(`
 		SELECT
 			count(*)::bigint,
 			coalesce(md5(string_agg(md5(t::text), '' ORDER BY md5(t::text))), 'vazio')
 		FROM %s.%s AS t
 	`, pgx.Identifier{schema}.Sanitize(), pgx.Identifier{tabela}.Sanitize())
-	if err := conn.QueryRow(ctx, q).Scan(&n, &h); err != nil {
+	if err := tx.QueryRow(ctx, q).Scan(&n, &h); err != nil {
 		return "", 0, err
 	}
 	return h, n, nil

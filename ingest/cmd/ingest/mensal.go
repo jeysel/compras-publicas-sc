@@ -39,9 +39,10 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	fs := flag.NewFlagSet("preparar", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
-	origemDB := fs.String("origem-db", "", "Banco de origem (somente leitura; padrão: POSTGRES_DB)")
+	origemDB := fs.String("origem-db", "", "Banco de origem no servidor local (somente leitura; padrão: LOCAL_POSTGRES_DB)")
 	copiaDB := fs.String("copia-db", os.Getenv("ATUALIZACAO_COPIA_DB"), "Banco de cópia local onde o preparo grava e roda o dbt (obrigatório)")
-	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt (recebe DBT_DB, DBT_SCHEMA_SUFFIX, DBT_ACAO)")
+	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt (recebe DBT_ALVO, DBT_DB, DBT_SCHEMA_SUFFIX, DBT_ACAO e POSTGRES_* do banco do passo)")
+	discoCmd := fs.String("disco-cmd", os.Getenv("ATUALIZACAO_DISCO_CMD"), "Comando que imprime os bytes livres no disco do banco (recebe DISCO_ALVO: local ou producao)")
 	baseURL := fs.String("base", os.Getenv("PORTAL_API_BASE"), "URL base da API do portal")
 	csvInformado := fs.String("csv", "", "Arquivo CSV de contratos já baixado (R18)")
 	dataDownload := fs.String("data-download", "", "Data do download do CSV (AAAA-MM-DD, R18/R24)")
@@ -75,12 +76,16 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		}
 	}
 
-	cfgOrigem := sink.PostgresConfigFromEnv()
+	cfgOrigem, err := configLocal()
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: a origem do preparar deve ser sempre uma cópia local: %v. Restaure um backup recente em duas cópias locais antes de rodar o preparar.\n", err)
+		return "", 1
+	}
 	if strings.TrimSpace(*origemDB) != "" {
 		cfgOrigem.DBName = strings.TrimSpace(*origemDB)
 	}
-	if !mensal.EhHostLocal(cfgOrigem.Host) {
-		fmt.Fprintf(stderr, "ERRO: a origem do preparar deve ser sempre uma cópia local (host atual: %q). Restaure um backup recente em duas cópias locais antes de rodar o preparar.\n", cfgOrigem.Host)
+	if cfgOrigem.DBName == "" {
+		fmt.Fprintln(stderr, "ERRO: informe --origem-db (ou LOCAL_POSTGRES_DB)")
 		return "", 1
 	}
 	if strings.TrimSpace(*copiaDB) == "" {
@@ -93,6 +98,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	}
 	cfgCopia := cfgOrigem
 	cfgCopia.DBName = strings.TrimSpace(*copiaDB)
+	dbtLocal := mensal.ComandoDBT{Comando: *dbtCmd, Alvo: mensal.AlvoLocal, Banco: cfgCopia}
 
 	// 1. Pasta raiz e trava local (R4, R7, R8)
 	fmt.Fprintln(stdout, "[1/7] Preparando pasta de execução e trava...")
@@ -115,6 +121,47 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	}
 	if retomada {
 		fmt.Fprintf(stdout, "Retomando preparo %s (etapa anterior: %q).\n", estado.ID, estado.Etapa)
+	}
+
+	// As duas cópias são conferidas antes do download: servidor da estação e
+	// conteúdo igual. Uma cópia já usada herdaria decisões de outra tentativa.
+	ctx := context.Background()
+	connOrigem, err := pgx.Connect(ctx, cfgOrigem.DSN())
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao conectar ao banco de origem (%s): %v\n", cfgOrigem.DBName, err)
+		return "", 1
+	}
+	defer connOrigem.Close(ctx)
+	connCopia, err := pgx.Connect(ctx, cfgCopia.DSN())
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao conectar à cópia local (%s): %v\n", cfgCopia.DBName, err)
+		return "", 1
+	}
+	defer connCopia.Close(ctx)
+	for _, c := range []*pgx.Conn{connOrigem, connCopia} {
+		if err := exigirServidorLocal(ctx, c); err != nil {
+			fmt.Fprintf(stderr, "ERRO: %v\n", err)
+			return "", 1
+		}
+	}
+	if err := mensal.AdquirirTravaBanco(ctx, connCopia); err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
+	defer mensal.LiberarTravaBanco(ctx, connCopia)
+	fpOrigem, err := mensal.CalcularImpressaoDigital(ctx, connOrigem)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao calcular impressão digital da origem: %v\n", err)
+		return "", 1
+	}
+	fpCopia, err := mensal.CalcularImpressaoDigital(ctx, connCopia)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao calcular impressão digital da cópia: %v\n", err)
+		return "", 1
+	}
+	if !fpCopia.Igual(fpOrigem) {
+		fmt.Fprintf(stderr, "ERRO: a cópia de trabalho (%s) não está igual à origem (%s); provavelmente já foi usada em outra tentativa. Refaça as duas cópias a partir do backup e rode o preparar de novo. O que já foi baixado hoje é aproveitado.\n", cfgCopia.DBName, cfgOrigem.DBName)
+		return "", 1
 	}
 
 	// 2. Obter e validar CSV de contratos (R13-R20)
@@ -178,14 +225,6 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 
 	// 3. Conectar ao banco de origem (somente leitura) e à cópia local
 	fmt.Fprintf(stdout, "[3/7] Comparando com origem (%s) e gravando na cópia local (%s)...\n", cfgOrigem.DBName, cfgCopia.DBName)
-	ctx := context.Background()
-	connOrigem, err := pgx.Connect(ctx, cfgOrigem.DSN())
-	if err != nil {
-		fmt.Fprintf(stderr, "ERRO ao conectar ao banco de origem (%s): %v\n", cfgOrigem.DBName, err)
-		return "", 1
-	}
-	defer connOrigem.Close(ctx)
-
 	pgOrigem, err := sink.NewPostgresSink(ctx, cfgOrigem)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO ao abrir sink de leitura (%s): %v\n", cfgOrigem.DBName, err)
@@ -193,25 +232,12 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	}
 	defer pgOrigem.Close(ctx)
 
-	connCopia, err := pgx.Connect(ctx, cfgCopia.DSN())
-	if err != nil {
-		fmt.Fprintf(stderr, "ERRO ao conectar à cópia local (%s): %v\n", cfgCopia.DBName, err)
-		return "", 1
-	}
-	defer connCopia.Close(ctx)
-
-	if err := mensal.AdquirirTravaBanco(ctx, connCopia); err != nil {
-		fmt.Fprintf(stderr, "ERRO: %v\n", err)
-		return "", 1
-	}
-	defer mensal.LiberarTravaBanco(ctx, connCopia)
-
 	tamBanco, err := mensal.TamanhoBancoBytes(ctx, connOrigem)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return "", 1
 	}
-	resEsp, err := mensal.VerificarEspacoTodosDiscos(ctx, connCopia, cfgCopia.Host, raiz, pasta, tamBanco)
+	resEsp, err := mensal.VerificarEspacoTodosDiscos(ctx, connCopia, mensal.DiscoBanco{Alvo: mensal.AlvoLocal, Comando: *discoCmd}, raiz, pasta, tamBanco)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return "", 1
@@ -230,12 +256,6 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			fmt.Fprintln(stdout, "Preparo cancelado.")
 			return "", 0
 		}
-	}
-
-	fpOrigem, err := mensal.CalcularImpressaoDigital(ctx, connOrigem)
-	if err != nil {
-		fmt.Fprintf(stderr, "ERRO ao calcular impressão digital da origem: %v\n", err)
-		return "", 1
 	}
 
 	// Dry-run na origem (nunca grava na origem!)
@@ -432,14 +452,14 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	// 6. Rodar dbt run + dbt test na cópia local
 	fmt.Fprintf(stdout, "[5/7] Executando dbt run e dbt test na cópia local (%s)...\n", cfgCopia.DBName)
 	tDBT := time.Now()
-	resRun, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "run", filepath.Join(pasta, "dbt-preparar-run.log"))
+	resRun, err := mensal.ExecutarDBT(ctx, dbtLocal, "", "run", filepath.Join(pasta, "dbt-preparar-run.log"))
 	if err != nil {
 		estado.Erro = err.Error()
 		_ = mensal.SalvarEstado(pasta, estado)
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return "", 1
 	}
-	resTest, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "test", filepath.Join(pasta, "dbt-preparar-test.log"))
+	resTest, err := mensal.ExecutarDBT(ctx, dbtLocal, "", "test", filepath.Join(pasta, "dbt-preparar-test.log"))
 	if err != nil {
 		estado.Erro = err.Error()
 		_ = mensal.SalvarEstado(pasta, estado)
@@ -658,14 +678,14 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		vlAntes := resumo.TotalDepoisVl
 		fmt.Fprintf(stdout, "Reexecutando dbt na cópia local (%s) após decisões que alteram valores...\n", cfgCopia.DBName)
 		tRecalc := time.Now()
-		resRun2, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "run", filepath.Join(pasta, "dbt-preparar-decisoes-run.log"))
+		resRun2, err := mensal.ExecutarDBT(ctx, dbtLocal, "", "run", filepath.Join(pasta, "dbt-preparar-decisoes-run.log"))
 		if err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
 			fmt.Fprintf(stderr, "ERRO: %v\n", err)
 			return "", 1
 		}
-		resTest2, err := mensal.ExecutarDBT(ctx, *dbtCmd, cfgCopia.DBName, "", "test", filepath.Join(pasta, "dbt-preparar-decisoes-test.log"))
+		resTest2, err := mensal.ExecutarDBT(ctx, dbtLocal, "", "test", filepath.Join(pasta, "dbt-preparar-decisoes-test.log"))
 		if err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
@@ -721,18 +741,23 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 	_ = mensal.SalvarEstado(pasta, estado)
 
 	fmt.Fprintf(stdout, "[7/7] Preparo concluído na pasta %s. Nada foi gravado na origem (%s).\n", pasta, cfgOrigem.DBName)
-	fmt.Fprintf(stdout, "Para aplicar: ingest aplicar --raiz %s --pasta %s --destino-db <banco> --dbt-cmd <cmd>\n", raiz, pasta)
+	fmt.Fprintf(stdout, "Para aplicar: ingest aplicar --raiz %s --pasta %s (com --producao, --papel-leitura e --site-url para a produção, ou --destino-db <banco> para uma cópia local)\n", raiz, pasta)
 	return pasta, 0
 }
+
+// esperaSite é o ritmo da conferência do site. A API guarda respostas em memória
+// por 5 minutos (CACHE_TTL_SECONDS); o limite passa um pouco disso.
+var esperaSite = mensal.EsperaSite{Pausa: 2 * time.Second, Intervalo: time.Minute, Limite: 6 * time.Minute}
 
 func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger *slog.Logger) int {
 	fs := flag.NewFlagSet("aplicar", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
 	pastaFlag := fs.String("pasta", "", "Pasta da execução preparada pelo comando preparar")
-	destinoDB := fs.String("destino-db", "", "Banco de destino (padrão: POSTGRES_DB)")
+	destinoDB := fs.String("destino-db", "", "Banco de destino (padrão: POSTGRES_DB com --producao, LOCAL_POSTGRES_DB sem)")
 	producao := fs.Bool("producao", false, "Confirma explicitamente que o destino é PRODUÇÃO")
-	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt (recebe DBT_DB, DBT_SCHEMA_SUFFIX, DBT_ACAO)")
+	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt (recebe DBT_ALVO, DBT_DB, DBT_SCHEMA_SUFFIX, DBT_ACAO e POSTGRES_* do banco do passo)")
+	discoCmd := fs.String("disco-cmd", os.Getenv("ATUALIZACAO_DISCO_CMD"), "Comando que imprime os bytes livres no disco do banco (recebe DISCO_ALVO: local ou producao)")
 	papelLeitura := fs.String("papel-leitura", os.Getenv("POSTGRES_READONLY_ROLE"), "Role somente leitura da API")
 	siteURL := fs.String("site-url", os.Getenv("ATUALIZACAO_SITE_URL"), "URL do site para conferência automática após a troca (1 pedido/2s)")
 	backupDirFlag := fs.String("backup-dir", "", "Pasta do backup (padrão: pasta da execução)")
@@ -746,6 +771,12 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 	if *producao && (*pularSite || strings.TrimSpace(*siteURL) == "") {
 		fmt.Fprintln(stderr, "ERRO: aplicar --producao exige --site-url (ou ATUALIZACAO_SITE_URL) e não permite --pular-site")
 		return 1
+	}
+	if !*producao {
+		if _, err := configLocal(); err != nil {
+			fmt.Fprintf(stderr, "ERRO: sem --producao, o destino é sempre uma cópia local: %v. Para a produção, informe --producao, --papel-leitura e --site-url.\n", err)
+			return 1
+		}
 	}
 
 	raiz, err := mensal.ValidarRaiz(*raizFlag)
@@ -775,10 +806,6 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
 	}
-	if estado.Concluida {
-		fmt.Fprintf(stdout, "A execução %s já foi concluída anteriormente.\n", estado.ID)
-		return 0
-	}
 	if estado.Etapa == "falha_restauracao" {
 		fmt.Fprintln(stderr, "============================================================")
 		fmt.Fprintln(stderr, "ATENÇÃO: EXECUÇÃO BLOQUEADA POR FALHA ANTERIOR NA RESTAURAÇÃO")
@@ -789,19 +816,46 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		return 1
 	}
 
-	cfg := sink.PostgresConfigFromEnv()
-	if strings.TrimSpace(*destinoDB) != "" {
-		cfg.DBName = strings.TrimSpace(*destinoDB)
-	}
-	if !*producao && !mensal.EhHostLocal(cfg.Host) {
-		fmt.Fprintf(stderr, "ERRO: o destino não é local (host: %q), mas --producao não foi informado. Informe --producao e --site-url para aplicar em destino remoto.\n", cfg.Host)
+	// Destino: servidor certo e papel da API, antes de qualquer gravação ou backup.
+	ctx := context.Background()
+	al, err := abrirAlvo(ctx, *producao, true, *destinoDB, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
 	}
-
-	alvoLabel := fmt.Sprintf("DESTINO: cópia local (banco %s)", cfg.DBName)
-	if *producao {
-		alvoLabel = fmt.Sprintf("DESTINO: PRODUÇÃO (banco %s)", cfg.DBName)
+	conn, cfg := al.conn, al.cfg
+	defer conn.Close(ctx)
+	if err := al.exigirPapel(ctx, *papelLeitura); err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
 	}
+	if estado.Destino != "" && estado.Destino != al.chave() {
+		fmt.Fprintln(stderr, "ERRO: esta execução já começou em outro destino, e o backup guardado é de lá. Rode preparar de novo para aplicar neste.")
+		return 1
+	}
+	noBanco, err := mensal.LerExecucaoNoBanco(ctx, conn, manifesto.ExecucaoID)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	if estado.Concluida {
+		if noBanco.Etapa == "desfeito" {
+			fmt.Fprintf(stderr, "ERRO: a execução %s foi concluída e depois desfeita. Rode preparar de novo.\n", estado.ID)
+			return 1
+		}
+		fmt.Fprintf(stdout, "A execução %s já foi concluída anteriormente.\n", estado.ID)
+		return 0
+	}
+	// O processo pode ter morrido entre a gravação no banco e a do estado.json.
+	switch {
+	case noBanco.Etapa == "trocado" && estado.Etapa == "dbt_ok":
+		estado.Etapa = "trocado"
+	case noBanco.Etapa == "desfeito" && (estado.Etapa == "gravado" || estado.Etapa == "dbt_ok" || estado.Etapa == "trocado"):
+		fmt.Fprintf(stdout, "A execução %s foi desfeita no banco; recomeça da gravação.\n", estado.ID)
+		estado.Etapa = "backup"
+	}
+
+	alvoLabel := "DESTINO: " + al.rotulo()
 	fmt.Fprintln(stdout, "============================================================")
 	fmt.Fprintln(stdout, alvoLabel)
 	fmt.Fprintf(stdout, "EXECUÇÃO: %s (etapa atual: %s)\n", manifesto.ExecucaoID, estado.Etapa)
@@ -821,15 +875,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		}
 	}
 
-	// 2. Conectar e adquirir trava no banco de destino
-	ctx := context.Background()
-	conn, err := pgx.Connect(ctx, cfg.DSN())
-	if err != nil {
-		fmt.Fprintf(stderr, "ERRO ao conectar ao banco de destino (%s): %v\n", cfg.DBName, err)
-		return 1
-	}
-	defer conn.Close(ctx)
-
+	// 2. Trava no banco de destino
 	if err := mensal.AdquirirTravaBanco(ctx, conn); err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
@@ -844,6 +890,19 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 			return 1
 		}
 		if !fpAtual.Igual(manifesto.OrigemFingerprint) {
+			ultima, err := mensal.LerExecucaoNoBanco(ctx, conn, "")
+			if err != nil {
+				fmt.Fprintf(stderr, "ERRO: %v\n", err)
+				return 1
+			}
+			if ultima.Aberta() {
+				comando := "ingest desfazer --destino-db " + cfg.DBName
+				if *producao {
+					comando = "ingest desfazer --producao --papel-leitura <papel>"
+				}
+				fmt.Fprintf(stderr, "ERRO: o banco de destino tem a execução %s gravada e não concluída (etapa %q); ela parou no meio. Rode %q para voltar ao que era e depois repita o aplicar.\n", ultima.ID, ultima.Etapa, comando)
+				return 1
+			}
 			fmt.Fprintln(stderr, "ERRO: o banco de destino mudou desde o preparar (contratos, classificação, documentos, tabelas de control ou datas diferem). Rode preparar novamente.")
 			return 1
 		}
@@ -870,7 +929,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 	if backupDir == "" {
 		backupDir = pasta
 	}
-	resEsp, err := mensal.VerificarEspacoTodosDiscos(ctx, conn, cfg.Host, raiz, backupDir, tamBanco)
+	resEsp, err := mensal.VerificarEspacoTodosDiscos(ctx, conn, al.disco(*discoCmd), raiz, backupDir, tamBanco)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
@@ -892,8 +951,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		fmt.Fprintln(stdout, "[1/5] Gerando e testando backup (pg_dump + SHA-256 + restauração em banco temporário)...")
 		tBkp := time.Now()
 		dumpPath := filepath.Join(backupDir, "backup-antes.dump")
-		cfgLocal := sink.PostgresConfigFromEnv()
-		hashBkp, tamBkp, err := mensal.FazerETestarBackup(ctx, conn, cfg, cfgLocal, dumpPath)
+		hashBkp, tamBkp, err := mensal.FazerETestarBackup(ctx, conn, cfg, al.local, dumpPath)
 		if err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
@@ -901,6 +959,7 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 			return 1
 		}
 		estado.Etapa = "backup"
+		estado.Destino = al.chave()
 		estado.Tempos["backup"] = time.Since(tBkp).Round(time.Millisecond).String()
 		_ = mensal.SalvarEstado(pasta, estado)
 		fmt.Fprintf(stdout, "  Backup validado: %d MB (SHA-256 %s...)\n", tamBkp>>20, hashBkp[:12])
@@ -972,10 +1031,10 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 	if estado.Etapa == "gravado" {
 		fmt.Fprintln(stdout, "[3/5] Montando esquemas *_novo com dbt run + dbt test e conferindo totais...")
 		tDBT := time.Now()
-		_, runErr := mensal.ExecutarDBT(ctx, *dbtCmd, cfg.DBName, "_novo", "run", filepath.Join(pasta, "dbt-aplicar-run.log"))
+		_, runErr := mensal.ExecutarDBT(ctx, al.dbt(*dbtCmd), "_novo", "run", filepath.Join(pasta, "dbt-aplicar-run.log"))
 		var testErr, cmpErr error
 		if runErr == nil {
-			_, testErr = mensal.ExecutarDBT(ctx, *dbtCmd, cfg.DBName, "_novo", "test", filepath.Join(pasta, "dbt-aplicar-test.log"))
+			_, testErr = mensal.ExecutarDBT(ctx, al.dbt(*dbtCmd), "_novo", "test", filepath.Join(pasta, "dbt-aplicar-test.log"))
 		}
 		if runErr == nil && testErr == nil {
 			cmpErr = mensal.CompararTotaisComResumo(ctx, conn, "marts_novo", manifesto)
@@ -1011,7 +1070,9 @@ func runAplicar(args []string, stdin io.Reader, stdout, stderr io.Writer, logger
 		return 1
 	}
 	if !*pularSite && strings.TrimSpace(*siteURL) != "" {
-		if err := mensal.ConferirSitePublico(ctx, *siteURL, 2*time.Second, &manifesto); err != nil {
+		espera := esperaSite
+		espera.Aviso = func(msg string) { fmt.Fprintf(stdout, "  Esperando o site: %s\n", msg) }
+		if err := mensal.ConferirSitePublico(ctx, *siteURL, espera, &manifesto); err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
 			fmt.Fprintf(stderr, "ERRO na conferência do site (%s): %v\nUse 'ingest desfazer' se precisar reverter.\n", *siteURL, err)
@@ -1043,11 +1104,12 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 	fs := flag.NewFlagSet("atualizar-mensal", flag.ContinueOnError)
 	fs.SetOutput(stderr)
 	raizFlag := fs.String("raiz", os.Getenv("ATUALIZACAO_RAIZ"), "Pasta raiz fora do repositório (0700)")
-	origemDB := fs.String("origem-db", "", "Banco de origem (padrão: POSTGRES_DB)")
+	origemDB := fs.String("origem-db", "", "Banco de origem no servidor local (padrão: LOCAL_POSTGRES_DB)")
 	copiaDB := fs.String("copia-db", os.Getenv("ATUALIZACAO_COPIA_DB"), "Banco de cópia local")
-	destinoDB := fs.String("destino-db", "", "Banco de destino para aplicar (padrão: mesmo de --origem-db)")
+	destinoDB := fs.String("destino-db", "", "Banco de destino para aplicar (padrão: POSTGRES_DB com --producao, o de --origem-db sem)")
 	producao := fs.Bool("producao", false, "Confirma que o destino é PRODUÇÃO")
 	dbtCmd := fs.String("dbt-cmd", os.Getenv("ATUALIZACAO_DBT_CMD"), "Comando para rodar o dbt")
+	discoCmd := fs.String("disco-cmd", os.Getenv("ATUALIZACAO_DISCO_CMD"), "Comando que imprime os bytes livres no disco do banco (recebe DISCO_ALVO: local ou producao)")
 	baseURL := fs.String("base", os.Getenv("PORTAL_API_BASE"), "URL base da API do portal")
 	csvInformado := fs.String("csv", "", "Arquivo CSV de contratos já baixado")
 	dataDownload := fs.String("data-download", "", "Data do download (AAAA-MM-DD)")
@@ -1067,7 +1129,27 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 		return 1
 	}
 
-	prepArgs := []string{"--raiz", *raizFlag, "--copia-db", *copiaDB, "--dbt-cmd", *dbtCmd, "--encoding", *encoding}
+	stdin = leitorPorLinha{stdin}
+
+	// Com --producao, o que faria o aplicar recusar aparece antes do download.
+	if *producao && !*soResumo {
+		if strings.TrimSpace(*siteURL) == "" {
+			fmt.Fprintln(stderr, "ERRO: --producao exige --site-url (ou ATUALIZACAO_SITE_URL)")
+			return 1
+		}
+		ctx := context.Background()
+		al, err := abrirAlvo(ctx, true, true, *destinoDB, stderr)
+		if err == nil {
+			err = al.exigirPapel(ctx, *papelLeitura)
+			al.conn.Close(ctx)
+		}
+		if err != nil {
+			fmt.Fprintf(stderr, "ERRO: %v\n", err)
+			return 1
+		}
+	}
+
+	prepArgs := []string{"--raiz", *raizFlag, "--copia-db", *copiaDB, "--dbt-cmd", *dbtCmd, "--disco-cmd", *discoCmd, "--encoding", *encoding}
 	if *origemDB != "" {
 		prepArgs = append(prepArgs, "--origem-db", *origemDB)
 	}
@@ -1107,10 +1189,10 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 		return code
 	}
 
-	apArgs := []string{"--raiz", *raizFlag, "--pasta", pasta, "--dbt-cmd", *dbtCmd}
+	apArgs := []string{"--raiz", *raizFlag, "--pasta", pasta, "--dbt-cmd", *dbtCmd, "--disco-cmd", *discoCmd}
 	if *destinoDB != "" {
 		apArgs = append(apArgs, "--destino-db", *destinoDB)
-	} else if *origemDB != "" {
+	} else if *origemDB != "" && !*producao {
 		apArgs = append(apArgs, "--destino-db", *origemDB)
 	}
 	if *producao {
@@ -1128,7 +1210,8 @@ func runAtualizarMensal(args []string, stdin io.Reader, stdout, stderr io.Writer
 func runDesfazer(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs := flag.NewFlagSet("desfazer", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	destinoDB := fs.String("destino-db", "", "Banco alvo (padrão: POSTGRES_DB)")
+	destinoDB := fs.String("destino-db", "", "Banco alvo (padrão: POSTGRES_DB com --producao, LOCAL_POSTGRES_DB sem)")
+	producao := fs.Bool("producao", false, "Confirma explicitamente que o alvo é PRODUÇÃO")
 	acervoDir := fs.String("acervo", "", "Pasta acervo/ local para restaurar arquivos (opcional)")
 	papelLeitura := fs.String("papel-leitura", os.Getenv("POSTGRES_READONLY_ROLE"), "Role somente leitura da API")
 	lockTimeout := fs.Duration("lock-timeout", 5*time.Second, "Tempo máximo de espera por trava")
@@ -1136,16 +1219,17 @@ func runDesfazer(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 1
 	}
 	ctx := context.Background()
-	cfg := sink.PostgresConfigFromEnv()
-	if strings.TrimSpace(*destinoDB) != "" {
-		cfg.DBName = strings.TrimSpace(*destinoDB)
-	}
-	conn, err := pgx.Connect(ctx, cfg.DSN())
+	al, err := abrirAlvo(ctx, *producao, false, *destinoDB, stderr)
 	if err != nil {
-		fmt.Fprintf(stderr, "ERRO ao conectar ao banco (%s): %v\n", cfg.DBName, err)
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
 	}
+	conn := al.conn
 	defer conn.Close(ctx)
+	if err := al.exigirPapel(ctx, *papelLeitura); err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
 
 	plano, err := mensal.InspecionarDesfazer(ctx, conn)
 	if err != nil {
@@ -1157,7 +1241,7 @@ func runDesfazer(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return 0
 	}
 
-	fmt.Fprintf(stdout, "PLANO DE DESFAZER (banco %s)\n", cfg.DBName)
+	fmt.Fprintf(stdout, "PLANO DE DESFAZER\n  Destino: %s\n", al.rotulo())
 	fmt.Fprintf(stdout, "  Execução: %s (etapa: %s)\n", plano.ExecucaoID, plano.Etapa)
 	fmt.Fprintf(stdout, "  Voltar esquemas (*_anterior -> ativos): %t\n", plano.VoltaEsquemas)
 	fmt.Fprintf(stdout, "  Voltar tabelas brutas e controle (backup_anterior): %t\n", plano.VoltaBrutas)
@@ -1203,11 +1287,19 @@ func runRegistrarConferencia(args []string, stdout, stderr io.Writer) int {
 	fonte := fs.String("fonte", "", "Fonte oficial da conferência")
 	urlFonte := fs.String("url", "", "URL da fonte (opcional)")
 	dataConf := fs.String("data", "", "Data da conferência AAAA-MM-DD (padrão: hoje)")
+	destinoDB := fs.String("destino-db", "", "Banco em que registrar (padrão: POSTGRES_DB com --producao, LOCAL_POSTGRES_DB sem)")
+	producao := fs.Bool("producao", false, "Registra em PRODUÇÃO")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
 	ctx := context.Background()
-	pgSink, err := sink.NewPostgresSink(ctx, sink.PostgresConfigFromEnv())
+	al, err := abrirAlvo(ctx, *producao, false, *destinoDB, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	defer al.conn.Close(ctx)
+	pgSink, err := sink.NewPostgresSink(ctx, al.cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
@@ -1245,7 +1337,7 @@ func runRegistrarConferencia(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
 	}
-	fmt.Fprintln(stdout, "Conferência registrada em control.conferencia_aceita.")
+	fmt.Fprintf(stdout, "Conferência registrada em control.conferencia_aceita: %s.\n", al.rotulo())
 	return 0
 }
 
@@ -1258,6 +1350,8 @@ func runDecidirUnidade(args []string, stdout, stderr io.Writer) int {
 	qt := fs.Int("contratos", 0, "Quantidade de contratos em comum")
 	periodo := fs.String("periodo", "", "Período aproximado")
 	prova := fs.String("prova", "", "Descrição curta da evidência")
+	destinoDB := fs.String("destino-db", "", "Banco em que registrar (padrão: POSTGRES_DB com --producao, LOCAL_POSTGRES_DB sem)")
+	producao := fs.Bool("producao", false, "Registra em PRODUÇÃO")
 	if err := fs.Parse(args); err != nil {
 		return 1
 	}
@@ -1267,7 +1361,13 @@ func runDecidirUnidade(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 	ctx := context.Background()
-	pgSink, err := sink.NewPostgresSink(ctx, sink.PostgresConfigFromEnv())
+	al, err := abrirAlvo(ctx, *producao, false, *destinoDB, stderr)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return 1
+	}
+	defer al.conn.Close(ctx)
+	pgSink, err := sink.NewPostgresSink(ctx, al.cfg)
 	if err != nil {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
@@ -1285,7 +1385,7 @@ func runDecidirUnidade(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "ERRO: %v\n", err)
 		return 1
 	}
-	fmt.Fprintf(stdout, "Decisão %q registrada para %s -> %s.\n", dec, *origem, *destino)
+	fmt.Fprintf(stdout, "Decisão %q registrada para %s -> %s: %s.\n", dec, *origem, *destino, al.rotulo())
 	return 0
 }
 
@@ -1422,7 +1522,6 @@ func primeiroErro(errs ...error) error {
 // backup_anterior intacto, orienta o próximo passo e marca a etapa como não retomável.
 func reverterAntesDaTroca(ctx context.Context, conn *pgx.Conn, pasta string, estado *mensal.EstadoExecucao, stderr io.Writer, motivo string, errOrig error) {
 	_, errRest := mensal.RestaurarTabelasBrutas(ctx, conn)
-	_ = mensal.DescartarEsquemasNovos(ctx, conn)
 	if errRest != nil {
 		estado.Etapa = "falha_restauracao"
 		estado.Erro = fmt.Sprintf("erro em %s: %v | FALHA AO RESTAURAR TABELAS BRUTAS: %v", motivo, errOrig, errRest)

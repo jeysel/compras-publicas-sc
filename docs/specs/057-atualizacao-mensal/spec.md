@@ -239,17 +239,25 @@ sistema em 31/01.
 
 ### Gravação e troca
 - R40: Antes de gravar, THE SYSTEM SHALL fazer o backup do banco, conferir o hash e restaurá-lo na estação.
-  Se a restauração não for igual, para.
+  Se a restauração não for igual, para. O banco temporário fica no servidor da estação, nunca no de destino.
+- R40b: A estação e o destino têm conexões próprias. THE SYSTEM SHALL comparar os servidores pelo identificador,
+  e não pelo nome: com um túnel, a produção também atende em `localhost`. Se forem o mesmo, ou na dúvida, para
+  sem gravar.
+- R40c: Antes de gravar na cópia de trabalho, THE SYSTEM SHALL confirmar que ela é igual à origem.
 - R40a: Antes de gravar, THE SYSTEM SHALL conferir o espaço livre no disco do banco, no do backup e no da
   estação. IF não houver pelo menos o dobro do que a montagem e o backup vão ocupar, THEN para sem gravar.
+  O disco de outro servidor é medido por um comando configurável; sem ele, a pessoa confirma.
 - R41: THE SYSTEM SHALL gravar contratos, depois classificação, depois documentos, e rodar o dbt uma vez só.
 - R42: O dbt monta as tabelas em esquemas novos, ao lado dos atuais. A troca só acontece se `dbt test` passar
   e os números forem iguais aos do resumo. Até lá, o site segue com os dados anteriores completos.
 - R43: A troca dos esquemas e das permissões da API é uma transação só, com limite de espera. Se não
-  conseguir a trava, desiste sem mudar nada.
+  conseguir a trava, desiste sem mudar nada. Em produção o papel de leitura é obrigatório, e a transação só
+  termina se ele ler todas as tabelas de `marts`.
 - R44: IF algo falhar antes da troca, THEN o site não muda e as tabelas brutas voltam ao que eram. IF falhar
-  depois, THEN o comando oferece a volta (R46).
+  depois, THEN o comando oferece a volta (R46). Voltar inclui remover as tabelas que a gravação criou.
 - R45: Depois da troca, THE SYSTEM SHALL conferir o site público, um pedido por vez, com 2 segundos de pausa.
+  Se os números divergirem, pergunta de novo uma vez por minuto, por um pouco mais que os 5 minutos em que a
+  API guarda respostas. Se o site recusar o pedido (403, 429 ou 444), para na hora.
 
 ### Desfazer
 - R46: THE SYSTEM SHALL ter um comando que volta a última atualização inteira: esquemas, tabelas brutas,

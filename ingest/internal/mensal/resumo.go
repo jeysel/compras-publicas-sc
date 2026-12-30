@@ -64,7 +64,8 @@ type ResumoAtualizacao struct {
 	TardioSemAltData  int64
 
 	ClassificacaoMedida bool
-	SemCodigoNovos      int64
+	SemCodigoNovos      int64 // entraram nesta atualização
+	SemCodigoAntigos    int64 // já estavam na base
 	CodigosSemRamo      int64
 
 	DocsRecarregados  bool
@@ -371,7 +372,8 @@ func FormatarResumo(r ResumoAtualizacao) string {
 	if !r.ClassificacaoMedida {
 		b.WriteString("  não medido\n")
 	} else {
-		fmt.Fprintf(&b, "  Sem código (SIGEF): %d contrato(s). Código sem ramo: %d\n", r.SemCodigoNovos, r.CodigosSemRamo)
+		fmt.Fprintf(&b, "  Sem código (SIGEF): %d novo(s) e %d que já estavam na base. Código sem ramo: %d\n",
+			r.SemCodigoNovos, r.SemCodigoAntigos, r.CodigosSemRamo)
 	}
 
 	// EMPENHOS E PAGAMENTOS
@@ -586,14 +588,26 @@ func ColetarResumoBanco(ctx context.Context, connAntes, connDepois *pgx.Conn, sc
 		return r, fmt.Errorf("erro ao contar cadastros tardios novos sem data de alteração: %w", err)
 	}
 
-	// 8. Classificação (contratos novos SIGEF sem código e códigos sem ramo)
-	if err := connDepois.QueryRow(ctx, fmt.Sprintf(`
-		SELECT count(*)
+	// 8. Classificação (contratos do SIGEF sem código e códigos sem ramo)
+	semRows, err := connDepois.Query(ctx, fmt.Sprintf(`
+		SELECT cod_unidade_gestora || '|' || nu_contrato
 		FROM %s.mart_contrato
 		WHERE sistema_origem = 'SIGEF' AND fl_conta_no_total AND coalesce(cod_classificacao, '') = ''
-	`, schemaDepois)).Scan(&r.SemCodigoNovos); err != nil {
-		return r, fmt.Errorf("erro ao contar contratos sem código: %w", err)
+	`, schemaDepois))
+	if err != nil {
+		return r, fmt.Errorf("erro ao listar contratos sem código: %w", err)
 	}
+	semCodigo, err := pgx.CollectRows(semRows, pgx.RowTo[string])
+	if err != nil {
+		return r, fmt.Errorf("erro ao listar contratos sem código: %w", err)
+	}
+	if err := connAntes.QueryRow(ctx, fmt.Sprintf(`
+		SELECT count(*) FROM %s.mart_contrato
+		WHERE cod_unidade_gestora || '|' || nu_contrato = ANY($1)
+	`, schemaAntes), semCodigo).Scan(&r.SemCodigoAntigos); err != nil {
+		return r, fmt.Errorf("erro ao separar contratos sem código: %w", err)
+	}
+	r.SemCodigoNovos = int64(len(semCodigo)) - r.SemCodigoAntigos
 	var temRawClass bool
 	if err := connDepois.QueryRow(ctx, `SELECT to_regclass('raw.contratos_classificacao') IS NOT NULL`).Scan(&temRawClass); err != nil {
 		return r, err

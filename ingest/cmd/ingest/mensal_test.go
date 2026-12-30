@@ -12,6 +12,7 @@ import (
 
 func TestPrepararRecusaOrigemNaoLocal(t *testing.T) {
 	t.Setenv("POSTGRES_HOST", "db.remoto.exemplo")
+	t.Setenv("LOCAL_POSTGRES_HOST", "")
 	var out, errBuf bytes.Buffer
 	code := run([]string{"preparar", "--ignorar-janela-contabil", "--copia-db", "copia"}, strings.NewReader(""), &out, &errBuf)
 	if code == 0 {
@@ -100,6 +101,7 @@ func TestAplicarRecusaDestinoNaoLocalSemProducao(t *testing.T) {
 	}
 
 	t.Setenv("POSTGRES_HOST", "db.remoto.exemplo")
+	t.Setenv("LOCAL_POSTGRES_HOST", "")
 	var out, errBuf bytes.Buffer
 	code := run([]string{"aplicar", "--raiz", raiz, "--pasta", pasta}, strings.NewReader(""), &out, &errBuf)
 	if code == 0 {
