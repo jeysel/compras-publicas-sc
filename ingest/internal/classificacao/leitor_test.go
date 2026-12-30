@@ -126,8 +126,13 @@ func TestUmPedidoPorVezComPausaDepoisDaResposta(t *testing.T) {
 	f := &fonte{meses: dados()}
 	l, _ := montar(t, f)
 	l.Pausa = 40 * time.Millisecond
+	registrados := 0
+	l.Registro = func(portal.Pedido) { registrados++ }
 	if _, err := l.LerPeriodo(context.Background(), mes("2024-01"), mes("2024-02")); err != nil {
 		t.Fatal(err)
+	}
+	if registrados != len(f.pedidos) {
+		t.Fatalf("%d pedidos feitos e %d registrados", len(f.pedidos), registrados)
 	}
 	if f.paralelo {
 		t.Fatal("houve pedidos ao mesmo tempo")

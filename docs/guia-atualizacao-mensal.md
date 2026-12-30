@@ -29,7 +29,7 @@
      --dbt-cmd "$ATUALIZACAO_DBT_CMD" --base "$PORTAL_API_BASE" --classificar --ler-fichas
    ```
    (Para usar um CSV já baixado, passe `--csv <arquivo> --data-download AAAA-MM-DD --periodo-ate AAAA-MM-DD`; para documentos, `--docs-manifesto <manifesto.json>` ou `--baixar-docs`.)
-4. Leia `AAAA-MM-DD/resumo.txt` inteiro e os CSVs de detalhe (`detalhes-originais.csv`, `detalhes-regras.csv`, `detalhes-reconferir.csv`, `detalhes-duvidas.csv`). Se aceitar decisões interativas (fichas fechadas, destaques ou unidades sucessoras), o `preparar` reexecuta o dbt na cópia e mostra o resumo atualizado antes de salvar o manifesto.
+4. Leia `AAAA-MM-DD/resumo.txt` inteiro e os CSVs de detalhe (`detalhes-originais.csv`, `detalhes-regras.csv`, `detalhes-reconferir.csv`, `detalhes-duvidas.csv`, `detalhes-unidades.csv`). O `pedidos-portal.jsonl` traz cada pedido feito ao portal, com hora, endereço e resultado, o que foi reaproveitado sem pedido e um retrato do arquivo de contratos novo e do anterior. Se aceitar decisões interativas (fichas fechadas, destaques ou unidades sucessoras), o `preparar` reexecuta o dbt na cópia e mostra o resumo atualizado antes de salvar o manifesto.
 5. **Aplicar (após revisar o resumo):** confere os hashes dos arquivos e a impressão digital do banco de destino, exibe o resumo e exige `sim` exato (qualquer outra resposta ou Enter vazio cancela sem gravar). Faz backup testado (`pg_dump` + SHA-256 + restauração em banco temporário local), guarda `raw.*`/`control.*`, grava os dados, roda `dbt run`/`test` nos esquemas `*_novo`, confere os totais no centavo (total, por ano e pago), faz a troca atômica e testa o site:
    ```bash
    # ensaio em uma cópia local
@@ -49,7 +49,7 @@
   - Contratos com valor original trocado pela fonte (o valor anterior é mantido automaticamente e a conta da ficha aparece logo abaixo).
   - Contratos com outra gestão (`cdgestao`), listas conferidas que mudaram (`reconferir`) e cadastros tardios novos sem data de alteração.
   - Novo destaque da página inicial sem conferência — use `ingest registrar-conferencia --tipo <tipo> ... --texto <txt> --fonte <fonte>` para aprovar sem mudar código. Sem `--producao`, o registro vai para a cópia local; em produção, faça-o antes do backup que dá origem às cópias.
-  - Pares candidatos de unidades sucessoras com 3+ contratos em comum — responda no `preparar` ou use `ingest decidir-unidade --origem <ug1> --destino <ug2> --decisao sim|nao|depois`.
+  - Pares candidatos de unidades sucessoras com 3+ contratos em comum (o resumo traz a quantidade; a lista fica em `detalhes-unidades.csv`) — responda no `preparar` ou use `ingest decidir-unidade --origem <ug1> --destino <ug2> --decisao sim|nao|depois`.
 
 ## Como desfazer
 Um único comando inspeciona a última execução, avisa se houver conferências aceitas depois dela, exige `sim` exato e reverte em **uma única transação** esquemas (`staging`, `intermediate`, `marts`), tabelas brutas (`raw.*`, `control.*`), datas dos sistemas e o acervo local:

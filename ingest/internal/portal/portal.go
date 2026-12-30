@@ -37,6 +37,27 @@ type Cliente struct {
 	Agente string
 	Pausa  time.Duration
 	HTTP   *http.Client
+	// Registro, se houver, recebe cada pedido feito, inclusive os que falharam.
+	Registro func(Pedido)
+}
+
+// Pedido é o que se guarda de cada pedido. O resultado nunca leva trecho da resposta.
+type Pedido struct {
+	Endereco  string
+	Resultado string // "HTTP 200" ou o motivo da falha
+	Bytes     int64
+	SHA256    string // só de arquivo
+}
+
+func (c Cliente) registrar(endereco string, bytes int64, hashHex string, err error) {
+	if c.Registro == nil {
+		return
+	}
+	p := Pedido{Endereco: endereco, Resultado: "HTTP 200", Bytes: bytes, SHA256: hashHex}
+	if err != nil {
+		p.Resultado = err.Error()
+	}
+	c.Registro(p)
 }
 
 // JSON devolve o corpo de uma resposta 200 que seja um objeto JSON. Tenta de novo, com
@@ -50,6 +71,7 @@ func (c Cliente) JSON(ctx context.Context, endereco string, log *slog.Logger) ([
 			}
 		}
 		corpo, repetir, err := c.pedir(ctx, endereco)
+		c.registrar(endereco, int64(len(corpo)), "", err)
 		if errEspera := esperar(ctx, c.Pausa); errEspera != nil {
 			return nil, errEspera
 		}
@@ -122,6 +144,7 @@ func (c Cliente) Arquivo(ctx context.Context, endereco, destPath string, log *sl
 			}
 		}
 		hashHex, tamanho, repetir, err := c.pedirArquivo(ctx, endereco, destPath)
+		c.registrar(endereco, tamanho, hashHex, err)
 		if errEspera := esperar(ctx, c.Pausa); errEspera != nil {
 			return "", 0, errEspera
 		}

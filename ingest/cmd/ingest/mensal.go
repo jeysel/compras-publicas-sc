@@ -124,6 +124,13 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		fmt.Fprintf(stdout, "Retomando preparo %s (etapa anterior: %q).\n", estado.ID, estado.Etapa)
 	}
 
+	registro, err := mensal.AbrirRegistroPortal(pasta)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
+	defer registro.Fechar()
+
 	// As duas cópias são conferidas antes do download: servidor da estação e
 	// conteúdo igual. Uma cópia já usada herdaria decisões de outra tentativa.
 	ctx := context.Background()
@@ -181,8 +188,10 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			Agente: "ComprasPublicasSC/1.0",
 			Pausa:  2 * time.Second,
 			HTTP:   &http.Client{Timeout: 2 * time.Minute},
+
+			Registro: registro.Pedidos("contratos"),
 		}
-		_, _, _, err := mensal.BaixarContratos(context.Background(), cli, *baseURL, dest, hoje.Year(), logger)
+		_, _, reaproveitado, err := mensal.BaixarContratos(context.Background(), cli, *baseURL, dest, hoje.Year(), logger)
 		if err != nil {
 			estado.Erro = err.Error()
 			_ = mensal.SalvarEstado(pasta, estado)
@@ -190,6 +199,9 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			return "", 2
 		}
 		csvPath = dest
+		if reaproveitado {
+			registro.Anotar(mensal.LinhaRegistroPortal{Tipo: mensal.RegistroReaproveitado, Item: "contratos", Detalhe: filepath.Base(dest)})
+		}
 		if dlData == "" {
 			dlData = hoje.Format("2006-01-02")
 		}
@@ -202,6 +214,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			fmt.Fprintf(stderr, "ERRO no caminho do CSV: %v\n", err)
 			return "", 1
 		}
+		registro.Anotar(mensal.LinhaRegistroPortal{Tipo: mensal.RegistroInformado, Item: "contratos", Detalhe: filepath.Base(csvPath)})
 		if dlData == "" {
 			dlData = hoje.Format("2006-01-02")
 		}
@@ -219,6 +232,26 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		_ = mensal.SalvarEstado(pasta, estado)
 		fmt.Fprintf(stderr, "ERRO DE VALIDAÇÃO: %v\n", err)
 		return "", 1
+	}
+	retrato, err := retratarCSV("novo", csvPath, dlData, rows, stats.TotalLidas)
+	if err != nil {
+		fmt.Fprintf(stderr, "ERRO ao descrever o CSV: %v\n", err)
+		return "", 1
+	}
+	registro.Anotar(mensal.LinhaRegistroPortal{Tipo: mensal.RegistroArquivo, Item: "contratos", Arquivo: &retrato})
+	// O do acervo é o da última atualização aplicada. Sem ele, só não há comparação.
+	anterior := filepath.Join(raiz, "acervo", "contratos.csv")
+	if _, err := os.Stat(anterior); err == nil {
+		rowsAnt, statsAnt, err := normalizer.LoadAndPrepareCSV(anterior, *encoding)
+		var retratoAnt mensal.RetratoCSV
+		if err == nil {
+			retratoAnt, err = retratarCSV("anterior", anterior, dlData, rowsAnt, statsAnt.TotalLidas)
+		}
+		if err != nil {
+			fmt.Fprintf(stdout, "AVISO: não li o arquivo da atualização anterior, e o novo fica sem comparação: %v\n", err)
+		} else {
+			registro.Anotar(mensal.LinhaRegistroPortal{Tipo: mensal.RegistroArquivo, Item: "contratos", Arquivo: &retratoAnt})
+		}
 	}
 	estado.Etapa = "validado"
 	estado.Tempos["download_validacao"] = time.Since(t0).Round(time.Millisecond).String()
@@ -301,7 +334,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			})
 		}
 		leitorF := &fichas.Leitor{
-			Cliente: portal.Cliente{Agente: "leitura-dados-publicos/1.0", Pausa: pausaMinima, HTTP: &http.Client{Timeout: 90 * time.Second}},
+			Cliente: portal.Cliente{Agente: "leitura-dados-publicos/1.0", Pausa: pausaMinima, HTTP: &http.Client{Timeout: 90 * time.Second}, Registro: registro.Pedidos("fichas")},
 			Base:    strings.TrimRight(*baseURL, "/"),
 			Pasta:   fichasDirFinal,
 			Log:     logger,
@@ -309,6 +342,9 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		}
 		rf, err := leitorF.Ler(ctx, chaves)
 		fmt.Fprintf(stdout, "  Fichas lidas: %d | já prontas: %d | sem ficha: %d\n", rf.Lidas, rf.JaProntas, rf.SemFicha)
+		if rf.JaProntas > 0 {
+			registro.Anotar(mensal.LinhaRegistroPortal{Tipo: mensal.RegistroReaproveitado, Item: "fichas", Detalhe: fmt.Sprintf("%d ficha(s)", rf.JaProntas)})
+		}
 		if err != nil {
 			fmt.Fprintf(stderr, "ERRO ao ler fichas: %v\n", err)
 			return "", 2
@@ -341,6 +377,8 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			HTTP:   &http.Client{Timeout: 60 * time.Second},
 			Log:    logger,
 			Agora:  time.Now,
+
+			Registro: registro.Pedidos("classificacao"),
 		}
 		for _, ym := range mesesNovosSigef {
 			mesDt, err := time.Parse("2006-01", ym)
@@ -350,6 +388,9 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			rc, err := leitorC.LerPeriodo(ctx, mesDt, mesDt)
 			fmt.Fprintf(stdout, "  Classificação %s: lidos=%d já_prontos=%d contratos=%d sem_código=%d\n",
 				ym, len(rc.Lidos), len(rc.JaProntos), rc.Contratos, rc.SemCodigo)
+			for _, m := range rc.JaProntos {
+				registro.Anotar(mensal.LinhaRegistroPortal{Tipo: mensal.RegistroReaproveitado, Item: "classificacao", Detalhe: m})
+			}
 			if err != nil {
 				fmt.Fprintf(stderr, "ERRO ao ler classificação (%s): %v\n", ym, err)
 				return "", 2
@@ -419,6 +460,8 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			Agente: "ComprasPublicasSC/1.0",
 			Pausa:  2 * time.Second,
 			HTTP:   &http.Client{Timeout: 3 * time.Minute},
+
+			Registro: registro.Pedidos("documentos"),
 		}
 		pastaDocs := filepath.Join(pasta, "documentos")
 		manPath, alertasQ, nBaix, nReap, err := mensal.BaixarEMontarManifestoDocumentos(
@@ -431,6 +474,9 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 			return "", 2
 		}
 		fmt.Fprintf(stdout, "  Documentos: %d baixado(s), %d reaproveitado(s), %d alerta(s) de queda.\n", nBaix, nReap, len(alertasQ))
+		if nReap > 0 {
+			registro.Anotar(mensal.LinhaRegistroPortal{Tipo: mensal.RegistroReaproveitado, Item: "documentos", Detalhe: fmt.Sprintf("%d arquivo(s)", nReap)})
+		}
 		alertasDocs = alertasQ
 		*docsManifesto = manPath
 	}
@@ -480,6 +526,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		}
 		r.DataReferencia = formatarDataBR(dlData)
 		r.NadaGravadoAinda = true
+		r.Pasta = pasta
 		r.ColunasExtras = stats.ColunasExtras
 		r.ContratosMedidos = true
 		r.SigefNovos = sigefNovos
@@ -716,6 +763,10 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 		fmt.Fprintln(stdout, mensal.FormatarResumo(resumo))
 	}
 
+	if err := registro.Erro(); err != nil {
+		fmt.Fprintf(stderr, "ERRO: %v\n", err)
+		return "", 1
+	}
 	manifesto := mensal.ManifestoPreparar{
 		ExecucaoID:          estado.ID,
 		DataDownload:        dlData,

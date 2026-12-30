@@ -49,6 +49,8 @@ type Leitor struct {
 	HTTP   *http.Client
 	Log    *slog.Logger
 	Agora  func() time.Time
+	// Registro, se houver, recebe cada pedido feito ao portal.
+	Registro func(portal.Pedido)
 }
 
 // Contrato é tudo o que se guarda de cada linha da lista.
@@ -289,7 +291,7 @@ func (l *Leitor) endereco(de, ate time.Time, pagina int) string {
 }
 
 func (l *Leitor) pagina(ctx context.Context, de, ate time.Time, pagina int) (*resposta, error) {
-	c := portal.Cliente{Agente: l.Agente, Pausa: l.Pausa, HTTP: l.HTTP}
+	c := portal.Cliente{Agente: l.Agente, Pausa: l.Pausa, HTTP: l.HTTP, Registro: l.Registro}
 	corpo, err := c.JSON(ctx, l.endereco(de, ate, pagina), l.Log.With("de", de.Format(time.DateOnly), "pagina", pagina))
 	if err != nil {
 		return nil, err

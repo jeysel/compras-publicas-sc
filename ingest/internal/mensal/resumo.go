@@ -80,6 +80,7 @@ type ResumoAtualizacao struct {
 
 	DestaquesNovos []DestaqueCandidato
 	ParesUnidades  []ParUnidadeCandidato
+	Pasta          string // onde ficam os detalhes; vazia, o resumo cita só o nome do arquivo
 }
 
 type OriginalResumo struct {
@@ -196,10 +197,14 @@ func FormatarResumo(r ResumoAtualizacao) string {
 			alertas = append(alertas, fmt.Sprintf("  Novo destaque sem conferência (%s): %s (%s).", d.Tipo, d.Chave, fmtReais(d.Valor)))
 		}
 	}
+	paresDecidir := 0
 	for _, p := range r.ParesUnidades {
 		if p.QtContratos >= 3 {
-			alertas = append(alertas, fmt.Sprintf("  Par candidato de unidades sucessoras: %s -> %s (%d contratos em comum; pede decisão).", p.CodOrigem, p.CodDestino, p.QtContratos))
+			paresDecidir++
 		}
+	}
+	if paresDecidir > 0 {
+		alertas = append(alertas, fmt.Sprintf("  %d par(es) de unidades que podem ser a mesma pedem decisão. Lista: %s", paresDecidir, filepath.Join(r.Pasta, "detalhes-unidades.csv")))
 	}
 	for _, ad := range r.AlertasDocumentos {
 		alertas = append(alertas, "  "+ad)
@@ -357,14 +362,8 @@ func FormatarResumo(r ResumoAtualizacao) string {
 	// UNIDADES SUCESSORAS (R54)
 	if len(r.ParesUnidades) > 0 {
 		b.WriteString("\nUNIDADES SUCESSORAS CANDIDATAS\n")
-		for _, p := range r.ParesUnidades {
-			acao := "informativo"
-			if p.QtContratos >= 3 {
-				acao = "decidir (sim/não/depois)"
-			}
-			fmt.Fprintf(&b, "  %s -> %s: %d contrato(s) em comum (%s) [%s]\n",
-				p.CodOrigem, p.CodDestino, p.QtContratos, p.Sinal, acao)
-		}
+		fmt.Fprintf(&b, "  %d par(es), %d com 3 ou mais contratos em comum. Lista: %s\n",
+			len(r.ParesUnidades), paresDecidir, filepath.Join(r.Pasta, "detalhes-unidades.csv"))
 	}
 
 	// CLASSIFICAÇÃO
@@ -805,6 +804,18 @@ func SalvarDetalhesResumo(pasta string, r ResumoAtualizacao) error {
 		linRec = append(linRec, []string{rc.CodUG, rc.NuContrato, rc.Tipo, fmt.Sprintf("%.2f", rc.AntesVl), fmt.Sprintf("%.2f", rc.DepoisVl), strconv.FormatBool(rc.MudouAno)})
 	}
 	if err := escreverCSV("detalhes-reconferir.csv", []string{"cod_ug", "nu_contrato", "tipo", "vl_antes", "vl_depois", "mudou_ano"}, linRec); err != nil {
+		return err
+	}
+
+	var linUni [][]string
+	for _, p := range r.ParesUnidades {
+		acao := "informativo"
+		if p.QtContratos >= 3 {
+			acao = "decidir"
+		}
+		linUni = append(linUni, []string{p.CodOrigem, p.CodDestino, strconv.Itoa(p.QtContratos), p.Sinal, acao})
+	}
+	if err := escreverCSV("detalhes-unidades.csv", []string{"cod_ug_origem", "cod_ug_destino", "qt_contratos", "sinal", "acao"}, linUni); err != nil {
 		return err
 	}
 
