@@ -85,6 +85,7 @@ main:focus { outline: none; }
 }
 .botao:hover { border-color: var(--texto); }
 .botao[disabled] { opacity: 0.5; cursor: default; }
+#botao-tema:not(:hover) { border-color: var(--linha-forte); }
 .botao-menu { display: none; margin-left: auto; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 .botao-menu span, .botao-menu span::before, .botao-menu span::after { display: block; width: 20px; height: 2px; margin: 0 auto; background: var(--texto); }
 .botao-menu span { position: relative; }
@@ -340,6 +341,7 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
 .carregando { opacity: 0.55; }
 @media (prefers-reduced-motion: no-preference) {
   .esqueleto { animation: pulsar 1.4s ease-in-out infinite; }
+  #lista { transition: opacity 0.15s ease-out; }
   @keyframes pulsar { 50% { opacity: 0.5; } }
 }
 
