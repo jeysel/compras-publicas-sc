@@ -54,7 +54,7 @@ Aceite:
 - [x] Nenhuma comparação usa períodos diferentes para o mesmo sistema, por teste.
 - [x] Antes da primeira carga do ano, não aparece ano vazio.
 - [x] SICOP sem dados em 31 de março e em 1º de abril: antes espera, depois muda com aviso, por teste.
-- [ ] **Ponto de parada:** telas revisadas.
+- [x] **Ponto de parada:** telas revisadas.
 
 ### T5 — Download (R13 a R20)
 Nível: médio.
@@ -110,7 +110,7 @@ Caminhos: `docs/`.
 Aceite:
 - [x] Atualização inteira contra uma cópia local no papel de produção: com "não", sem resposta e com "sim".
 - [x] Tempo de cada etapa anotado na spec.
-- [ ] **Ponto de parada:** resumo e tempos revisados.
+- [x] **Ponto de parada:** resumo e tempos revisados.
 
 ### T10a — Caminho da produção (R40 a R46)
 Nível: alto (é o que a primeira carga real vai usar).
@@ -131,6 +131,9 @@ Depende de aprovação própria.
 Nível: alto (produção).
 Caminhos: `deploy/`.
 Aceite:
-- [ ] Backup restaurado e comparado na estação.
-- [ ] Produção com os mesmos números do resumo.
-- [ ] Páginas conferidas no endereço público.
+- [x] Backup restaurado e comparado na estação.
+- [x] Produção com os mesmos números do resumo.
+- [x] Páginas conferidas no endereço público.
+
+Feita em 30/12/2026, só com contratos. Os tempos, o que ficou de fora e as melhorias estão na
+[spec](spec.md#primeira-carga-em-produção-30122026).
