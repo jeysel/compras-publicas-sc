@@ -106,15 +106,3 @@ export function montarMapa(grandes: readonly number[], faixas: readonly number[]
   });
   return { blocos: blocos.map(pct), faixas: tiras.map(pct) };
 }
-
-/**
- * Largura exata de um texto cortado com reticências. O navegador corta em letras inteiras e deixa a
- * sobra depois das reticências. `larguras[k]` é a largura das primeiras k + 1 letras.
- */
-export function larguraCortada(texto: string, larguras: readonly number[], reticencias: number, cabe: number): number {
-  let largura = 0;
-  for (let k = 0; k < larguras.length && larguras[k]! + reticencias <= cabe; k++) {
-    if (texto[k] !== " ") largura = larguras[k]!;
-  }
-  return largura + reticencias;
-}
