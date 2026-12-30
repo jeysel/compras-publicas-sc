@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { montarMapa, type Retangulo } from "../src/mapa.ts";
+import { larguraCortada, montarMapa, type Retangulo } from "../src/mapa.ts";
 
 const area = (r: Retangulo): number => (r.largura * r.altura) / 100;
 const perto = (a: number, b: number, msg: string): void => assert.ok(Math.abs(a - b) < 1e-6, `${msg}: ${a} e ${b}`);
@@ -39,4 +39,13 @@ for (const [nome, grandes, faixas] of casos) {
 
 test("sem valor nenhum, não desenha", () => {
   assert.deepEqual(montarMapa([], [], 100, 100, false), { blocos: [], faixas: [] });
+});
+
+test("nome cortado: a largura acaba nas reticências, sem sobra nem espaço antes delas", () => {
+  const texto = "Secretaria de Estado";
+  const larguras = Array.from(texto, (_, k) => (k + 1) * 10);
+  assert.equal(larguraCortada(texto, larguras, 12, 129), 112, "Secretaria, sem a sobra");
+  assert.equal(larguraCortada(texto, larguras, 12, 125), 112, "o espaço depois de Secretaria não conta");
+  assert.equal(larguraCortada(texto, larguras, 12, 152), 142, "Secretaria de, sem o espaço seguinte");
+  assert.equal(larguraCortada(texto, larguras, 12, 15), 12, "não cabe nem uma letra");
 });

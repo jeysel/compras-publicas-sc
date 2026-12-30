@@ -1,7 +1,7 @@
 import { h, link } from "../dom.ts";
 import { contar, numero, porcento, reais, reaisCurto, reaisPorExtenso } from "../formato.ts";
 import { comPeriodo, tituloMapa } from "../frases.ts";
-import { montarMapa } from "../mapa.ts";
+import { larguraCortada, montarMapa } from "../mapa.ts";
 import type { Bloco, Home } from "../tipos.ts";
 import { legenda } from "./anual.ts";
 import { FAIXAS as NOMES_DAS_FAIXAS } from "./contratos.ts";
@@ -14,6 +14,27 @@ const FAIXAS = [
 ] as const;
 
 const emPe = window.matchMedia("(max-width: 680px)");
+
+/** No celular, encosta a vírgula no nome do órgão cortado. O texto fica inteiro para o leitor de tela. */
+function encostarOrgao(detalhe: HTMLElement): void {
+  const orgao = detalhe.querySelector<HTMLElement>(".mapa-orgao");
+  const texto = orgao?.firstChild;
+  if (!orgao || !(texto instanceof Text)) return;
+  orgao.style.maxWidth = "";
+  if (!emPe.matches || orgao.scrollWidth <= orgao.clientWidth) return;
+  const trecho = document.createRange();
+  trecho.setStart(texto, 0);
+  const larguras = Array.from(texto.data, (_, k) => {
+    trecho.setEnd(texto, k + 1);
+    return trecho.getBoundingClientRect().width;
+  });
+  const lapis = document.createElement("canvas").getContext("2d");
+  if (!lapis) return;
+  const { fontWeight, fontSize, fontFamily } = getComputedStyle(orgao);
+  lapis.font = `${fontWeight} ${fontSize} ${fontFamily}`;
+  // Meio pixel de folga para o arredondamento não cortar mais uma letra.
+  orgao.style.maxWidth = `${larguraCortada(texto.data, larguras, lapis.measureText("…").width, orgao.getBoundingClientRect().width) + 0.5}px`;
+}
 
 export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
   const grandes = home.grandes;
@@ -40,6 +61,7 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
       h("strong", {}, `${reaisPorExtenso(b.valor)}: ${b.fornecedor.replace(/\.$/, "")}.`), " ",
       h("span", { class: "mapa-objeto" }, b.objeto.replace(/[.\s]+$/, "").replace(/([^…])$/, "$1.")), " ",
       h("span", { class: "mapa-origem" }, h("span", { class: "mapa-orgao" }, b.orgao), ", contrato ", h("span", { class: "junto" }, link(b.href, b.numero), ".")));
+    encostarOrgao(detalhe);
   };
 
   const blocos = grandes.map((b: Bloco, i) =>
@@ -113,6 +135,7 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
       el.classList.toggle("sem-texto", !cabe[i]);
       el.classList.toggle("fina", el.classList.contains("mapa-faixa") && el.clientHeight < 24);
     });
+    encostarOrgao(detalhe);
   };
 
   const partePequenos = `${porcento(pequenos.contratos, home.total.contratos)} dos contratos e ${porcento(pequenos.valor, home.total.valor)} do valor`;
