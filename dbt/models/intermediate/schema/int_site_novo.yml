@@ -148,13 +148,13 @@ models:
               arguments:
                 values: [final, empenhado, assinatura, original]
       - name: sinal
-        description: "Por que o saldo é repetido: posterior, refeito, saldo ou conferido"
+        description: "Por que não conta o original publicado: posterior, refeito, saldo, conferido ou original_mantido (a fonte trocou o original)"
       - name: nu_contrato_seguinte
         description: "Primeiro registro em que o contrato continuou. Nulo quando conta o valor na assinatura, o original mantido ou o final conferido um a um"
         tests:
           - not_null:
               config:
-                where: "origem_valor = 'empenhado' or sinal <> 'conferido'"
+                where: "origem_valor = 'empenhado' or sinal not in ('conferido', 'original_mantido')"
 
   - name: int_orgaos
     description: "Um nome, uma sigla e um endereço por unidade gestora (spec 051)."
