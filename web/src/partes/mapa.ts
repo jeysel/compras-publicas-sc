@@ -39,7 +39,7 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
     detalhe.replaceChildren(
       h("strong", {}, `${reaisPorExtenso(b.valor)}: ${b.fornecedor.replace(/\.$/, "")}.`), " ",
       h("span", { class: "mapa-objeto" }, b.objeto.replace(/[.\s]+$/, "").replace(/([^…])$/, "$1.")), " ",
-      h("span", { class: "mapa-origem" }, h("span", { class: "junto" }, "Contrato ", link(b.href, b.numero), ", "), h("span", { class: "mapa-orgao" }, `${b.orgao}.`)));
+      h("span", { class: "mapa-origem" }, h("span", { class: "junto" }, "Contrato ", link(b.href, b.numero)), ", ", h("span", { class: "mapa-orgao" }, `${b.orgao}.`)));
   };
 
   const blocos = grandes.map((b: Bloco, i) =>
