@@ -210,3 +210,16 @@ test("ficha fora da soma: só esse aviso se destaca e começa com Fora da soma",
   assert.ok(outros.length > 0 && outros.every((e) => e.attrs.get("class") === "observacao"));
   assert.ok((await avisos(ficha)).every((e) => e.attrs.get("class") === "observacao"));
 });
+
+test("ficha encerrada sem execução não mostra o equivalente a 12 meses", async () => {
+  const cartoes = async (dados: unknown): Promise<string[]> => {
+    const p = await rodar({ "/dados": dados }, async () => (await import("../src/paginas/detalhes.ts")).contrato());
+    return p.el("corpo").todos("dt").map((e) => e.textContent);
+  };
+  const longa = { ...ficha, valor_atual: 0, diferenca: -100, equivalente_12_meses: 30 };
+  const semExecucao = await cartoes({ ...longa, fora_das_somas: { codigo: "sem_execucao", texto: "Encerrado sem execução: a fonte zerou o valor" } });
+  assert.ok(semExecucao.includes("Valor atualizado"));
+  assert.ok(!semExecucao.includes("Equivalente a 12 meses"));
+  assert.ok((await cartoes(longa)).includes("Equivalente a 12 meses"));
+  assert.ok((await cartoes({ ...longa, fora_das_somas: { codigo: "teste", texto: "Cadastro de teste na fonte" } })).includes("Equivalente a 12 meses"));
+});

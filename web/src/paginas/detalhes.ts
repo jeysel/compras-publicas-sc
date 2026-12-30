@@ -241,7 +241,8 @@ export function contrato(): void {
               d.origem_valor === "assinatura" && "Do valor na assinatura até o atualizado. ",
               notaDaDiferenca(d)),
             comExecucao(d) && numeroPago(d),
-            !d.prazo_acima_limite && d.equivalente_12_meses !== undefined && numeroGrande("Equivalente a 12 meses", reaisExatos(d.equivalente_12_meses),
+            // Encerrado sem execução: o valor na assinatura não valeu, e dividi-lo por ano engana.
+            d.fora_das_somas?.codigo !== "sem_execucao" && !d.prazo_acima_limite && d.equivalente_12_meses !== undefined && numeroGrande("Equivalente a 12 meses", reaisExatos(d.equivalente_12_meses),
               `Valor na assinatura dividido pelos meses do prazo, vezes 12. ${CONTA_DO_SITE} `, link("/metodologia#equivalente", "Como calculamos")),
             naSoma(d) !== null && numeroGrande("Valor que entrou na soma", reaisExatos(naSoma(d) ?? 0),
               NOTA_DA_SOMA[d.origem_valor]),
