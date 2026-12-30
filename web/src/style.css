@@ -132,7 +132,10 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .bloco[data-ativo] { box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 5px var(--texto); }
 .bloco[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 6px var(--texto); }
 @media (hover: hover) { .bloco:hover:not([data-ativo]) { box-shadow: inset 0 0 0 2px var(--fundo), inset 0 0 0 3px var(--texto); } }
-.bloco:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 6px var(--texto); z-index: 1; }
+/* Foco tracejado: a borda cheia de 6px quer dizer fixado, e depois do Esc o bloco continua com o foco. */
+.bloco:focus-visible { outline: 2px dashed var(--texto); outline-offset: -5px; z-index: 1; }
+.bloco:focus-visible:not([aria-pressed="true"]) { box-shadow: inset 0 0 0 6px var(--fundo); }
+.bloco[aria-pressed="true"]:focus-visible { outline: none; }
 .mapa-faixa { background: var(--faixa); padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; text-decoration: none; }
 .mapa-faixa strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 .mapa-faixa:hover strong { text-decoration-thickness: 2px; }
@@ -439,6 +442,8 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .ficha dd { border-top: 0; padding-top: 2px; }
   .marca-estado { margin-left: 0; }
 }
+/* Em 320px o número de contrato mais comprido só cabe inteiro com letra menor. */
+@media (max-width: 340px) { .mapa-origem { font-size: 13px; } }
 
 @media print {
   .topo, .busca, .filtros, .abas, .faixa-processo, .botao { display: none !important; }
