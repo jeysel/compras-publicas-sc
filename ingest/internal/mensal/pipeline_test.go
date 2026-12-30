@@ -6,7 +6,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 func TestConferirSitePublico(t *testing.T) {
@@ -38,21 +37,21 @@ func TestConferirSitePublico(t *testing.T) {
 		},
 	}
 
-	if err := ConferirSitePublico(context.Background(), srv.URL, time.Millisecond, man); err != nil {
+	if err := ConferirSitePublico(context.Background(), srv.URL, EsperaSite{}, man); err != nil {
 		t.Fatalf("esperava sucesso na conferência, obteve erro: %v", err)
 	}
 
 	// Data divergente
 	badData := *man
 	badData.EsperadoDataSigef = "28/12/2026"
-	if err := ConferirSitePublico(context.Background(), srv.URL, time.Millisecond, &badData); err == nil || !strings.Contains(err.Error(), "SIGEF") {
+	if err := ConferirSitePublico(context.Background(), srv.URL, EsperaSite{}, &badData); err == nil || !strings.Contains(err.Error(), "SIGEF") {
 		t.Fatalf("esperava erro na data SIGEF, obteve: %v", err)
 	}
 
 	// Manchete divergente
 	badManchete := *man
 	badManchete.EsperadoManchete = "2026: 4489 contratos, R$ 4.949.409.094,23 (39% a mais que em 2025)"
-	if err := ConferirSitePublico(context.Background(), srv.URL, time.Millisecond, &badManchete); err == nil || !strings.Contains(err.Error(), "manchete") {
+	if err := ConferirSitePublico(context.Background(), srv.URL, EsperaSite{}, &badManchete); err == nil || !strings.Contains(err.Error(), "manchete") {
 		t.Fatalf("esperava erro na manchete, obteve: %v", err)
 	}
 
@@ -62,12 +61,12 @@ func TestConferirSitePublico(t *testing.T) {
 		{Ano: 2025, DepoisQt: 11, DepoisVl: 1500.00},
 		{Ano: 2026, DepoisQt: 4489, DepoisVl: 4949409094.23},
 	}
-	if err := ConferirSitePublico(context.Background(), srv.URL, time.Millisecond, &badAno); err == nil || !strings.Contains(err.Error(), "ano 2025") {
+	if err := ConferirSitePublico(context.Background(), srv.URL, EsperaSite{}, &badAno); err == nil || !strings.Contains(err.Error(), "ano 2025") {
 		t.Fatalf("esperava erro no ano 2025, obteve: %v", err)
 	}
 
 	// Endereço vazio
-	if err := ConferirSitePublico(context.Background(), "", time.Millisecond, man); err == nil {
+	if err := ConferirSitePublico(context.Background(), "", EsperaSite{}, man); err == nil {
 		t.Fatal("esperava erro para URL vazia")
 	}
 }
@@ -75,15 +74,45 @@ func TestConferirSitePublico(t *testing.T) {
 func TestVerificarEspacoTodosDiscos(t *testing.T) {
 	dir := t.TempDir()
 	// Espaço impossível (1000 TB) deve falhar no disco da estação
-	if _, err := VerificarEspacoTodosDiscos(context.Background(), nil, "localhost", dir, dir, 1000<<40); err == nil || !strings.Contains(err.Error(), "insuficiente") {
+	if _, err := VerificarEspacoTodosDiscos(context.Background(), nil, DiscoBanco{Alvo: AlvoLocal}, dir, dir, 1000<<40); err == nil || !strings.Contains(err.Error(), "insuficiente") {
 		t.Fatalf("esperava erro de espaço insuficiente, obteve: %v", err)
 	}
-	// Sem conexão (ou host remoto), devolve NaoMedidos em vez de ignorar
-	res, err := VerificarEspacoTodosDiscos(context.Background(), nil, "db.remoto.interno", dir, dir, 1024)
+	// Banco em outro servidor sem comando de medida: não medido, e nunca lê a
+	// pasta de dados daqui (a conexão nula faria a consulta quebrar).
+	res, err := VerificarEspacoTodosDiscos(context.Background(), nil, DiscoBanco{Alvo: AlvoProducao}, dir, dir, 1024)
 	if err != nil {
 		t.Fatalf("não esperava erro duro com espaço pequeno, obteve: %v", err)
 	}
 	if len(res.NaoMedidos) == 0 {
 		t.Fatal("esperava ao menos um disco em NaoMedidos quando disco do banco não pode ser medido")
+	}
+	// Com o comando, vale a medida dele, e ele sabe de que disco se trata.
+	so := func(cmd string) (ResultadoEspacoDiscos, error) {
+		return VerificarEspacoTodosDiscos(context.Background(), nil, DiscoBanco{Alvo: AlvoProducao, Comando: cmd}, dir, dir, 1024)
+	}
+	if r, err := so(`[ "$DISCO_ALVO" = producao ] && echo 2048`); err != nil || len(r.NaoMedidos) != 0 {
+		t.Fatalf("2048 bytes bastam para 1024: %v %v", err, r.NaoMedidos)
+	}
+	if _, err := so("echo 2047"); err == nil || !strings.Contains(err.Error(), "insuficiente") {
+		t.Fatalf("esperava espaço insuficiente, obteve: %v", err)
+	}
+	for _, ruim := range []string{"exit 1", "echo 57G", "true"} {
+		if r, err := so(ruim); err != nil || len(r.NaoMedidos) != 1 {
+			t.Fatalf("%q deveria contar como não medido: %v %v", ruim, err, r.NaoMedidos)
+		}
+	}
+}
+
+func TestSoErroDeTransactionTimeout(t *testing.T) {
+	timeout := `pg_restore: error: could not execute query: ERROR:  unrecognized configuration parameter "transaction_timeout"
+Command was: SET transaction_timeout = 0;
+pg_restore: warning: errors ignored on restore: 1`
+	if !soErroDeTransactionTimeout(timeout) {
+		t.Fatal("só o transaction_timeout deveria ser aceito")
+	}
+	for _, s := range []string{"", timeout + "\npg_restore: error: could not execute query: ERROR:  relation does not exist"} {
+		if soErroDeTransactionTimeout(s) {
+			t.Fatalf("não deveria aceitar %q", s)
+		}
 	}
 }

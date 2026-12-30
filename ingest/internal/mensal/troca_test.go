@@ -5,6 +5,7 @@ package mensal
 import (
 	"context"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -139,5 +140,93 @@ func TestTrocaEsquemasFalhaAntesETravaOcupada(t *testing.T) {
 	_ = conn.QueryRow(ctx, `SELECT v FROM marts_anterior.mart_corte`).Scan(&vAnt)
 	if vDepois != "depois" || vAnt != "antes" {
 		t.Fatalf("após troca: marts=%q marts_anterior=%q", vDepois, vAnt)
+	}
+}
+
+// Uma tabela de outro dono em marts_novo: o GRANT só avisa, e o site ficaria sem
+// ler. A troca precisa desistir inteira.
+func TestTrocaDesisteSeOPapelNaoLeTudo(t *testing.T) {
+	ctx := context.Background()
+	adm, cfg := novoBancoTroca(t, "_papel")
+	exec := func(sqls ...string) {
+		t.Helper()
+		for _, q := range sqls {
+			if _, err := adm.Exec(ctx, q); err != nil {
+				t.Fatalf("%s: %v", q, err)
+			}
+		}
+	}
+	limpar := func() {
+		_, _ = adm.Exec(ctx, `DROP OWNED BY papel_dono, papel_le CASCADE`)
+		_, _ = adm.Exec(ctx, `DROP ROLE IF EXISTS papel_dono, papel_le`)
+	}
+	limpar()
+	defer limpar()
+	exec(`CREATE ROLE papel_dono LOGIN PASSWORD 'dono'`, `CREATE ROLE papel_le`,
+		`GRANT CREATE ON DATABASE `+cfg.DBName+` TO papel_dono`,
+		`ALTER SCHEMA staging OWNER TO papel_dono`, `ALTER SCHEMA intermediate OWNER TO papel_dono`,
+		`ALTER SCHEMA marts OWNER TO papel_dono`, `ALTER SCHEMA control OWNER TO papel_dono`)
+	cfg.User, cfg.Password = "papel_dono", "dono"
+	conn, err := pgx.Connect(ctx, cfg.DSN())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close(ctx)
+	if _, err := conn.Exec(ctx, `CREATE SCHEMA staging_novo; CREATE SCHEMA intermediate_novo; CREATE SCHEMA marts_novo;
+		CREATE TABLE marts_novo.mart_corte (v text); GRANT CREATE ON SCHEMA marts_novo TO PUBLIC`); err != nil {
+		t.Fatal(err)
+	}
+	exec(`CREATE TABLE marts_novo.de_outro_dono (v text)`, `GRANT SELECT ON marts_novo.de_outro_dono TO papel_dono`)
+
+	err = TrocarEsquemas(ctx, conn, "", "papel_le", time.Second)
+	if err == nil || !strings.Contains(err.Error(), "não lê todas as tabelas") {
+		t.Fatalf("esperava a troca desistir, obteve: %v", err)
+	}
+	var v string
+	if err := adm.QueryRow(ctx, `SELECT v FROM marts.mart_corte`).Scan(&v); err != nil || v != "antes" {
+		t.Fatalf("marts mudou apesar do erro: %q, %v", v, err)
+	}
+	if err := TrocarEsquemas(ctx, conn, "", "papel_que_nao_existe", time.Second); err == nil {
+		t.Fatal("um papel que não existe deveria impedir a troca")
+	}
+}
+
+// Classificação e documentos também podem nascer na gravação, com chave
+// estrangeira entre elas.
+func TestVoltaRemoveClassificacaoEDocumentos(t *testing.T) {
+	ctx := context.Background()
+	conn, _ := novoBancoTroca(t, "_novas")
+	antes, err := CalcularImpressaoDigital(ctx, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := GuardarTabelasBrutas(ctx, conn, "exec-novas"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := conn.Exec(ctx, `
+		CREATE TABLE raw.contratos_classificacao (v text); INSERT INTO raw.contratos_classificacao VALUES ('x');
+		CREATE TABLE raw.documentos_mes (mes int primary key); INSERT INTO raw.documentos_mes VALUES (1);
+		CREATE TABLE raw.documentos_contrato (mes int references raw.documentos_mes); INSERT INTO raw.documentos_contrato VALUES (1);
+		CREATE SCHEMA staging_novo;
+		CREATE VIEW staging_novo.v AS SELECT * FROM raw.documentos_contrato CROSS JOIN raw.contratos_classificacao`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestaurarTabelasBrutas(ctx, conn); err != nil {
+		t.Fatal(err)
+	}
+	depois, err := CalcularImpressaoDigital(ctx, conn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !depois.Igual(antes) {
+		t.Fatalf("a volta deixou diferenças: %v -> %v", antes.Tabelas, depois.Tabelas)
+	}
+
+	// Uma view em uso fora dos *_novo nunca é apagada: a volta falha e avisa.
+	if _, err := conn.Exec(ctx, `CREATE TABLE raw.em_uso (v text); CREATE VIEW marts.usa AS SELECT * FROM raw.em_uso`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RestaurarTabelasBrutas(ctx, conn); err == nil {
+		t.Fatal("esperava falha com uma view em uso")
 	}
 }

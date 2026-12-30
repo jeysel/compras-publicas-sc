@@ -165,24 +165,13 @@ func DesfazerAtualizacao(ctx context.Context, conn *pgx.Conn, papelLeitura, acer
 			res.EsquemasVoltaram++
 		}
 
-		if papelLeitura != "" {
-			var existePapel bool
-			if err := tx.QueryRow(ctx, `SELECT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)`, papelLeitura).Scan(&existePapel); err == nil && existePapel {
-				if _, err := tx.Exec(ctx, fmt.Sprintf(`
-					GRANT USAGE ON SCHEMA marts TO %[1]s;
-					GRANT SELECT ON ALL TABLES IN SCHEMA marts TO %[1]s;
-				`, pgx.Identifier{papelLeitura}.Sanitize())); err != nil {
-					return res, fmt.Errorf("erro ao restaurar permissão de leitura a %s: %w", papelLeitura, err)
-				}
-			}
+		if err := concederLeitura(ctx, tx, papelLeitura); err != nil {
+			return res, err
 		}
-	} else {
-		// Se a troca não ocorreu, descarta eventuais *_novo pendentes sem tocar nos esquemas ativos.
-		for _, s := range esquemasDBT {
-			if _, err := tx.Exec(ctx, fmt.Sprintf(`DROP SCHEMA IF EXISTS %s_novo CASCADE`, s)); err != nil {
-				return res, fmt.Errorf("erro ao limpar %s_novo: %w", s, err)
-			}
-		}
+	}
+	// Restos de *_novo saem antes das tabelas de que dependem.
+	if err := descartarEsquemasNovosTx(ctx, tx); err != nil {
+		return res, err
 	}
 
 	// 2. Tabelas brutas e controle voltam dentro da MESMA transação.

@@ -120,8 +120,11 @@ comparados as (
     select
         conferidos.*,
         stg.vl_original is distinct from conferidos.vl_original_conferido as fl_mudou_original,
-        stg.vl_atual is distinct from conferidos.vl_atual_conferido as fl_mudou_atual,
-        stg.ds_situacao is distinct from conferidos.ds_situacao_conferida as fl_mudou_situacao,
+        -- Valor atual e situação são opcionais na conferência aceita: sem anotação, não há o que comparar.
+        stg.vl_atual is distinct from conferidos.vl_atual_conferido
+        and not (conferidos.origem_dinamica = 1 and conferidos.vl_atual_conferido is null) as fl_mudou_atual,
+        stg.ds_situacao is distinct from conferidos.ds_situacao_conferida
+        and not (conferidos.origem_dinamica = 1 and conferidos.ds_situacao_conferida is null) as fl_mudou_situacao,
         coalesce(stg.dt_assinatura <> conferidos.dt_assinatura_conferida, false) as fl_mudou_assinatura
     from conferidos
     inner join {{ ref('stg_contratos') }} as stg

@@ -49,6 +49,21 @@ jobs:
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5
+      # Segundo servidor: faz o papel do destino nos testes da atualização mensal
+      # (spec 057), que não podem confundir a estação com a produção.
+      postgres-destino:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cp_test
+          POSTGRES_PASSWORD: cp_test
+          POSTGRES_DB: cp_test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U cp_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     env:
       POSTGRES_HOST: localhost
       POSTGRES_PORT: 5432
@@ -95,6 +110,9 @@ jobs:
           # então o dbt não esperaria a recarga terminar.
           dbt build --exclude-resource-type seed
 
+      - name: Original trocado pela fonte e conferência aceita (spec 057, R29 e R33)
+        run: dbt/scripts/testa_original_mantido.sh
+
       - name: Trava do seed (sem a variável, raw.contratos não é tocada)
         run: dbt/scripts/testa_trava_seed.sh
 
@@ -115,9 +133,12 @@ jobs:
 
       - name: Testes unitários e de integração do CLI de ingestão em Go (spec 046)
         working-directory: ingest
+        env:
+          TESTE_DESTINO_PORT: 5433
+        # -p 1: os três pacotes usam o mesmo servidor, e um deles copia o banco inteiro.
         run: |
           go test -v -race ./...
-          go test -v -race -tags=integration ./internal/sink/...
+          go test -v -race -p 1 -tags=integration ./internal/sink ./internal/mensal ./cmd/ingest
 
       - name: Testes unitários e de integração da API em Go (spec 047)
         working-directory: api

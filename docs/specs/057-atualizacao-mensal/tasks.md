@@ -112,6 +112,20 @@ Aceite:
 - [x] Tempo de cada etapa anotado na spec.
 - [ ] **Ponto de parada:** resumo e tempos revisados.
 
+### T10a — Caminho da produção (R40 a R46)
+Nível: alto (é o que a primeira carga real vai usar).
+Caminhos: `ingest/`, `docs/`, `.github/workflows/`.
+Aceite, por teste do comando com dois servidores:
+- [x] O banco temporário do backup nasce na estação; mesmo servidor nos dois lados é recusado.
+- [x] `preparar`, `aplicar` e `desfazer` recusam o servidor de destino como cópia local, mesmo por `localhost`.
+- [x] A volta remove as tabelas criadas na gravação, a retomada chega ao fim e o `desfazer` parte do mesmo ponto.
+- [x] Cópia de trabalho diferente da origem é recusada.
+- [x] A conferência do site espera a memória da API e para na hora com 403, 429 e 444.
+- [x] Sem papel de leitura, ou com um que não lê tudo, a troca não acontece.
+- [x] Processo interrompido depois de gravar ou depois de trocar: o comando diz o que fazer ou segue do ponto certo.
+- [x] Execução começada em um destino não continua em outro.
+- [x] Testes de `internal/mensal`, `internal/sink` e `cmd/ingest` com banco no CI.
+
 ### T11 — Primeira atualização em produção
 Depende de aprovação própria.
 Nível: alto (produção).

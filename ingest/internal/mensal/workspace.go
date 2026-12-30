@@ -25,6 +25,7 @@ type EstadoExecucao struct {
 	Data        string            `json:"data"`
 	Etapa       string            `json:"etapa"`
 	Concluida   bool              `json:"concluida"`
+	Destino     string            `json:"destino,omitempty"` // servidor e banco em que o aplicar começou
 	IniciadaEm  string            `json:"iniciada_em"`
 	Atualizada  string            `json:"atualizada_em"`
 	Tempos      map[string]string `json:"tempos,omitempty"`

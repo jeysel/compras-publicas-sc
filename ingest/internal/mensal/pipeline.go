@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"os"
@@ -174,18 +175,33 @@ type ResultadoDBT struct {
 
 var reDBTDone = regexp.MustCompile(`Done\.\s+PASS=(\d+)\s+WARN=(\d+)\s+ERROR=(\d+)`)
 
+// ComandoDBT é o comando configurável do dbt e o banco em que ele deve gravar.
+type ComandoDBT struct {
+	Comando string
+	Alvo    string // AlvoLocal ou AlvoProducao
+	Banco   sink.PostgresConfig
+}
+
 // ExecutarDBT invoca o comando configurável do dbt (processo local ou Job do infra)
-// passando DBT_DB, DBT_SCHEMA_SUFFIX e DBT_ACAO ("run" ou "test"), grava o log na
-// pasta da execução e extrai PASS/WARN/ERROR reais (Item 1.1 e 1.2).
-func ExecutarDBT(ctx context.Context, dbtCmd, dbName, schemaSuffix, acao, logPath string) (ResultadoDBT, error) {
+// passando DBT_ALVO, DBT_DB, DBT_SCHEMA_SUFFIX e DBT_ACAO ("run" ou "test"), grava o
+// log na pasta da execução e extrai PASS/WARN/ERROR reais (Item 1.1 e 1.2). As
+// variáveis POSTGRES_* que o dbt lê são sempre as do banco deste passo: no preparar,
+// as do ambiente seriam as do destino.
+func ExecutarDBT(ctx context.Context, dbt ComandoDBT, schemaSuffix, acao, logPath string) (ResultadoDBT, error) {
 	var res ResultadoDBT
-	if strings.TrimSpace(dbtCmd) == "" {
+	if strings.TrimSpace(dbt.Comando) == "" {
 		return res, errors.New("comando do dbt não configurado (informe --dbt-cmd ou ATUALIZACAO_DBT_CMD)")
 	}
 	t0 := time.Now()
-	cmd := exec.CommandContext(ctx, "sh", "-c", dbtCmd)
+	cmd := exec.CommandContext(ctx, "sh", "-c", dbt.Comando)
 	cmd.Env = append(os.Environ(),
-		"DBT_DB="+dbName,
+		"POSTGRES_HOST="+dbt.Banco.Host,
+		"POSTGRES_PORT="+dbt.Banco.Port,
+		"POSTGRES_USER="+dbt.Banco.User,
+		"POSTGRES_PASSWORD="+dbt.Banco.Password,
+		"POSTGRES_DB="+dbt.Banco.DBName,
+		"DBT_ALVO="+dbt.Alvo,
+		"DBT_DB="+dbt.Banco.DBName,
 		"DBT_SCHEMA_SUFFIX="+schemaSuffix,
 		"DBT_ACAO="+acao,
 	)
@@ -309,57 +325,101 @@ func CompararTotaisComResumo(ctx context.Context, conn *pgx.Conn, schemaNovo str
 	return nil
 }
 
-// ConferirSitePublico consulta as rotas principais do site, um pedido por vez
-// com pausa de 2 segundos, exigindo HTTP 200 em todas e conferindo manchete,
-// totais por ano e as duas datas em /api/v1/home/resumo contra o manifesto (R45).
-func ConferirSitePublico(ctx context.Context, baseURL string, pausa time.Duration, m *ManifestoPreparar) error {
+// rotaResumo traz a manchete, os totais por ano e as duas datas.
+const rotaResumo = "/api/v1/home/resumo"
+
+// ErrSiteDiverge marca números do site diferentes dos do resumo aprovado.
+var ErrSiteDiverge = errors.New("o site ainda não mostra os números do resumo")
+
+// EsperaSite controla o ritmo da conferência do site.
+type EsperaSite struct {
+	Pausa     time.Duration // entre as rotas
+	Intervalo time.Duration // entre as novas tentativas quando os números divergem
+	Limite    time.Duration // por quanto tempo tentar de novo
+	Aviso     func(string)
+}
+
+// ConferirSitePublico consulta as rotas principais do site, um pedido por vez,
+// exigindo HTTP 200 em todas e conferindo manchete, totais por ano e as duas
+// datas contra o manifesto (R45). A API guarda respostas em memória por alguns
+// minutos: se os números divergirem, espera e pergunta de novo até o limite.
+func ConferirSitePublico(ctx context.Context, baseURL string, e EsperaSite, m *ManifestoPreparar) error {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if base == "" {
 		return errors.New("endereço do site não informado para conferência")
 	}
-	if pausa <= 0 {
-		pausa = 2 * time.Second
-	}
 	cli := &http.Client{Timeout: 20 * time.Second}
-	rotas := []string{"/", "/orgaos", "/ramos", "/metodologia", "/api/v1/home/resumo"}
-	var bodyHome []byte
-	for i, rota := range rotas {
+	var resumo []byte
+	var err error
+	for i, rota := range []string{"/", "/orgaos", "/ramos", "/metodologia", rotaResumo} {
 		if i > 0 {
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(pausa):
+			if err := esperar(ctx, e.Pausa); err != nil {
+				return err
 			}
 		}
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+rota, nil)
-		if err != nil {
+		if resumo, err = lerRota(ctx, cli, base, rota); err != nil {
 			return err
-		}
-		req.Header.Set("User-Agent", "AceiteProducao/1.0")
-		resp, err := cli.Do(req)
-		if err != nil {
-			return fmt.Errorf("conferência do site falhou em %s: %w", rota, err)
-		}
-		var body []byte
-		if rota == "/api/v1/home/resumo" {
-			var buf bytes.Buffer
-			_, _ = buf.ReadFrom(resp.Body)
-			body = buf.Bytes()
-		}
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusOK {
-			return fmt.Errorf("conferência do site retornou HTTP %d em %s", resp.StatusCode, rota)
-		}
-		if rota == "/api/v1/home/resumo" {
-			bodyHome = body
 		}
 	}
 	if m == nil {
 		return nil
 	}
-	return conferirHomeResumoJSON(bodyHome, *m)
+	for esperado := time.Duration(0); ; esperado += e.Intervalo {
+		err := conferirHomeResumoJSON(resumo, *m)
+		if err == nil || !errors.Is(err, ErrSiteDiverge) || e.Intervalo <= 0 || esperado+e.Intervalo > e.Limite {
+			return err
+		}
+		if e.Aviso != nil {
+			e.Aviso(fmt.Sprintf("%v. A API pode estar com a resposta antiga em memória. Nova tentativa em %s (já esperei %s de %s).",
+				err, e.Intervalo, esperado, e.Limite))
+		}
+		if err := esperar(ctx, e.Intervalo); err != nil {
+			return err
+		}
+		if resumo, err = lerRota(ctx, cli, base, rotaResumo); err != nil {
+			return err
+		}
+	}
 }
 
+func esperar(ctx context.Context, d time.Duration) error {
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(d):
+		return nil
+	}
+}
+
+// lerRota faz um pedido só. Qualquer resposta diferente de 200 encerra a
+// conferência; 403, 429 e 444 são recusas do site e nunca se repetem.
+func lerRota(ctx context.Context, cli *http.Client, base, rota string) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, base+rota, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "AceiteProducao/1.0")
+	resp, err := cli.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("conferência do site falhou em %s: %w", rota, err)
+	}
+	defer resp.Body.Close()
+	switch resp.StatusCode {
+	case http.StatusOK:
+	case http.StatusForbidden, http.StatusTooManyRequests, 444:
+		return nil, fmt.Errorf("o site recusou o pedido (HTTP %d em %s); não insista agora", resp.StatusCode, rota)
+	default:
+		return nil, fmt.Errorf("conferência do site retornou HTTP %d em %s", resp.StatusCode, rota)
+	}
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("conferência do site falhou em %s: %w", rota, err)
+	}
+	return body, nil
+}
+
+// conferirHomeResumoJSON devolve ErrSiteDiverge quando a resposta é válida e os
+// números não são os esperados.
 func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 	var home struct {
 		Corte struct {
@@ -391,10 +451,10 @@ func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 		return strings.TrimSpace(iso)
 	}
 	if m.EsperadoDataSigef != "" && fmtData(home.Corte.Sigef) != m.EsperadoDataSigef {
-		return fmt.Errorf("data SIGEF no site (%s) diverge do resumo (%s)", fmtData(home.Corte.Sigef), m.EsperadoDataSigef)
+		return fmt.Errorf("%w: data SIGEF no site (%s) diverge do resumo (%s)", ErrSiteDiverge, fmtData(home.Corte.Sigef), m.EsperadoDataSigef)
 	}
 	if m.EsperadoDataSicop != "" && fmtData(home.Corte.Sicop) != m.EsperadoDataSicop {
-		return fmt.Errorf("data SICOP no site (%s) diverge do resumo (%s)", fmtData(home.Corte.Sicop), m.EsperadoDataSicop)
+		return fmt.Errorf("%w: data SICOP no site (%s) diverge do resumo (%s)", ErrSiteDiverge, fmtData(home.Corte.Sicop), m.EsperadoDataSicop)
 	}
 
 	// 2. Confere manchete
@@ -412,7 +472,7 @@ func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 			mancheteSite = fmt.Sprintf("%d: %d contratos, %s", home.Corte.Ano, home.Total.Contratos, fmtReais(home.Total.Valor))
 		}
 		if mancheteSite != m.EsperadoManchete {
-			return fmt.Errorf("manchete no site (%q) diverge do resumo (%q)", mancheteSite, m.EsperadoManchete)
+			return fmt.Errorf("%w: manchete no site (%q) diverge do resumo (%q)", ErrSiteDiverge, mancheteSite, m.EsperadoManchete)
 		}
 	}
 
@@ -434,11 +494,11 @@ func conferirHomeResumoJSON(body []byte, m ManifestoPreparar) error {
 			}
 			obt, ok := obtidos[esp.Ano]
 			if !ok {
-				return fmt.Errorf("ano %d ausente em /api/v1/home/resumo (esperado %d contratos, %s)",
+				return fmt.Errorf("%w: ano %d ausente em /api/v1/home/resumo (esperado %d contratos, %s)", ErrSiteDiverge,
 					esp.Ano, esp.DepoisQt, fmtReais(esp.DepoisVl))
 			}
 			if obt.qt != esp.DepoisQt || math.Abs(obt.vl-esp.DepoisVl) >= 0.005 {
-				return fmt.Errorf("ano %d no site diverge do resumo: obtido %d contratos (%s), esperado %d (%s)",
+				return fmt.Errorf("%w: ano %d no site diverge do resumo: obtido %d contratos (%s), esperado %d (%s)", ErrSiteDiverge,
 					esp.Ano, obt.qt, fmtReais(obt.vl), esp.DepoisQt, fmtReais(esp.DepoisVl))
 			}
 		}
@@ -472,6 +532,23 @@ func FazerETestarBackup(ctx context.Context, connOrig *pgx.Conn, cfgDestino, cfg
 		return "", 0, err
 	}
 	return hashHex, tam, nil
+}
+
+// soErroDeTransactionTimeout reconhece o único erro aceito na restauração: o
+// pg_restore 17 ou mais novo liga transaction_timeout, que um servidor anterior
+// não conhece. Isso não muda nada no banco restaurado.
+func soErroDeTransactionTimeout(saida string) bool {
+	erros := 0
+	for _, l := range strings.Split(saida, "\n") {
+		if !strings.Contains(l, "pg_restore: error:") {
+			continue
+		}
+		if !strings.Contains(l, `"transaction_timeout"`) {
+			return false
+		}
+		erros++
+	}
+	return erros > 0
 }
 
 // VerificarBackupPorRestauracao valida um arquivo de backup (.dump) listando
@@ -542,12 +619,12 @@ func VerificarBackupPorRestauracao(ctx context.Context, connOrig *pgx.Conn, cfgL
 
 	rest := exec.CommandContext(ctx, "pg_restore",
 		"-h", cfgLocal.Host, "-p", cfgLocal.Port, "-U", cfgLocal.User, "-d", tmpDB,
-		"--no-owner", "--no-privileges", "--exit-on-error", dumpPath,
+		"--no-owner", "--no-privileges", dumpPath,
 	)
-	rest.Env = append(os.Environ(), "PGPASSWORD="+cfgLocal.Password)
+	rest.Env = append(os.Environ(), "PGPASSWORD="+cfgLocal.Password, "LC_ALL=C")
 	var restErr bytes.Buffer
 	rest.Stderr = &restErr
-	if err := rest.Run(); err != nil {
+	if err := rest.Run(); err != nil && !soErroDeTransactionTimeout(restErr.String()) {
 		return fmt.Errorf("restauração de teste do backup falhou: %w (%s)", err, strings.TrimSpace(restErr.String()))
 	}
 

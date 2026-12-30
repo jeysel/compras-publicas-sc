@@ -59,6 +59,7 @@ func TestFormatarResumoCompletoESemPII(t *testing.T) {
 		TardioSemAltData:    2,
 		ClassificacaoMedida: true,
 		SemCodigoNovos:      3,
+		SemCodigoAntigos:    11,
 		CodigosSemRamo:      1,
 		DestaquesNovos: []DestaqueCandidato{
 			{Tipo: "maior_aumento", Chave: "530001|CT-00033/2024", Valor: 192348409.49, FaltaConf: true},
@@ -92,7 +93,7 @@ func TestFormatarResumoCompletoESemPII(t *testing.T) {
 		"Mudaram por causa de um registro vizinho: 1",
 		"Renovação com valor total",
 		"Casos de dúvida",
-		"Sem código (SIGEF): 3 contrato(s). Código sem ramo: 1",
+		"Sem código (SIGEF): 3 novo(s) e 11 que já estavam na base. Código sem ramo: 1",
 		"TESTES: 79 modelos montados, 353 testes sem erro",
 		"decidir (sim/não/depois)",
 		"informativo",
