@@ -1,6 +1,7 @@
 // Assinado e pago por ano, na página da empresa e do órgão (specs 059 e 060).
 import { h, link, type Filho } from "../dom.ts";
 import { contar, data, escala, numero, reais, reaisExatos } from "../formato.ts";
+import { anoIncompleto, duasDatas, periodoDoAno, nomeDoAno } from "../frases.ts";
 import type { AssinadoPagoAno, Corte, Pago } from "../tipos.ts";
 import { quadro } from "./tabela.ts";
 
@@ -13,10 +14,10 @@ const assinado = (a: AssinadoPagoAno): number => a.bens_e_servicos + a.obras;
 const lista = new Intl.ListFormat("pt-BR");
 
 /** Anos sem contrato novo em que havia contrato em vigência; junta 3 ou mais seguidos (spec 060). */
-export function fraseSemContratoNovo(anos: readonly AssinadoPagoAno[], corte: Pick<Corte, "data">): string {
+export function fraseSemContratoNovo(anos: readonly AssinadoPagoAno[], corte: Pick<Corte, "ano">): string {
   const sem = anos.filter((a) => a.contratos === 0 && a.em_vigencia > 0);
   if (sem.length === 0) return "";
-  const nome = (a: AssinadoPagoAno): string => (a.incompleto ? `${a.ano} (até ${data(corte.data).slice(0, 5)})` : String(a.ano));
+  const nome = (a: AssinadoPagoAno): string => nomeDoAno(a.ano, corte);
   const grupos: AssinadoPagoAno[][] = [];
   for (const a of sem) {
     const ultimo = grupos.at(-1);
@@ -36,13 +37,21 @@ export function fraseSemContratoNovo(anos: readonly AssinadoPagoAno[], corte: Pi
   return `${inicio} não houve contrato novo, mas havia contratos em vigência. Prorrogação sem número próprio não conta como contrato novo.`;
 }
 
-/** As datas do ano em curso: o assinado e o pago param em dias diferentes. */
-export function fraseDoAnoIncompleto(anos: readonly AssinadoPagoAno[], corte: Pick<Corte, "data">, pagoAte: string | undefined, comGrafico = true): string {
-  const ultimo = anos.at(-1);
-  if (ultimo?.incompleto !== true) return "";
-  const temBarra = comGrafico && (assinado(ultimo) > 0 || (ultimo.pago ?? 0) > 0);
-  const ate = `o assinado vai até ${data(corte.data)}${pagoAte === undefined ? "" : `, e o pago, até ${data(pagoAte)}`}`;
-  return `${ultimo.ano} está incompleto${temBarra ? ", e por isso tracejado" : ""}: ${ate}. Contratos podem entrar no sistema meses depois da assinatura.`;
+/**
+ * As datas do ano em curso: o assinado e o pago param em dias diferentes. Na virada, o ano
+ * novo também está incompleto, e cada um tem a sua frase.
+ */
+export function fraseDoAnoIncompleto(anos: readonly AssinadoPagoAno[], corte: Pick<Corte, "ano" | "data" | "sigef" | "sicop">, pagoAte: string | undefined, comGrafico = true): string {
+  const frases = anos.filter((a) => a.incompleto).map((a) => {
+    const temBarra = comGrafico && (assinado(a) > 0 || (a.pago ?? 0) > 0);
+    const inicio = `${a.ano} está incompleto${temBarra ? ", e por isso tracejado" : ""}`;
+    return duasDatas(corte)
+      ? `${inicio}. Assinado: ${periodoDoAno(corte, a.ano)}.`
+      : `${inicio}: o assinado vai até ${data(corte.data)}${pagoAte === undefined ? "" : `, e o pago, até ${data(pagoAte)}`}.`;
+  });
+  if (frases.length === 0) return "";
+  if (duasDatas(corte) && pagoAte !== undefined) frases.push(`Pago: até ${data(pagoAte)}.`);
+  return `${frases.join(" ")} Contratos podem entrar no sistema meses depois da assinatura.`;
 }
 
 /** Sem o R$: a legenda da tabela já diz "em reais", e cabe no celular. */
@@ -148,13 +157,15 @@ function grafico(anos: readonly AssinadoPagoAno[], resumo: ResumoGrafico): Filho
 
 /** Gráfico e tabela em uma seção só. `limite` diz o que o pago não cobre. */
 export function secaoPorAno(
-  anos: readonly AssinadoPagoAno[],
+  publicados: readonly AssinadoPagoAno[],
   pago: Pago | undefined,
   corte: Corte,
   limite: string,
   avisoPagamento?: string,
 ): Filho {
-  if (anos.length === 0) return null;
+  if (publicados.length === 0) return null;
+  // A tabela só marca o ano da página inicial; na virada, o ano novo também está incompleto.
+  const anos = publicados.map((a) => ({ ...a, incompleto: a.incompleto || anoIncompleto(a.ano, corte) }));
   const comPago = pago !== undefined;
   const resumo = resumoGrafico(anos, comPago);
   const semNovo = fraseSemContratoNovo(anos, corte);

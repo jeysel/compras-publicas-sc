@@ -2,7 +2,7 @@
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { contar, data, diaMes, numero, reais } from "../formato.ts";
-import { avisoDasObras, avisoSistemaFaltando, comparacao, CONTA_DO_SITE, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
+import { anoIncompleto, assinadosNoAno, avisoDasObras, avisoSistemaFaltando, comparacao, CONTA_DO_SITE, duasDatas, periodoPorExtenso, rumo, semPrazo } from "../frases.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { secaoFormas } from "../partes/formas.ts";
 import { quadro } from "../partes/tabela.ts";
@@ -15,15 +15,14 @@ function secaoComparacao(d: AnoResumo): Filho {
   const c = d.comparacao;
   if (c === undefined) return null;
   const b = c.bens_e_servicos;
-  const parcial = d.ano === d.corte.ano;
+  const parcial = anoIncompleto(d.ano, d.corte);
   const comAnterior = c.total_anterior > 0;
   const linha = (nome: string, agora: number, antes: number): Filho[] => {
     const p: Periodo = { contratos: 0, contratos_anterior: 0, valor: agora, valor_anterior: antes };
     return [h("span", {}, nome, rumo(p) !== "sem-base" && h("span", { class: "sub" }, comparacao(p, d.ano))), reais(agora), ...(comAnterior ? [reais(antes)] : [])];
   };
-  const duasDatas = d.corte.sigef !== "" && d.corte.sicop !== "" && d.corte.sigef !== d.corte.sicop;
   const legenda = parcial && comAnterior
-    ? (duasDatas ? `No mesmo período de cada sistema (${periodoPorExtenso(d.corte)})` : `De 1º de janeiro a ${diaMes(d.corte.data)} de cada ano`)
+    ? (duasDatas(d.corte) ? `No mesmo período de cada sistema (${periodoPorExtenso(d.corte, d.ano)})` : `De 1º de janeiro a ${diaMes(d.corte.data)} de cada ano`)
     : "Valor na assinatura";
   return h("section", { class: "bloco-pagina" },
     h("h2", {}, comAnterior ? `Assinado em ${d.ano} e em ${d.ano - 1}` : `Assinado em ${d.ano}`),
@@ -63,7 +62,7 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
   if (total === undefined) return;
   const ate = d.pago_ate ?? "";
   const temPago = ate !== "" && total.pago !== null;
-  if (d.ano === d.corte.ano) achar("apoio").textContent = `Assinados de ${periodoPorExtenso(d.corte)}.`;
+  if (anoIncompleto(d.ano, d.corte)) achar("apoio").textContent = assinadosNoAno(d.corte, d.ano);
   const grande = (rotulo: string, valor: string, nota: string): HTMLElement => h("div", {}, h("dt", {}, rotulo), h("dd", {}, valor, h("small", {}, nota)));
   const forte = (g: string, s: string): Filho => (g === "total" ? h("strong", {}, s) : s);
   const aviso = avisoDasObras(d);

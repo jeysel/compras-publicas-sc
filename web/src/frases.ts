@@ -35,21 +35,78 @@ export function manchete(h: Home): string {
   return `O Estado contratou ${reaisPorExtenso(h.total.valor)}${c === "" ? "" : `, ${c}`}`;
 }
 
-export function periodoPorExtenso(corte: { ano: number; data: string; sigef?: string; sicop?: string }): string {
-  if (corte.sigef && corte.sicop && corte.sigef !== corte.sicop) {
-    const anoSigef = Number(corte.sigef.slice(0, 4));
-    const anoSicop = Number(corte.sicop.slice(0, 4));
-    if (anoSigef === corte.ano && anoSicop === corte.ano) {
-      return `bens e serviços até ${diaMes(corte.sigef)} e obras até ${diaMes(corte.sicop)} de ${corte.ano}`;
-    }
-    return `bens e serviços até ${data(corte.sigef)} e obras até ${data(corte.sicop)}`;
-  }
-  return `1º de janeiro a ${diaMes(corte.data)} de ${corte.ano}`;
+type Datas = Pick<Corte, "ano" | "data" | "sigef" | "sicop">;
+
+const anoDe = (iso: string): number => Number(iso.slice(0, 4));
+
+/** Os dois sistemas têm data, e elas são diferentes. */
+export const duasDatas = (corte: Pick<Corte, "sigef" | "sicop">): boolean =>
+  corte.sigef !== "" && corte.sicop !== "" && corte.sigef !== corte.sicop;
+
+/** O ano em curso e, na virada, o ano novo que ainda não chegou à página inicial. */
+export const anoIncompleto = (ano: number, corte: Pick<Corte, "ano">): boolean => ano >= corte.ano;
+
+/** "2026 (incompleto)": seletores e tabelas, onde duas datas não cabem. */
+export const nomeDoAno = (ano: number, corte: Pick<Corte, "ano">): string =>
+  `${ano}${anoIncompleto(ano, corte) ? " (incompleto)" : ""}`;
+
+/** Até quando um sistema tem dados de um ano; vazio quando ainda não tem nenhum. */
+function alcance(iso: string, ano: number): string {
+  if (anoDe(iso) > ano) return "do ano inteiro";
+  return anoDe(iso) === ano ? `até ${diaMes(iso)}` : "";
+}
+
+function juntarSistemas(corte: Datas, ano: number, bens: string, obras: string): string {
+  const sistemas = [
+    { rotulo: bens, nome: "bens e serviços", ate: alcance(corte.sigef, ano) },
+    { rotulo: obras, nome: "obras", ate: alcance(corte.sicop, ano) },
+  ];
+  const com = sistemas.filter((s) => s.ate !== "");
+  const sem = sistemas.filter((s) => s.ate === "").map((s) => `${s.nome} ainda sem dados de ${ano}`);
+  return [com.map((s) => `${s.rotulo} ${s.ate}`).join(" e "), ...sem].filter((p) => p !== "").join("; ");
+}
+
+/**
+ * Até quando vão os dados de um ano, com a data de cada sistema: "até 27 de dezembro" ou
+ * "bens e serviços até 27 de dezembro e obras até 6 de dezembro". É a única função que
+ * escreve esse período: as telas não montam a frase por conta própria.
+ */
+export function periodoDoAno(corte: Datas, ano = corte.ano): string {
+  if (duasDatas(corte)) return juntarSistemas(corte, ano, "bens e serviços", "obras");
+  return alcance(corte.data, ano) || `ainda sem dados de ${ano}`;
+}
+
+/** Liga um texto ao período: "8 contratos até..." ou "8 contratos: bens e serviços até...". */
+export const comPeriodo = (texto: string, corte: Datas, ano = corte.ano): string =>
+  `${texto}${duasDatas(corte) ? ":" : ""} ${periodoDoAno(corte, ano)}`;
+
+/** O ano só entra no fim quando a frase ainda não diz de que ano fala. */
+const comAno = (frase: string, ano: number): string => (frase.endsWith(`de ${ano}`) ? frase : `${frase} de ${ano}`);
+
+/** O mesmo período, com o ano escrito. */
+export function periodoPorExtenso(corte: Datas, ano = corte.ano): string {
+  if (duasDatas(corte)) return comAno(periodoDoAno(corte, ano), ano);
+  return `1º de janeiro a ${diaMes(corte.data)} de ${ano}`;
+}
+
+/** Abertura da página de um ano incompleto. */
+export function assinadosNoAno(corte: Datas, ano = corte.ano): string {
+  const frase = duasDatas(corte)
+    ? inicial(comAno(juntarSistemas(corte, ano, "bens e serviços assinados", anoDe(corte.sigef) < ano ? "obras assinadas" : "obras"), ano)).replace(/(assinad[ao]s) do ano/, "$1 no ano")
+    : `Assinados de ${periodoPorExtenso(corte, ano)}`;
+  return ano > corte.ano ? `${frase}. O ano está incompleto, e a comparação com ${ano - 1} usa o mesmo período.` : `${frase}.`;
+}
+
+/** O período de "todos os anos", nas listas. */
+export function periodoTotal(corte: Datas): string {
+  if (!duasDatas(corte)) return `De 2016 a ${data(corte.data)}`;
+  const ultimo = Math.max(anoDe(corte.sigef), anoDe(corte.sicop));
+  return `De 2016 a ${ultimo}: bens e serviços até ${data(corte.sigef)} e obras até ${data(corte.sicop)}`;
 }
 
 /** Pergunta que leva à explicação do corte; vazia quando os dois sistemas têm a mesma data. */
 export function perguntaDoCorte(corte: Pick<Corte, "data" | "sigef" | "sicop">): string {
-  return corte.sigef === "" || corte.sicop === "" || corte.sigef === corte.sicop ? "" : "Por que duas datas?";
+  return duasDatas(corte) ? "Por que duas datas?" : "";
 }
 
 /** Aviso quando apenas um sistema tem dados no ano exibido (virada de ano R50/R51). */

@@ -19,7 +19,7 @@ const (
 
 	// naSoma é a única porta para somas, médias e rankings (spec 051), sempre com
 	// vl_conta, o valor que conta, e no ano da assinatura. O que tem data
-	// depois do corte espera os dois sistemas chegarem lá.
+	// depois do corte espera os dados do seu sistema chegarem lá.
 	naSoma = "c.fl_conta_no_total and not c.fl_depois_do_corte"
 
 	// valorOrdem deixa por último o que está em conferência: um valor sem
@@ -266,7 +266,7 @@ var textosFora = map[string]string{
 	"em_edicao":       "Registro ainda em edição na fonte",
 	"sem_execucao":    "Encerrado sem execução: a fonte zerou o valor",
 	"ata":             "Ata de registro de preço: é limite de compra, não contrato",
-	"depois_do_corte": "Entra na soma quando os dois sistemas chegarem a essa data",
+	"depois_do_corte": "Entra na soma quando os dados do seu sistema chegarem a essa data",
 }
 
 // motivo escreve a razão que a mart escolheu, com o outro registro quando há.

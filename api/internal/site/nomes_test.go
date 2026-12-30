@@ -100,7 +100,7 @@ func TestMotivo(t *testing.T) {
 		{marcas{codigo: "sem_execucao"}, "sem_execucao", "Encerrado sem execução: a fonte zerou o valor", ""},
 		{marcas{codigo: "teste"}, "teste", "Cadastro de teste na fonte", ""},
 		{marcas{codigo: "ata"}, "ata", "Ata de registro de preço: é limite de compra, não contrato", ""},
-		{marcas{codigo: "depois_do_corte"}, "depois_do_corte", "Entra na soma quando os dois sistemas chegarem a essa data", ""},
+		{marcas{codigo: "depois_do_corte"}, "depois_do_corte", "Entra na soma quando os dados do seu sistema chegarem a essa data", ""},
 	}
 	for _, c := range casos {
 		got := c.m.motivo()
@@ -133,6 +133,22 @@ func TestLinkOficial(t *testing.T) {
 	}
 	if link, detalhe = linkOficial(true, "contrato", "2020CT004883", "540096", "54096"); detalhe || link != consultaGeral {
 		t.Errorf("link de contrato com texto omitido = %s", link)
+	}
+}
+
+func TestSufixoDoCSV(t *testing.T) {
+	for _, c := range []struct {
+		corte Corte
+		quero string
+	}{
+		{Corte{Data: "2026-12-06", Sigef: "2026-12-27", Sicop: "2026-12-06"}, "bens-ate-2026-12-27_obras-ate-2026-12-06"},
+		{Corte{Data: "2026-12-06", Sigef: "2026-12-06", Sicop: "2027-01-31"}, "bens-ate-2026-12-06_obras-ate-2027-01-31"},
+		{Corte{Data: "2026-12-27", Sigef: "2026-12-27", Sicop: "2026-12-27"}, "dados-ate-2026-12-27"},
+		{Corte{Data: "2026-12-27", Sigef: "2026-12-27"}, "dados-ate-2026-12-27"},
+	} {
+		if got := c.corte.sufixo(); got != c.quero {
+			t.Errorf("sufixo(%+v) = %s, quero %s", c.corte, got, c.quero)
+		}
 	}
 }
 

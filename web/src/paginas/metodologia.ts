@@ -33,7 +33,7 @@ export function iniciar(): void {
         ...m.regras.map((r) => [
           r.codigo === "ata" ? link("/contratos?tipo=ata", "Atas de registro de preço") : link(foraDaSoma({ motivo: r.codigo }), MOTIVOS[r.codigo] ?? r.codigo),
           numero(r.registros)]),
-        ["Assinados depois da data de corte", numero(m.depois_do_corte)],
+        ["Assinados depois da data dos dados do seu sistema", numero(m.depois_do_corte)],
         [h("strong", {}, "Entram nas somas"), h("strong", {}, numero(m.na_soma))],
         ["Total de registros desde 2016", numero(m.registros)],
       ];

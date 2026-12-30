@@ -88,7 +88,7 @@ test("endereços antigos das abas continuam funcionando sob Mudanças de valor",
 test("lista com e sem contrato depois do corte", () => {
   const comCorte: Pick<Contrato, "fora_das_somas">[] = [
     { fora_das_somas: undefined },
-    { fora_das_somas: { codigo: "depois_do_corte", texto: "Entra na soma quando os dois sistemas chegarem a essa data" } },
+    { fora_das_somas: { codigo: "depois_do_corte", texto: "Entra na soma quando os dados do seu sistema chegarem a essa data" } },
   ];
   const semCorte: Pick<Contrato, "fora_das_somas">[] = [
     { fora_das_somas: undefined },
@@ -99,8 +99,12 @@ test("lista com e sem contrato depois do corte", () => {
   assert.equal(temDepoisDoCorte([]), false);
   assert.equal(DEPOIS_DO_CORTE_CURTO, "ainda fora da soma");
   assert.equal(
-    textoDepoisDoCorte({ data: "2026-12-06" }),
-    "Contratos assinados depois de 06/12/2026 ainda não entram na soma, porque os dados de obras param nessa data.",
+    textoDepoisDoCorte({ data: "2026-12-06", sigef: "2026-12-27", sicop: "2026-12-06" }),
+    "Contratos assinados depois da data dos dados do seu sistema ainda não entram na soma. Os dados vão até 27/12/2026 em bens e serviços e até 06/12/2026 em obras.",
+  );
+  assert.equal(
+    textoDepoisDoCorte({ data: "2026-12-27", sigef: "2026-12-27", sicop: "2026-12-27" }),
+    "Contratos assinados depois da data dos dados do seu sistema ainda não entram na soma. Os dados vão até 27/12/2026.",
   );
 });
 

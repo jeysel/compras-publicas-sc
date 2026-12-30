@@ -1,6 +1,6 @@
 import { h, link } from "../dom.ts";
-import { contar, data, numero, porcento, reais, reaisCurto, reaisPorExtenso } from "../formato.ts";
-import { tituloMapa } from "../frases.ts";
+import { contar, numero, porcento, reais, reaisCurto, reaisPorExtenso } from "../formato.ts";
+import { comPeriodo, tituloMapa } from "../frases.ts";
 import { montarMapa } from "../mapa.ts";
 import type { Bloco, Home } from "../tipos.ts";
 import { legenda } from "./anual.ts";
@@ -98,7 +98,7 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
       `A faixa fina na base reúne ${numero(pequenos.contratos)} contratos de até R$\u00a0100\u00a0mil: são ${partePequenos}.`),
     mapa, detalhe,
     h("p", { class: "nota" }, link(`/contratos?ano=${home.corte.ano}&ordenar=maior`, "Ver em lista")),
-    dadosEmTabela(quadro(`Contratos de ${home.corte.ano} por faixa de valor, até ${data(home.corte.data)}.`,
+    dadosEmTabela(quadro(`${comPeriodo(`Contratos de ${home.corte.ano} por faixa de valor`, home.corte)}.`,
       ["Faixa", "Contratos", "Valor na assinatura", "Parte do valor"],
       [...home.faixas].reverse().map((f) => [
         f.chave === "a-partir-de-10-milhoes" ? "R$ 10 milhões ou mais" : (FAIXAS.find((x) => x.chave === f.chave)?.texto.replace("de até", "Até").replace(/^de /, "De ") ?? f.chave),

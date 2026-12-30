@@ -1,8 +1,8 @@
 // Página de um órgão, de uma empresa e de um contrato.
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
-import { comSinal, contar, data, diaMes, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
-import { comparacao, CONTA_DO_SITE, duracao, origemDoRamo, publicadoComAlteracoes, recadastroAbsorveLeitura, rotuloValorPrincipal, rumo, semPrazo, somaVariosAnos, vigencia } from "../frases.ts";
+import { comSinal, contar, data, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
+import { comparacao, comPeriodo, CONTA_DO_SITE, duracao, origemDoRamo, publicadoComAlteracoes, recadastroAbsorveLeitura, rotuloValorPrincipal, rumo, semPrazo, somaVariosAnos, vigencia } from "../frases.ts";
 import { comoChegamos } from "../partes/assinatura.ts";
 import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
@@ -36,7 +36,7 @@ const numeroTexto = (rotulo: string, valor: Filho): HTMLElement =>
 
 function noAno(p: Periodo, corte: Corte): HTMLElement {
   const ano = corte.ano;
-  const base = `${contar(p.contratos, "contrato", "contratos")} até ${diaMes(corte.data)}. `;
+  const base = `${comPeriodo(contar(p.contratos, "contrato", "contratos"), corte)}. `;
   const antes = rumo(p) === "sem-base"
     ? `No mesmo período de ${ano - 1}, nenhum contrato entrou na soma.`
     : p.valor === 0

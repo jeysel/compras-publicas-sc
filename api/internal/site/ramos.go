@@ -47,7 +47,25 @@ left join maiores as m on m.slug_ramo = r.slug_ramo`
 		} else {
 			args = []any{ano}
 			qtAnt, vlAnt := "coalesce(ant.qt_contratos, 0)", "coalesce(ant.vl_original, 0)::float8"
-			if ano == corte.Ano {
+			anterior := "marts.mart_ramo_ano"
+			if ano > corte.Ano {
+				// Virada de ano: a tabela guarda o mesmo período do ano da página inicial, não
+				// o do ano novo. Só conta o sistema que já tem dados dele (spec 057, R49/R50).
+				anterior = `(
+    select c.slug_ramo, $1::int - 1 as ano, count(*) as qt_mesmo_periodo, sum(c.vl_conta) as vl_original_mesmo_periodo
+    from marts.mart_contrato as c
+    cross join marts.mart_corte as corte
+    where ` + naSoma + ` and c.ano_assinatura = $1::int - 1
+        and case when c.sistema_origem = 'SICOP' then
+            extract(year from corte.dt_carga_sicop)::int >= $1::int
+            and to_char(c.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sicop, 'MMDD')
+        else
+            extract(year from corte.dt_carga_sigef)::int >= $1::int
+            and to_char(c.dt_assinatura, 'MMDD') <= to_char(corte.dt_carga_sigef, 'MMDD')
+        end
+    group by c.slug_ramo)`
+			}
+			if ano >= corte.Ano {
 				qtAnt, vlAnt = "coalesce(ant.qt_mesmo_periodo, 0)", "coalesce(ant.vl_original_mesmo_periodo, 0)::float8"
 			}
 			sql = fmt.Sprintf(`select r.ramo, r.slug_ramo,
@@ -57,7 +75,7 @@ left join maiores as m on m.slug_ramo = r.slug_ramo`
     coalesce(a.nu_maior_contrato, ''), coalesce(a.slug_orgao_maior_contrato, ''), coalesce(a.slug_maior_contrato, '')
 from marts.mart_ramo as r
 left join marts.mart_ramo_ano as a on a.slug_ramo = r.slug_ramo and a.ano = $1
-left join marts.mart_ramo_ano as ant on ant.slug_ramo = r.slug_ramo and ant.ano = $1 - 1`, qtAnt, vlAnt)
+left join %s as ant on ant.slug_ramo = r.slug_ramo and ant.ano = $1 - 1`, qtAnt, vlAnt, anterior)
 		}
 
 		rows, err := s.pool.Query(ctx, sql, args...)
