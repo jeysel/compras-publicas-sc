@@ -70,3 +70,60 @@ test("remover tira só aquele filtro, e o foco vai para o próximo ou para a con
   assert.equal(p.el("ativos").hidden, true);
   await espera();
 });
+
+const bloco = (n: number) => ({
+  fornecedor: `Empresa ${n}`, curto: `E${n}`, objeto: `objeto ${n}`, orgao: `Órgão ${n}`, numero: `CT${n}`, href: `/contratos/o/ct${n}`, valor: 50e6 - n * 1e6, obra: false,
+});
+const home = {
+  corte, total: { contratos: 60, valor: 200e6 }, grandes: [bloco(0), bloco(1), bloco(2)],
+  faixas: [
+    { chave: "ate-100-mil", contratos: 40, valor: 1e6 }, { chave: "de-100-mil-a-1-milhao", contratos: 12, valor: 6e6 },
+    { chave: "de-1-a-10-milhoes", contratos: 5, valor: 46e6 }, { chave: "a-partir-de-10-milhoes", contratos: 3, valor: 147e6 },
+  ],
+};
+async function abrirMapa(): Promise<{ onde: Elemento; blocos: Elemento[]; mapa: Elemento; mostra: () => string }> {
+  const p = await rodar({}, async () => {
+    const { mapaDoDinheiro } = await import("../src/partes/mapa.ts");
+    mapaDoDinheiro(document.getElementById("mapa")!, home as never);
+  });
+  const onde = p.el("mapa");
+  const blocos = onde.todos("button");
+  const mostra = (): string => onde.todos("p").find((e) => e.attrs.get("class") === "mapa-detalhe")!.textContent.slice(0, 9);
+  return { onde, blocos, mapa: blocos[0]!.pai!, mostra };
+}
+const presos = (blocos: Elemento[]): number[] => blocos.flatMap((b, i) => (b.attrs.get("aria-pressed") === "true" ? [i] : []));
+
+test("mapa: passar o mouse mostra; clicar fixa, troca e solta", async () => {
+  const { blocos: [a, b, c], blocos, mapa, mostra } = await abrirMapa();
+  assert.equal(mostra(), "Empresa 0");
+  b!.disparar("mouseenter");
+  assert.equal(mostra(), "Empresa 1");
+  b!.disparar("click");
+  assert.deepEqual(presos(blocos), [1]);
+  c!.disparar("mouseenter");
+  a!.disparar("mouseenter");
+  mapa.disparar("mouseleave");
+  assert.equal(mostra(), "Empresa 1", "fixado, o mouse em outro bloco não troca");
+  c!.disparar("click");
+  assert.deepEqual([mostra(), presos(blocos)], ["Empresa 2", [2]]);
+  c!.disparar("click");
+  assert.deepEqual(presos(blocos), []);
+  a!.disparar("mouseenter");
+  assert.equal(mostra(), "Empresa 0");
+});
+
+test("mapa: Esc solta e as setas andam entre os blocos", async () => {
+  const { blocos, mostra } = await abrirMapa();
+  const tecla = (key: string): void => (document as unknown as Elemento).disparar("keydown", { key });
+  blocos[1]!.disparar("click");
+  tecla("Enter");
+  assert.deepEqual(presos(blocos), [1]);
+  tecla("Escape");
+  assert.deepEqual(presos(blocos), []);
+  blocos[2]!.disparar("mouseenter");
+  assert.equal(mostra(), "Empresa 2");
+  blocos[1]!.disparar("keydown", { key: "ArrowLeft" });
+  assert.equal(ativo(), blocos[0]);
+  blocos[0]!.disparar("focus");
+  assert.equal(mostra(), "Empresa 0");
+});
