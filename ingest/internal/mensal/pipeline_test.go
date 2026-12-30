@@ -2,10 +2,12 @@ package mensal
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestConferirSitePublico(t *testing.T) {
@@ -68,6 +70,60 @@ func TestConferirSitePublico(t *testing.T) {
 	// Endereço vazio
 	if err := ConferirSitePublico(context.Background(), "", EsperaSite{}, man); err == nil {
 		t.Fatal("esperava erro para URL vazia")
+	}
+}
+
+// Só três respostas certas seguidas aprovam; uma antiga zera a contagem, e uma
+// recusa encerra na hora, mesmo depois de respostas certas.
+func TestConferirSitePublicoExigeTresCertasSeguidas(t *testing.T) {
+	for _, c := range []struct {
+		nome, respostas string // c = certa, a = antiga, ou recusa; a última se repete
+		recusa          int
+		limite          time.Duration
+		pedidos         int
+		erro            string
+	}{
+		{nome: "tres certas", respostas: "c", limite: 100, pedidos: 3},
+		{nome: "antiga zera", respostas: "ccacc" + "c", limite: 100, pedidos: 6},
+		{nome: "duas copias alternando", respostas: "cacacaccc", limite: 100, pedidos: 9},
+		{nome: "sempre antiga", respostas: "a", limite: 30, pedidos: 4, erro: "SIGEF"},
+		{nome: "nunca estavel", respostas: strings.Repeat("ca", 50), limite: 30, pedidos: 6, erro: "SIGEF"},
+		{nome: "limite durante a confirmacao", respostas: "aaacc", limite: 31, pedidos: 5, erro: "2 de 3"},
+		{nome: "recusa 403", respostas: "ccr", recusa: 403, limite: 100, pedidos: 3, erro: "HTTP 403"},
+		{nome: "recusa 429", respostas: "cr", recusa: 429, limite: 100, pedidos: 2, erro: "HTTP 429"},
+		{nome: "recusa 444", respostas: "ar", recusa: 444, limite: 100, pedidos: 2, erro: "HTTP 444"},
+	} {
+		t.Run(c.nome, func(t *testing.T) {
+			n := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != rotaResumo {
+					return
+				}
+				resposta := c.respostas[min(n, len(c.respostas)-1)]
+				n++
+				switch resposta {
+				case 'r':
+					w.WriteHeader(c.recusa)
+				case 'a':
+					_, _ = w.Write([]byte(`{"corte":{"sigef":"2026-12-27"}}`))
+				default:
+					_, _ = w.Write([]byte(`{"corte":{"sigef":"2026-12-30"}}`))
+				}
+			}))
+			defer srv.Close()
+			// Intervalo de 10 e confirmação de 1, em milissegundos: o limite conta as pausas.
+			espera := EsperaSite{Intervalo: 10 * time.Millisecond, Confirma: time.Millisecond, Limite: c.limite * time.Millisecond}
+			err := ConferirSitePublico(context.Background(), srv.URL, espera, &ManifestoPreparar{EsperadoDataSigef: "30/12/2026"})
+			if (err == nil) != (c.erro == "") || (err != nil && !strings.Contains(err.Error(), c.erro)) {
+				t.Fatalf("esperava erro %q, obteve: %v", c.erro, err)
+			}
+			if c.recusa == 0 && err != nil && !errors.Is(err, ErrSiteDiverge) {
+				t.Fatalf("deveria ser ErrSiteDiverge: %v", err)
+			}
+			if n != c.pedidos {
+				t.Fatalf("esperava %d pedidos do resumo, foram %d", c.pedidos, n)
+			}
+		})
 	}
 }
 

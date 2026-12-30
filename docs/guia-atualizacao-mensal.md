@@ -38,7 +38,7 @@
    ingest aplicar --pasta "$ATUALIZACAO_RAIZ/AAAA-MM-DD" --producao --papel-leitura <papel_da_api> --site-url <url>
    ```
    Uma execução vale para um destino só: depois de um ensaio, rode o `preparar` de novo para a produção.
-   **Espera do site:** os números antigos podem aparecer por até 11 minutos: a página inicial guarda por 5 minutos uma data que já podia estar guardada havia quase 5, e a resposta vale mais 1 minuto fora da API. O comando avisa e pergunta de novo uma vez por minuto, por até 12 minutos. Se ainda assim divergirem, espere mais um pouco e **repita o mesmo `aplicar`**: a atualização já está aplicada, e ele só confere o site de novo. O `desfazer` é a segunda opção. Se o site recusar o pedido (403, 429 ou 444), ele para na hora.
+   **Espera do site:** os números antigos podem aparecer por até 11 minutos: a página inicial guarda por 5 minutos uma data que já podia estar guardada havia quase 5, e a resposta vale mais 1 minuto fora da API. O comando avisa e pergunta de novo uma vez por minuto, por até 12 minutos. Só aprova depois de 3 respostas certas seguidas, com 20 segundos entre elas; uma resposta antiga zera a contagem, porque cada cópia da API tem a própria memória. Se ainda assim divergirem, espere mais um pouco e **repita o mesmo `aplicar`**: a atualização já está aplicada, e ele só confere o site de novo. O `desfazer` é a segunda opção. Se o site recusar o pedido (403, 429 ou 444), ele para na hora.
 6. **Atalho em um comando:** `ingest atualizar-mensal` executa `preparar` e `aplicar` em sequência com as mesmas opções (`--so-resumo` para no `preparar`). Com `--producao`, ele confere o destino e o papel de leitura antes de baixar qualquer coisa.
 
 ## O que olhar no resumo
