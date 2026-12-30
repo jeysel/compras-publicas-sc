@@ -331,10 +331,16 @@ const rotaResumo = "/api/v1/home/resumo"
 // ErrSiteDiverge marca números do site diferentes dos do resumo aprovado.
 var ErrSiteDiverge = errors.New("o site ainda não mostra os números do resumo")
 
+// respostasCertas é quantas respostas certas seguidas aprovam o site. Cada cópia
+// da API tem a própria memória, e uma só resposta certa pode vir da cópia que já
+// se atualizou enquanto outra ainda mostra os números antigos.
+const respostasCertas = 3
+
 // EsperaSite controla o ritmo da conferência do site.
 type EsperaSite struct {
 	Pausa     time.Duration // entre as rotas
 	Intervalo time.Duration // entre as novas tentativas quando os números divergem
+	Confirma  time.Duration // entre uma resposta certa e a seguinte
 	Limite    time.Duration // por quanto tempo tentar de novo
 	Aviso     func(string)
 }
@@ -342,7 +348,9 @@ type EsperaSite struct {
 // ConferirSitePublico consulta as rotas principais do site, um pedido por vez,
 // exigindo HTTP 200 em todas e conferindo manchete, totais por ano e as duas
 // datas contra o manifesto (R45). A API guarda respostas em memória por alguns
-// minutos: se os números divergirem, espera e pergunta de novo até o limite.
+// minutos: se os números divergirem, espera e pergunta de novo até o limite. Só
+// aprova depois de respostasCertas respostas certas seguidas; uma resposta
+// antiga zera a contagem.
 func ConferirSitePublico(ctx context.Context, baseURL string, e EsperaSite, m *ManifestoPreparar) error {
 	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if base == "" {
@@ -364,18 +372,36 @@ func ConferirSitePublico(ctx context.Context, baseURL string, e EsperaSite, m *M
 	if m == nil {
 		return nil
 	}
-	for esperado := time.Duration(0); ; esperado += e.Intervalo {
+	certas, esperado := 0, time.Duration(0)
+	for {
 		err := conferirHomeResumoJSON(resumo, *m)
-		if err == nil || !errors.Is(err, ErrSiteDiverge) || e.Intervalo <= 0 || esperado+e.Intervalo > e.Limite {
+		var pausa time.Duration
+		var aviso string
+		switch {
+		case err == nil:
+			if certas++; certas == respostasCertas {
+				return nil
+			}
+			pausa = e.Confirma
+			if esperado+pausa > e.Limite {
+				return fmt.Errorf("%w de forma estável: só %d de %d respostas certas seguidas até o limite de %s",
+					ErrSiteDiverge, certas, respostasCertas, e.Limite)
+			}
+			aviso = fmt.Sprintf("resposta certa %d de %d. Próxima em %s.", certas, respostasCertas, pausa)
+		case !errors.Is(err, ErrSiteDiverge) || e.Intervalo <= 0 || esperado+e.Intervalo > e.Limite:
 			return err
+		default:
+			certas, pausa = 0, e.Intervalo
+			aviso = fmt.Sprintf("%v. A API pode estar com a resposta antiga em memória. Nova tentativa em %s (já esperei %s de %s).",
+				err, pausa, esperado, e.Limite)
 		}
 		if e.Aviso != nil {
-			e.Aviso(fmt.Sprintf("%v. A API pode estar com a resposta antiga em memória. Nova tentativa em %s (já esperei %s de %s).",
-				err, e.Intervalo, esperado, e.Limite))
+			e.Aviso(aviso)
 		}
-		if err := esperar(ctx, e.Intervalo); err != nil {
+		if err := esperar(ctx, pausa); err != nil {
 			return err
 		}
+		esperado += pausa
 		if resumo, err = lerRota(ctx, cli, base, rotaResumo); err != nil {
 			return err
 		}

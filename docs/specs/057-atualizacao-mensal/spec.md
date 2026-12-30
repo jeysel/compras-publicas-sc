@@ -258,6 +258,8 @@ sistema em 31/01.
 - R45: Depois da troca, THE SYSTEM SHALL conferir o site público, um pedido por vez, com 2 segundos de pausa.
   Se os números divergirem, pergunta de novo uma vez por minuto, por até 12 minutos: a página inicial guarda por
   5 minutos uma data que já podia estar guardada havia quase 5, e a resposta vale mais 1 minuto pelo Cache-Control.
+  Só aprova depois de 3 respostas certas seguidas, com 20 segundos entre elas e dentro dos mesmos 12 minutos. Uma
+  resposta antiga zera a contagem, porque cada cópia da API tem a própria memória.
   IF a espera acabar e eles ainda divergirem, THEN a mensagem orienta primeiro a repetir o mesmo `aplicar`, que só
   confere o site de novo, e só depois o `desfazer`. Se o site recusar o pedido (403, 429 ou 444), para na hora.
 
@@ -423,15 +425,18 @@ A produção ficou igual ao resumo em todos os anos. A quantidade de atas e o li
 - obras: o SICOP veio vazio, e ficaram os dados de 06/12/2026 (R22);
 - decisões sobre unidades sucessoras, fichas e destaques da página inicial. Os casos continuam em aberto.
 
+**Corrigido depois da carga:**
+- **Alarme falso em "reconferir".** `int_reconferir` comparava o valor conferido com o do site, que é nulo nas atas.
+  Por isso o resumo dizia que `540091/2024CT010186` e `160085/2025CT003501` foram para zero. Agora compara com o valor
+  publicado pela fonte. Se a fonte mudar uma ata conferida, o aviso aparece.
+- **Conferência do site.** Logo depois de o comando aprovar o site, um pedido à página inicial ainda trouxe a data
+  antiga. A causa provável é cada cópia da API ter a própria memória de 5 minutos. Agora são exigidas 3 respostas
+  certas seguidas (R45).
+
 **Melhorias anotadas, ainda não implementadas:**
-- **Alarme falso em "reconferir".** `int_reconferir` compara atas, que têm valor nulo no site. Por isso o resumo diz,
-  em toda carga, que `540091/2024CT010186` e `160085/2025CT003501` foram para zero.
 - **Caracteres invisíveis no objeto.** 16 contratos ainda têm os códigos 2, 15 ou 26, que vêm assim da fonte.
 - **Pares de unidades sucessoras.** Muitos pares sugeridos parecem compras conjuntas, e não a troca de uma unidade
   por outra. O critério de 3 contratos em comum precisa ser revisto.
-- **Conferência do site.** Logo depois de o comando aprovar o site, um pedido à página inicial ainda trouxe a data
-  antiga. Minutos depois, trouxe a nova. A causa provável é cada cópia da API ter a própria memória de 5 minutos.
-  O comando poderia exigir algumas respostas certas seguidas.
 
 ## Casos de borda
 - Original que volta ao valor mantido → sai da lista, sem mudança na soma.

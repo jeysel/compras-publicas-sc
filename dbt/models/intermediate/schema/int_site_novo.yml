@@ -179,6 +179,42 @@ models:
             combination_of_columns: [cod_unidade_gestora, nu_contrato, ano]
 
 unit_tests:
+  - name: int_reconferir_ata_so_avisa_se_a_fonte_mudar
+    description: >
+      Ata conferida e igual na fonte não gera aviso. Ata ou contrato em que a fonte
+      mudou o original, o atual ou a situação gera, com o valor publicado (spec 057).
+      Registro que está nas duas listas sai uma vez só.
+    model: int_reconferir
+    given:
+      - input: ref('int_conferencia_registro')
+        rows:
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA-LISTA", tipo: "original", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "Vencido", dt_assinatura_conferida: "2025-01-10", dt_conferencia: "2026-08-21", fl_reconferir: true}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "LISTA-IGUAL", tipo: "original", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "Vencido", dt_assinatura_conferida: "2025-01-10", dt_conferencia: "2026-08-21", fl_reconferir: false}
+      - input: ref('stg_excecao_valor')
+        rows:
+          - {cod_unidade_gestora: "1", nu_contrato: "ATA-IGUAL", vl_original_conferido: 500, vl_atual_conferido: 600, ds_situacao_conferida: "Vencido", dt_conferencia: "2026-08-21"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ATA-ORIGINAL", vl_original_conferido: 500, vl_atual_conferido: 600, ds_situacao_conferida: "Vencido", dt_conferencia: "2026-08-21"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ATA-ATUAL", vl_original_conferido: 500, vl_atual_conferido: 600, ds_situacao_conferida: "Vencido", dt_conferencia: "2026-08-21"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ATA-SITUACAO", vl_original_conferido: 500, vl_atual_conferido: 600, ds_situacao_conferida: "Vencido", dt_conferencia: "2026-08-21"}
+          - {cod_unidade_gestora: "1", nu_contrato: "CT-MUDOU", vl_original_conferido: 500, vl_atual_conferido: 600, ds_situacao_conferida: "Vencido", dt_conferencia: "2026-08-21"}
+          - {cod_unidade_gestora: "1", nu_contrato: "ATA-LISTA", vl_original_conferido: 100, vl_atual_conferido: 100, ds_situacao_conferida: "Vencido", dt_conferencia: "2026-08-21"}
+      - input: ref('stg_contratos')
+        rows:
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA-IGUAL", tipo_instrumento: "ata", vl_original: 500, vl_atual: 600, ds_situacao: "Vencido", dt_assinatura: "2025-01-10", ano_assinatura: 2025}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA-ORIGINAL", tipo_instrumento: "ata", vl_original: 50, vl_atual: 600, ds_situacao: "Vencido", dt_assinatura: "2025-01-10", ano_assinatura: 2025}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA-ATUAL", tipo_instrumento: "ata", vl_original: 500, vl_atual: 60, ds_situacao: "Vencido", dt_assinatura: "2025-01-10", ano_assinatura: 2025}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA-SITUACAO", tipo_instrumento: "ata", vl_original: 500, vl_atual: 600, ds_situacao: "Encerrado", dt_assinatura: "2025-01-10", ano_assinatura: 2025}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "CT-MUDOU", tipo_instrumento: "contrato", vl_original: 50, vl_atual: 60, ds_situacao: "Vencido", dt_assinatura: "2025-01-10", ano_assinatura: 2025}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "ATA-LISTA", tipo_instrumento: "ata", vl_original: 90, vl_atual: 100, ds_situacao: "Vencido", dt_assinatura: "2024-12-30", ano_assinatura: 2024}
+          - {cod_unidade_gestora: "1", cod_gestao: "1", nu_contrato: "LISTA-IGUAL", tipo_instrumento: "ata", vl_original: 100, vl_atual: 100, ds_situacao: "Vencido", dt_assinatura: "2025-01-10", ano_assinatura: 2025}
+    expect:
+      rows:
+        - {nu_contrato: "ATA-ORIGINAL", tipo: "valor_excluido", vl_original_publicado: 50, vl_atual_publicado: 600, ds_situacao_publicada: "Vencido", fl_mudou_ano: false}
+        - {nu_contrato: "ATA-ATUAL", tipo: "valor_excluido", vl_original_publicado: 500, vl_atual_publicado: 60, ds_situacao_publicada: "Vencido", fl_mudou_ano: false}
+        - {nu_contrato: "ATA-SITUACAO", tipo: "valor_excluido", vl_original_publicado: 500, vl_atual_publicado: 600, ds_situacao_publicada: "Encerrado", fl_mudou_ano: false}
+        - {nu_contrato: "CT-MUDOU", tipo: "valor_excluido", vl_original_publicado: 50, vl_atual_publicado: 60, ds_situacao_publicada: "Vencido", fl_mudou_ano: false}
+        - {nu_contrato: "ATA-LISTA", tipo: "original", vl_original_publicado: 90, vl_atual_publicado: 100, ds_situacao_publicada: "Vencido", fl_mudou_ano: true}
+
   - name: int_contratos_repetidos_um_para_um
     description: "Cada contrato entra em um par só, com a data mais próxima; valor baixo e data distante ficam fora."
     model: int_contratos_repetidos

@@ -154,7 +154,7 @@ func novoCenario(t *testing.T) *cenario {
 	t.Setenv("POSTGRES_READONLY_ROLE", "")
 	t.Setenv("ATUALIZACAO_SITE_URL", "")
 	antes := esperaSite
-	esperaSite = mensal.EsperaSite{Pausa: time.Millisecond, Intervalo: 5 * time.Millisecond, Limite: 30 * time.Millisecond}
+	esperaSite = mensal.EsperaSite{Pausa: time.Millisecond, Intervalo: 5 * time.Millisecond, Confirma: time.Millisecond, Limite: 30 * time.Millisecond}
 	t.Cleanup(func() { esperaSite = antes })
 	return c
 }
@@ -463,8 +463,8 @@ func TestAplicarEsperaOSiteAtualizar(t *testing.T) {
 	site, pedidos := c.site(2, 0)
 	code, out := c.aplicarProducao(pasta, site)
 	exigirTexto(t, code, out, false, "Esperando o site", "aplicada com sucesso")
-	if n := pedidos.Load(); n != 3 {
-		t.Fatalf("esperava 3 pedidos do resumo, foram %d", n)
+	if n := pedidos.Load(); n != 5 {
+		t.Fatalf("esperava 2 respostas antigas e 3 certas, foram %d pedidos", n)
 	}
 }
 

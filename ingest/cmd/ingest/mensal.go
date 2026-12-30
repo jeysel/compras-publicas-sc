@@ -808,7 +808,7 @@ func executarPreparar(args []string, stdin io.Reader, stdout, stderr io.Writer, 
 // inicial guarda por 5 minutos (CACHE_TTL_SECONDS) uma data de carga que já podia
 // estar guardada havia quase 5, e a resposta ainda vale mais 1 minuto fora da API
 // (Cache-Control). São até 11 minutos; o limite passa um pouco disso.
-var esperaSite = mensal.EsperaSite{Pausa: 2 * time.Second, Intervalo: time.Minute, Limite: 12 * time.Minute}
+var esperaSite = mensal.EsperaSite{Pausa: 2 * time.Second, Intervalo: time.Minute, Confirma: 20 * time.Second, Limite: 12 * time.Minute}
 
 // orientacaoSite diz o que fazer quando a conferência do site falha depois da troca.
 func orientacaoSite(err error) string {
