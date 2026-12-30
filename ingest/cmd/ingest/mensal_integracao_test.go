@@ -439,6 +439,23 @@ func TestPrepararRecusaCopiaJaUsada(t *testing.T) {
 	exigirTexto(t, code, out, false, "Preparo concluído")
 }
 
+// O registro diz o que aconteceu: aqui o CSV foi informado, sem pedido ao portal.
+func TestPrepararRegistraAOrigemDoArquivo(t *testing.T) {
+	c := novoCenario(t)
+	b, err := os.ReadFile(filepath.Join(c.preparar(), mensal.ArquivoRegistroPortal))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, x := range []string{`"tipo":"informado"`, `"tipo":"arquivo"`, `"qual":"novo"`} {
+		if !strings.Contains(string(b), x) {
+			t.Fatalf("faltou %s em:\n%s", x, b)
+		}
+	}
+	if strings.Contains(string(b), `"tipo":"pedido"`) {
+		t.Fatalf("não houve pedido ao portal:\n%s", b)
+	}
+}
+
 // 5.5: a API ainda responde com o que tem em memória.
 func TestAplicarEsperaOSiteAtualizar(t *testing.T) {
 	c := novoCenario(t)

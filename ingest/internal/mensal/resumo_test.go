@@ -68,6 +68,7 @@ func TestFormatarResumoCompletoESemPII(t *testing.T) {
 			{CodOrigem: "270021", CodDestino: "990021", QtContratos: 4, Sinal: "unidade nova"},
 			{CodOrigem: "150001", CodDestino: "990001", QtContratos: 2, Sinal: "contratos antigos"},
 		},
+		Pasta:           "/execucoes/x",
 		TestesMedidos:   true,
 		ModelosMontados: 79,
 		TestesPassaram:  353,
@@ -85,7 +86,7 @@ func TestFormatarResumoCompletoESemPII(t *testing.T) {
 		"reconferir",
 		"cadastro tardio sem data de alteração",
 		"Novo destaque sem conferência (maior_aumento)",
-		"Par candidato de unidades sucessoras: 270021 -> 990021",
+		"  1 par(es) de unidades que podem ser a mesma pedem decisão. Lista: /execucoes/x/detalhes-unidades.csv",
 		"Manchete antes:",
 		"Manchete depois:",
 		"Saiu da soma (outro_numero): UG 480091 2026CT005000",
@@ -95,8 +96,7 @@ func TestFormatarResumoCompletoESemPII(t *testing.T) {
 		"Casos de dúvida",
 		"Sem código (SIGEF): 3 novo(s) e 11 que já estavam na base. Código sem ramo: 1",
 		"TESTES: 79 modelos montados, 353 testes sem erro",
-		"decidir (sim/não/depois)",
-		"informativo",
+		"  2 par(es), 1 com 3 ou mais contratos em comum. Lista: /execucoes/x/detalhes-unidades.csv",
 	} {
 		if !strings.Contains(txt, trecho) {
 			t.Errorf("resumo não contém %q:\n%s", trecho, txt)
@@ -114,7 +114,7 @@ func TestFormatarResumoCompletoESemPII(t *testing.T) {
 	if err := SalvarDetalhesResumo(dir, r); err != nil {
 		t.Fatalf("SalvarDetalhesResumo falhou: %v", err)
 	}
-	for _, nome := range []string{"resumo.txt", "detalhes-originais.csv", "detalhes-regras.csv", "detalhes-reconferir.csv", "detalhes-duvidas.csv"} {
+	for _, nome := range []string{"resumo.txt", "detalhes-originais.csv", "detalhes-regras.csv", "detalhes-reconferir.csv", "detalhes-duvidas.csv", "detalhes-unidades.csv"} {
 		b, err := os.ReadFile(filepath.Join(dir, nome))
 		if err != nil {
 			t.Fatalf("arquivo %s não foi gerado: %v", nome, err)
@@ -122,6 +122,12 @@ func TestFormatarResumoCompletoESemPII(t *testing.T) {
 		if len(b) == 0 {
 			t.Errorf("arquivo %s vazio", nome)
 		}
+		if nome == "detalhes-unidades.csv" && !strings.Contains(string(b), "270021;990021;4;unidade nova;decidir\n150001;990001;2;contratos antigos;informativo") {
+			t.Errorf("a lista de unidades está incompleta:\n%s", b)
+		}
+	}
+	if strings.Contains(txt, "270021 -> 990021") {
+		t.Error("os pares devem ficar em uma linha só")
 	}
 }
 
