@@ -1,7 +1,7 @@
 # Guia rápido — Atualização mensal
 
 ## Quando NÃO rodar
-- **Entre 20 de dezembro e o fim de janeiro:** a contabilidade do Estado está em encerramento/reabertura. A primeira carga do ano é no fim de janeiro.
+- **Empenhos e pagamentos, entre 20 de dezembro e o fim de janeiro:** a contabilidade do Estado está em encerramento/reabertura, e a primeira carga deles no ano é no fim de janeiro. Os contratos podem ser carregados nesse período, sem `--baixar-docs` nem `--docs-manifesto`. De 20/12 a 15/01 o comando continua pedindo confirmação.
 - **Com outra execução em andamento:** a trava local (`.trava`) e a trava do banco impedem duas cargas simultâneas.
 - **Se o portal retornar 401, 403, 429, 444 ou verificação humana:** o comando para imediatamente sem nova tentativa. Não insista no mesmo dia.
 - **Nunca rode `dbt seed` em base real:** a trava `PERMITE_SEED_CONTRATOS` impede sobrescrita de `raw.contratos`.
