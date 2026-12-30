@@ -4,6 +4,7 @@ import { comPeriodo, tituloMapa } from "../frases.ts";
 import { montarMapa } from "../mapa.ts";
 import type { Bloco, Home } from "../tipos.ts";
 import { legenda } from "./anual.ts";
+import { FAIXAS as NOMES_DAS_FAIXAS } from "./contratos.ts";
 import { dadosEmTabela, quadro } from "./tabela.ts";
 
 const FAIXAS = [
@@ -22,8 +23,11 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
   });
   const pequenos = faixas[2]!;
   const detalhe = h("p", { class: "mapa-detalhe", "aria-live": "polite" });
-  let fixo = 0;
+  // `base` é o bloco que volta quando o mouse sai; `preso` impede que passar por cima de outro troque.
+  let base = 0;
+  let preso = false;
 
+  const marcar = (): void => blocos.forEach((el, k) => el.setAttribute("aria-pressed", String(preso && k === base)));
   const mostrar = (i: number): void => {
     const b = grandes[i];
     if (!b) return;
@@ -31,9 +35,11 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
       el.toggleAttribute("data-ativo", k === i);
       el.tabIndex = k === i ? 0 : -1;
     });
+    // O valor vem primeiro: no celular, um nome comprido é cortado no fim.
     detalhe.replaceChildren(
-      h("strong", {}, `${b.fornecedor}: ${reaisPorExtenso(b.valor)}. `), `${b.objeto.replace(/[.\s]+$/, "").replace(/([^…])$/, "$1.")} `,
-      h("span", {}, `${b.orgao}, contrato `, h("span", { class: "junto" }, link(b.href, b.numero), ".")));
+      h("strong", {}, `${reaisPorExtenso(b.valor)}: ${b.fornecedor.replace(/\.$/, "")}.`), " ",
+      h("span", { class: "mapa-objeto" }, b.objeto.replace(/[.\s]+$/, "").replace(/([^…])$/, "$1.")), " ",
+      h("span", { class: "mapa-origem" }, h("span", { class: "mapa-orgao" }, b.orgao), ", contrato ", h("span", { class: "junto" }, link(b.href, b.numero), ".")));
   };
 
   const blocos = grandes.map((b: Bloco, i) =>
@@ -41,10 +47,15 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
       type: "button",
       class: `bloco ${b.obra ? "cor-obras" : "cor-bens"}`,
       "aria-label": `${b.fornecedor}, ${reaisPorExtenso(b.valor)}, ${b.obra ? "obra" : "bens e serviços"}`,
-      mouseenter: () => mostrar(i),
+      "aria-pressed": "false",
+      mouseenter: () => {
+        if (!preso) mostrar(i);
+      },
       focus: () => mostrar(i),
       click: () => {
-        fixo = i;
+        preso = !(preso && base === i);
+        base = i;
+        marcar();
         mostrar(i);
       },
       keydown: (e) => andar(e as KeyboardEvent, i),
@@ -56,18 +67,31 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
     const alvo = e.key === "Home" ? 0 : e.key === "End" ? blocos.length - 1 : passo === undefined ? undefined : i + passo;
     if (alvo === undefined || blocos[alvo] === undefined) return;
     e.preventDefault();
-    fixo = alvo;
+    base = alvo;
+    marcar();
     blocos[alvo].focus();
   };
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !preso) return;
+    preso = false;
+    marcar();
+  });
 
-  const tiras = faixas.map((f, i) =>
-    h("div", { class: `mapa-faixa${i === 0 ? " maior" : ""}` },
-      h("strong", {}, i === 0 ? `${contar(f.contratos, "contrato", "contratos")} ${f.texto}` : `${numero(f.contratos)} ${f.texto}`),
-      h("span", {}, reaisPorExtenso(f.valor))));
+  const naLista = (faixa: string): string => `/contratos?ano=${home.corte.ano}&faixa=${faixa}`;
+  // O texto some quando não cabe; o nome acessível fica.
+  const tiras = faixas.map((f, i) => {
+    const quantos = i === 0 ? `${contar(f.contratos, "contrato", "contratos")} ${f.texto}` : `${numero(f.contratos)} ${f.texto}`;
+    return h("a", { href: naLista(f.chave), class: `mapa-faixa${i === 0 ? " maior" : ""}`, "aria-label": `${quantos} ${reaisPorExtenso(f.valor)}. Ver em lista` },
+      h("strong", {}, quantos),
+      h("span", {}, reaisPorExtenso(f.valor)));
+  });
+  tiras.forEach((el, i) => {
+    el.hidden = faixas[i]!.contratos === 0;
+  });
 
   const mapa = h("div", {
     class: "mapa", role: "group", "aria-label": "Contratos de R$ 10 milhões ou mais, do maior para o menor. Use as setas para andar.",
-    mouseleave: () => mostrar(fixo),
+    mouseleave: () => mostrar(base),
   }, ...blocos, ...tiras);
 
   const desenhar = (): void => {
@@ -95,14 +119,19 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
   onde.replaceChildren(
     h("div", { class: "mapa-topo" }, h("h2", {}, tituloMapa(home)), legenda()),
     h("p", { class: "nota" }, "Cada bloco colorido é um contrato de R$\u00a010\u00a0milhões ou mais, com área proporcional ao valor na assinatura. " +
-      `A faixa fina na base reúne ${numero(pequenos.contratos)} contratos de até R$\u00a0100\u00a0mil: são ${partePequenos}.`),
+      `A faixa fina na base reúne ${numero(pequenos.contratos)} contratos de até R$\u00a0100\u00a0mil: são ${partePequenos}.${grandes.length > 0 ? " Escolha um bloco para ver o contrato." : ""}`),
     mapa, detalhe,
     h("p", { class: "nota" }, link(`/contratos?ano=${home.corte.ano}&ordenar=maior`, "Ver em lista")),
     dadosEmTabela(quadro(`${comPeriodo(`Contratos de ${home.corte.ano} por faixa de valor`, home.corte)}.`,
       ["Faixa", "Contratos", "Valor na assinatura", "Parte do valor"],
       [...home.faixas].reverse().map((f) => [
-        f.chave === "a-partir-de-10-milhoes" ? "R$ 10 milhões ou mais" : (FAIXAS.find((x) => x.chave === f.chave)?.texto.replace("de até", "Até").replace(/^de /, "De ") ?? f.chave),
+        link(naLista(f.chave), NOMES_DAS_FAIXAS[f.chave] ?? f.chave),
         numero(f.contratos), reais(f.valor), porcento(f.valor, home.total.valor)]))));
+  // No celular o detalhe vem antes do mapa, também para o teclado e o leitor de tela.
+  const posicionar = (): void => (emPe.matches ? mapa.before(detalhe) : mapa.after(detalhe));
+  posicionar();
+  detalhe.hidden = grandes.length === 0;
+  emPe.addEventListener("change", posicionar);
   desenhar();
   mostrar(0);
   new ResizeObserver(desenhar).observe(mapa);

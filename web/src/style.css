@@ -85,6 +85,7 @@ main:focus { outline: none; }
 }
 .botao:hover { border-color: var(--texto); }
 .botao[disabled] { opacity: 0.5; cursor: default; }
+#botao-tema:not(:hover) { border-color: var(--linha-forte); }
 .botao-menu { display: none; margin-left: auto; width: 44px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
 .botao-menu span, .botao-menu span::before, .botao-menu span::after { display: block; width: 20px; height: 2px; margin: 0 auto; background: var(--texto); }
 .botao-menu span { position: relative; }
@@ -128,16 +129,21 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .mapa .bloco.sem-texto, .mapa .mapa-faixa.sem-texto { padding: 0; }
 .bloco strong { font-weight: 600; }
 .bloco span { white-space: nowrap; }
-.bloco[data-ativo] { box-shadow: inset 0 0 0 3px var(--texto); }
+.bloco[data-ativo] { box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 5px var(--texto); }
+.bloco[aria-pressed="true"] { box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 6px var(--texto); }
+@media (hover: hover) { .bloco:hover:not([data-ativo]) { box-shadow: inset 0 0 0 2px var(--fundo), inset 0 0 0 3px var(--texto); } }
 .bloco:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 6px var(--texto); z-index: 1; }
-:root[data-tema="escuro"] .bloco[data-ativo] { box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 5px var(--texto); }
-.mapa-faixa { background: var(--faixa); padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; }
+.mapa-faixa { background: var(--faixa); padding: 12px 16px; display: flex; flex-direction: column; gap: 3px; text-decoration: none; }
+.mapa-faixa strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.mapa-faixa:hover strong { text-decoration-thickness: 2px; }
+.mapa-faixa.sem-texto:hover { box-shadow: inset 0 0 0 2px var(--fundo), inset 0 0 0 3px var(--texto); }
+.mapa-faixa:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--fundo), inset 0 0 0 6px var(--texto); z-index: 1; }
 .mapa-faixa strong { font-size: 15px; line-height: 1.2; }
 .mapa-faixa:first-of-type strong, .mapa-faixa.maior strong { font-size: 20px; font-stretch: 92%; }
 .mapa-faixa span { font-size: 15px; color: var(--apoio); }
 .mapa-faixa.fina { background: var(--apoio); padding: 0; }
 .mapa-detalhe { min-height: 46px; font-size: 15px; }
-.mapa-detalhe span { color: var(--apoio); }
+.mapa-origem { color: var(--apoio); }
 
 .destaques { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 48px; padding: 26px 0; border: solid var(--linha-forte); border-width: 1px 0; }
 .destaque { display: flex; flex-direction: column; gap: 6px; }
@@ -168,6 +174,7 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .coluna-ano .barra-ano { height: 252px; }
 .coluna-ano .ano-rotulo { font-size: 14px; line-height: 26px; text-align: center; color: var(--apoio); }
 .coluna-ano.realce .ano-rotulo { font-weight: 700; color: var(--texto); }
+.coluna-ano:hover, .coluna-ano:focus-visible { background: var(--faixa); }
 .coluna-ano:hover .ano-rotulo, .coluna-ano:focus-visible .ano-rotulo { text-decoration: underline; color: var(--texto); }
 
 /* Assinado e pago lado a lado, na empresa e no órgão */
@@ -191,7 +198,8 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .par { flex: 1 1 0; min-width: 0; display: flex; align-items: flex-end; justify-content: center; gap: 2px; height: 100%; }
 .par i { flex: 0 1 26px; min-width: 0; }
 .par .empenhado { border-bottom: 0; }
-.outros-anos p { display: flex; flex-wrap: wrap; gap: 4px 20px; }
+/* A altura já vem reservada, para o texto não descer quando os anos chegam. */
+.outros-anos { display: flex; flex-wrap: wrap; gap: 0 20px; min-height: 40px; }
 .outros-anos a, .outros-anos strong { padding: 8px 0; }
 details.dados { font-size: 14px; }
 details.dados summary { cursor: pointer; padding: 11px 0; color: var(--apoio); text-decoration: underline; text-underline-offset: 3px; width: fit-content; }
@@ -241,6 +249,8 @@ main + .rodape { border-top: 1px solid var(--linha); }
 .filtros .botao { height: 48px; }
 .barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; padding: 8px 0; }
 .barra p { flex: 1 1 260px; }
+.ativos { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.ativos .botao { gap: 8px; max-width: 100%; padding: 6px 12px; text-align: left; overflow-wrap: anywhere; }
 .contagem { font-size: 18px; line-height: 1.4; }
 .observacao { padding: 12px 0 12px 16px; border-left: 3px solid var(--linha-forte); max-width: 74ch; margin-bottom: 16px; }
 .abas { display: flex; flex-wrap: wrap; gap: 0 24px; border-bottom: 1px solid var(--linha-forte); margin-bottom: 20px; }
@@ -272,7 +282,7 @@ td.principal > a, .cartao-link { font-weight: 600; }
 td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px; font-weight: 400; }
 .marca-estado { display: inline-block; font-size: 13px; font-weight: 400; border: 1px solid var(--linha-forte); border-radius: 3px; padding: 0 6px; margin-left: 8px; white-space: nowrap; }
 .fora { display: block; font-size: 14px; margin-top: 6px; padding-left: 10px; border-left: 3px solid var(--linha-forte); }
-
+.aviso-fora { border-color: var(--texto); background: var(--faixa); padding-right: 16px; }
 .observacao .fora { padding: 0; border: 0; font-size: inherit; }
 .artigo th.principal { width: 34%; }
 
@@ -331,6 +341,7 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
 .carregando { opacity: 0.55; }
 @media (prefers-reduced-motion: no-preference) {
   .esqueleto { animation: pulsar 1.4s ease-in-out infinite; }
+  #lista { transition: opacity 0.15s ease-out; }
   @keyframes pulsar { 50% { opacity: 0.5; } }
 }
 
@@ -386,6 +397,12 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .so-largo { display: none !important; }
   .resposta { padding: 24px 0 32px; }
   .mapa, .esqueleto-mapa { height: 560px; }
+  /* Cinco linhas fixas: duas do nome, duas do objeto e uma do contrato. O mapa não pula quando o texto muda. */
+  .mapa-detalhe { display: flex; flex-direction: column; height: 7em; min-height: 0; line-height: 1.4; }
+  .mapa-detalhe strong, .mapa-objeto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; overflow-wrap: anywhere; }
+  .mapa-origem { display: flex; white-space: pre; }
+  .mapa-orgao { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .mapa-origem a { padding: 12px 0; }
   .mapa-faixa { padding: 10px 16px; }
   .mapa-faixa:not(.maior) { gap: 0; padding: 4px 16px; }
   .mapa-faixa:not(.maior) > * { font-size: 14px; line-height: 1.3; }
@@ -397,6 +414,7 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .numeros { grid-template-columns: minmax(0, 1fr); gap: 18px; padding: 18px 0; }
   .numeros dd { font-size: 28px; }
   .abertura { gap: 10px; }
+  .outros-anos { min-height: 80px; }
   .contrato-fornecedor { font-size: 18px; }
   .contrato-objeto { font-size: 15px; }
   .par-ano { gap: 1px; }

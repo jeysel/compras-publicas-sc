@@ -34,6 +34,14 @@ export const MOTIVOS: Record<string, string> = {
   inativo: "Registros inativos",
 };
 
+/** Faixas do valor que conta, com as chaves da API, da menor para a maior. */
+export const FAIXAS: Record<string, string> = {
+  "ate-100-mil": "Até R$\u00a0100\u00a0mil",
+  "de-100-mil-a-1-milhao": "De R$\u00a0100\u00a0mil a R$\u00a01\u00a0milhão",
+  "de-1-a-10-milhoes": "De R$\u00a01\u00a0milhão a R$\u00a010\u00a0milhões",
+  "a-partir-de-10-milhoes": "R$\u00a010\u00a0milhões ou mais",
+};
+
 /** Endereço da aba "Fora da soma", já com os filtros. */
 export const foraDaSoma = (filtros: Estado = {}): string => `/contratos${montarBusca({ aba: "fora-da-soma", ...filtros })}`;
 

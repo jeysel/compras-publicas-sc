@@ -62,6 +62,7 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
   if (total === undefined) return;
   const ate = d.pago_ate ?? "";
   const temPago = ate !== "" && total.pago !== null;
+  achar("outros-anos").replaceChildren(...d.anos.map((a) => (a === d.ano ? h("strong", { "aria-current": "page" }, String(a)) : link(`/anos/${a}`, String(a)))));
   if (anoIncompleto(d.ano, d.corte)) achar("apoio").textContent = assinadosNoAno(d.corte, d.ano);
   const grande = (rotulo: string, valor: string, nota: string): HTMLElement => h("div", {}, h("dt", {}, rotulo), h("dd", {}, valor, h("small", {}, nota)));
   const forte = (g: string, s: string): Filho => (g === "total" ? h("strong", {}, s) : s);
@@ -87,9 +88,7 @@ function desenhar(d: AnoResumo, corpo: HTMLElement): void {
       temPago && h("p", { class: "nota" }, link("/metodologia#pago", "De onde vem o pago"))),
     secaoComparacao(d),
     secaoDistribuicao(d),
-    secaoFormas(d.formas_contratacao, { ano: String(d.ano) }, `Forma de contratação dos contratos assinados em ${d.ano}`),
-    h("nav", { class: "bloco-pagina outros-anos", "aria-label": "Outros anos" }, h("h2", {}, "Outros anos"),
-      h("p", {}, ...d.anos.map((a) => (a === d.ano ? h("strong", { "aria-current": "page" }, String(a)) : link(`/anos/${a}`, String(a)))))));
+    secaoFormas(d.formas_contratacao, { ano: String(d.ano) }, `Forma de contratação dos contratos assinados em ${d.ano}`));
 }
 
 export function iniciar(): void {

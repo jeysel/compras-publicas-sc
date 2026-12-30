@@ -1,14 +1,18 @@
 // DOM mínimo para rodar as páginas nos testes, sem navegador nem dependência nova.
 type No = Elemento | string;
+type Ouvinte = (e: Record<string, unknown>) => void;
 
 export class Elemento {
   readonly tag: string;
   readonly attrs = new Map<string, string>();
   filhos: No[] = [];
+  pai: Elemento | undefined;
+  readonly ouvintes: [string, Ouvinte][] = [];
   style = { cssText: "" };
   dataset: Record<string, string> = {};
   hidden = false;
   value = "";
+  id = "";
   clientWidth = 700;
   clientHeight = 400;
   scrollWidth = 0;
@@ -20,10 +24,30 @@ export class Elemento {
   }
 
   setAttribute(k: string, v: string): void { this.attrs.set(k, v); }
-  toggleAttribute(): void {}
-  addEventListener(): void {}
-  append(...f: No[]): void { this.filhos.push(...f); }
-  replaceChildren(...f: No[]): void { this.filhos = f; }
+  toggleAttribute(k: string, sim: boolean): void { if (sim) this.attrs.set(k, ""); else this.attrs.delete(k); }
+  addEventListener(tipo: string, f: Ouvinte): void { this.ouvintes.push([tipo, f]); }
+  querySelector(): null { return null; }
+  focus(): void { (globalThis.document as unknown as { activeElement: Elemento }).activeElement = this; }
+  before(...f: No[]): void { this.mover(f, 0); }
+  after(...f: No[]): void { this.mover(f, 1); }
+
+  private mover(f: No[], depois: 0 | 1): void {
+    const pai = this.pai;
+    if (pai === undefined) throw new Error("elemento sem pai");
+    pai.replaceChildren(...pai.filhos.filter((x) => !f.includes(x)).flatMap((x) => (x === this ? (depois ? [x, ...f] : [...f, x]) : [x])));
+  }
+
+  /** Avisa quem escuta, como o navegador faria. */
+  disparar(tipo: string, dados: Record<string, unknown> = {}): void {
+    for (const [t, f] of this.ouvintes) if (t === tipo) f({ preventDefault: () => {}, currentTarget: this, ...dados });
+  }
+
+  append(...f: No[]): void { this.filhos.push(...this.adotar(f)); }
+  replaceChildren(...f: No[]): void { this.filhos = this.adotar(f); }
+  private adotar(f: No[]): No[] {
+    for (const x of f) if (x instanceof Elemento) x.pai = this;
+    return f;
+  }
   get children(): Elemento[] { return this.filhos.filter((f): f is Elemento => f instanceof Elemento); }
   get childElementCount(): number { return this.children.length; }
   get textContent(): string { return this.filhos.map((f) => (typeof f === "string" ? f : f.textContent)).join(""); }
@@ -43,15 +67,19 @@ export class Elemento {
 export interface Pagina {
   el: (id: string) => Elemento;
   texto: () => string;
+  /** O que a página pediu, na ordem. */
+  pedidos: string[];
 }
 
 /** Prepara a página, responde aos pedidos com `respostas` (por começo do caminho) e roda `abrir`. */
 export async function rodar(respostas: Record<string, unknown>, abrir: () => Promise<void> | void, busca = ""): Promise<Pagina> {
   const porId = new Map<string, Elemento>();
   const el = (id: string): Elemento => {
-    if (!porId.has(id)) porId.set(id, new Elemento("div"));
+    if (!porId.has(id)) porId.set(id, Object.assign(new Elemento("div"), { id }));
     return porId.get(id)!;
   };
+  const pedidos: string[] = [];
+  const documento = new Elemento("html");
   const body = new Elemento("body");
   body.dataset.dados = "/dados";
   const location = { search: busca, pathname: "/", hash: "" };
@@ -62,9 +90,11 @@ export async function rodar(respostas: Record<string, unknown>, abrir: () => Pro
   };
   Object.assign(globalThis, {
     window: janela,
-    document: { createElement: (t: string) => new Elemento(t), getElementById: el, body, addEventListener: () => {}, fonts: { ready: Promise.resolve() } },
+    document: { createElement: (t: string) => new Elemento(t), getElementById: el, body, activeElement: body, fonts: { ready: Promise.resolve() },
+      addEventListener: (t: string, f: Ouvinte) => documento.addEventListener(t, f), disparar: (t: string, d: Record<string, unknown>) => documento.disparar(t, d) },
     ResizeObserver: class { observe(): void {} },
     fetch: async (caminho: string) => {
+      pedidos.push(caminho);
       const chave = Object.keys(respostas).find((k) => caminho.startsWith(k));
       if (chave === undefined) throw new Error(`pedido sem resposta no teste: ${caminho}`);
       return { ok: true, json: async () => structuredClone(respostas[chave]) };
@@ -72,5 +102,5 @@ export async function rodar(respostas: Record<string, unknown>, abrir: () => Pro
   });
   await abrir();
   await new Promise((r) => setTimeout(r, 5));
-  return { el, texto: () => [...porId.values()].map((e) => e.lido()).join("\n").replaceAll("\u00a0", " ") };
+  return { el, pedidos, texto: () => [...porId.values()].map((e) => e.lido()).join("\n").replaceAll("\u00a0", " ") };
 }

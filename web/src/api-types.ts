@@ -542,6 +542,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ramos/lista": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Os 21 ramos por valor contratado, em um ano ou em todos */
+        get: operations["list_ramos_site"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ramos/{slug}/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Página de um ramo de contratação */
+        get: operations["get_ramo_resumo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/top-aditivos": {
         parameters: {
             query?: never;
@@ -671,48 +705,14 @@ export interface components {
             anos: number[];
             comparacao?: components["schemas"]["ComparacaoAno"];
             corte: components["schemas"]["Corte"];
+            /** @description Para quais anos vale o valor de bens e serviços assinado neste ano */
+            distribuicao_prazo?: components["schemas"]["DistribuicaoPrazo"];
+            formas_contratacao: components["schemas"]["FormaValor"][];
             grupos: components["schemas"]["AnoGrupo"][];
             /** @description Há pagamentos de obras que ainda não estão na base de contratos */
             obras_fora_da_base: boolean;
             /** @description Vazio enquanto não houver pagamentos carregados para o ano */
             pago_ate?: string;
-            formas_contratacao: components["schemas"]["FormaValor"][];
-            distribuicao_prazo?: components["schemas"]["DistribuicaoPrazo"];
-        };
-        ParcelaDistribuicao: {
-            chave: string;
-            /** Format: int64 */
-            contratos: number;
-            rotulo: string;
-            /** Format: double */
-            valor: number;
-        };
-        SemDivisaoMotivo: {
-            /** Format: int64 */
-            contratos: number;
-            motivo: string;
-            /** Format: double */
-            valor: number;
-        };
-        DistribuicaoPrazo: {
-            /** Format: int64 */
-            contratos_divididos: number;
-            /** Format: int64 */
-            contratos_sem_divisao: number;
-            linhas: components["schemas"]["ParcelaDistribuicao"][];
-            sem_divisao: components["schemas"]["SemDivisaoMotivo"][];
-            /** Format: double */
-            total_dividido: number;
-            /** Format: double */
-            total_sem_divisao: number;
-            /** Format: double */
-            valor_anos_seguintes: number;
-        };
-        ParcelaAno: {
-            /** Format: int64 */
-            ano: number;
-            /** Format: double */
-            parcela: number;
         };
         AnosDisponiveis: {
             /**
@@ -845,6 +845,8 @@ export interface components {
              * @description Valor atualizado menos o valor na assinatura
              */
             diferenca: number | null;
+            /** @description Data de fim atual com prorrogações, ou data de fim publicada */
+            fim_efetivo?: string;
             fora_das_somas?: components["schemas"]["Motivo"];
             fornecedor: string;
             href: string;
@@ -888,9 +890,11 @@ export interface components {
              * @description Como a fonte publica
              */
             valor_original: number | null;
-            fim_efetivo?: string;
-            /** Format: double */
-            valor_pago?: number | null;
+            /**
+             * Format: double
+             * @description Total pago encontrado para o contrato
+             */
+            valor_pago?: number;
         };
         ContratosTemporal: {
             /** Format: int32 */
@@ -925,6 +929,8 @@ export interface components {
             sicop: string;
             /** @description Data da carga de bens e serviços */
             sigef: string;
+            /** @description Sistema que ainda não tem dados do ano do corte (obras ou bens_e_servicos, R51) */
+            sistema_sem_ano?: string;
             /** @description As datas dos dados em uma frase, como o site mostra */
             texto: string;
         };
@@ -939,6 +945,23 @@ export interface components {
             url_fonte?: string;
             /** Format: double */
             valor: number;
+        };
+        DistribuicaoPrazo: {
+            /** Format: int64 */
+            contratos_divididos: number;
+            /** Format: int64 */
+            contratos_sem_divisao: number;
+            linhas: components["schemas"]["ParcelaDistribuicao"][];
+            sem_divisao: components["schemas"]["SemDivisaoMotivo"][];
+            /** Format: double */
+            total_dividido: number;
+            /** Format: double */
+            total_sem_divisao: number;
+            /**
+             * Format: double
+             * @description Parte do total dividido que vale para o ano seguinte em diante
+             */
+            valor_anos_seguintes: number;
         };
         DiversidadeVencedores: {
             /** Format: int32 */
@@ -1114,10 +1137,6 @@ export interface components {
             aviso_cadastro_tardio?: string;
             /** @description Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato */
             aviso_pagamento?: string;
-            /** @description Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão */
-            origem_unidade?: components["schemas"]["OrigemUnidade"];
-            /** @description Quando o contrato veio de outra unidade com a mesma data de assinatura e o mesmo documento, indica se o valor vem do primeiro cadastro ou do maior */
-            origem_valor_cadeia?: "primeiro_cadastro" | "maior_cadastro" | "renovacao_periodo_novo";
             /** @description Classificação oficial, escolhida pelo órgão. Ausente quando não foi lida */
             classificacao?: components["schemas"]["Classificacao"];
             /** @description Só quando o original publicado já inclui alterações e a conta da ficha oficial fecha */
@@ -1130,6 +1149,8 @@ export interface components {
              * @description Valor atualizado menos o valor na assinatura
              */
             diferenca: number | null;
+            /** @description Verdadeiro quando o contrato reúne cadastros anteriores e o valor atualizado não cobre o mesmo período da assinatura */
+            diferenca_omitida_cadastros?: boolean;
             edital: string;
             /**
              * Format: double
@@ -1140,12 +1161,18 @@ export interface components {
             execucao?: components["schemas"]["Execucao"];
             fim: string;
             fim_atual: string;
+            /** @description Data de fim atual com prorrogações, ou data de fim publicada */
+            fim_efetivo?: string;
             /** @description Fim da vigência na assinatura. Vazio quando não foi confirmado: o fim publicado pode já incluir prorrogações */
             fim_na_assinatura: string;
+            /** @description Fim do período novo quando a renovação foi cadastrada com o valor de todo o contrato */
+            fim_periodo_novo?: string;
             fora_das_somas?: components["schemas"]["Motivo"];
             fornecedor: string;
             href: string;
             inicio: string;
+            /** @description Início do período novo quando a renovação foi cadastrada com o valor de todo o contrato */
+            inicio_periodo_novo?: string;
             leitura?: components["schemas"]["Leitura"];
             /** Format: double */
             limite_ata: number | null;
@@ -1159,14 +1186,25 @@ export interface components {
             objeto_completo: string;
             orgao: string;
             orgao_slug: string;
+            /** @description Registro anterior quando o contrato acompanhou a mudança de unidade gestora do órgão */
+            origem_unidade?: components["schemas"]["OrigemUnidade"];
             /**
              * @description De onde vem valor_na_soma
              * @enum {string}
              */
             origem_valor: "original" | "final" | "empenhado" | "assinatura";
+            /**
+             * @description Indica quando o valor na assinatura vem do primeiro cadastro, do maior cadastro da cadeia ou só do período novo de uma renovação
+             * @enum {string}
+             */
+            origem_valor_cadeia?: "primeiro_cadastro" | "maior_cadastro" | "renovacao_periodo_novo";
             /** @description Outros números do mesmo contrato */
             outros_registros: components["schemas"]["RegistroDoContrato"][];
+            /** @description Valor na assinatura dividido pelos dias do prazo, só para bens e serviços com prazo confirmado acima de 13 meses e até 10 anos e 1 mês */
+            parcelas_por_ano?: components["schemas"]["ParcelaAno"][] | null;
             pessoa_fisica: boolean;
+            /** @description Verdadeiro quando o prazo na assinatura passa de 10 anos e 1 mês e o valor não é dividido por ano */
+            prazo_acima_limite?: boolean;
             processo: string;
             prorrogado: boolean;
             raiz_cnpj?: string;
@@ -1177,6 +1215,8 @@ export interface components {
              */
             ramo_origem: "oficial" | "oficial_e_texto" | "texto" | "obra";
             ramo_slug: string;
+            /** @description Verdadeiro quando o contrato foi recadastrado com outro número na mesma unidade gestora e conta pelo primeiro cadastro */
+            recadastrado?: boolean;
             regime_execucao: string;
             /** @enum {string} */
             sistema: "SIGEF" | "SICOP";
@@ -1205,15 +1245,11 @@ export interface components {
              * @description Como a fonte publica
              */
             valor_original: number | null;
-            fim_efetivo?: string;
-            /** Format: double */
-            valor_pago?: number | null;
-            diferenca_omitida_cadastros?: boolean;
-            fim_periodo_novo?: string;
-            inicio_periodo_novo?: string;
-            recadastrado?: boolean;
-            parcelas_por_ano?: components["schemas"]["ParcelaAno"][];
-            prazo_acima_limite?: boolean;
+            /**
+             * Format: double
+             * @description Total pago encontrado para o contrato
+             */
+            valor_pago?: number;
         };
         Filtros: {
             anos: number[];
@@ -1226,56 +1262,8 @@ export interface components {
             contratos: number;
             forma: string;
             slug: string;
+            /** @description Verdadeiro quando o grupo inclui obras cujo sistema não informa a forma de contratação */
             tem_obras?: boolean;
-            /** Format: double */
-            valor: number;
-        };
-        ListaRamos: {
-            /** Format: int64 */
-            ano: number;
-            anos: number[];
-            /** Format: int64 */
-            contratos: number;
-            corte: components["schemas"]["Corte"];
-            itens: components["schemas"]["RamoLinha"][];
-            /** Format: double */
-            total: number;
-        };
-        RamoLinha: {
-            /** Format: int64 */
-            contratos: number;
-            /** Format: int64 */
-            contratos_anterior: number;
-            maior_href: string;
-            maior_numero: string;
-            /** Format: double */
-            maior_valor: number | null;
-            /** Format: double */
-            mediana: number | null;
-            nome: string;
-            slug: string;
-            /** Format: double */
-            valor: number;
-            /** Format: double */
-            valor_anterior: number;
-        };
-        RamoPagina: {
-            anos: components["schemas"]["Ano"][];
-            bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
-            /** Format: int64 */
-            contratos: number;
-            corte: components["schemas"]["Corte"];
-            formas_contratacao: components["schemas"]["FormaValor"][];
-            fornecedores: components["schemas"]["FornecedorValor"][];
-            maiores_no_ano: components["schemas"]["Contrato"][];
-            /** Format: double */
-            mediana_no_ano: number | null;
-            no_ano: components["schemas"]["Periodo"];
-            nome: string;
-            orgaos: components["schemas"]["OrgaoValor"][];
-            primeiro_contrato: string;
-            slug: string;
-            ultimo_contrato: string;
             /** Format: double */
             valor: number;
         };
@@ -1408,6 +1396,8 @@ export interface components {
         };
         ListaContratos: {
             corte: components["schemas"]["Corte"];
+            /** @description Com o filtro fornecedor, o nome da empresa, como na página dela */
+            empresa?: string;
             itens: components["schemas"]["Contrato"][];
             /** @description Na aba fora-da-soma, quantos registros há por motivo com os outros filtros */
             motivos?: components["schemas"]["RegraFora"][] | null;
@@ -1468,6 +1458,20 @@ export interface components {
             /** Format: double */
             total: number;
         };
+        ListaRamos: {
+            /**
+             * Format: int64
+             * @description 0 quando soma todos os anos
+             */
+            ano: number;
+            anos: number[];
+            /** Format: int64 */
+            contratos: number;
+            corte: components["schemas"]["Corte"];
+            itens: components["schemas"]["RamoLinha"][];
+            /** Format: double */
+            total: number;
+        };
         Metodologia: {
             corte: components["schemas"]["Corte"];
             /** Format: int64 */
@@ -1518,11 +1522,6 @@ export interface components {
             /** @description Outro registro do mesmo contrato */
             numero?: string;
             texto: string;
-        };
-        OrigemUnidade: {
-            href: string;
-            numero: string;
-            orgao: string;
         };
         Opcao: {
             nome: string;
@@ -1594,8 +1593,6 @@ export interface components {
             /** @description Do primeiro ano com contrato ao ano em curso, sem pular nenhum */
             assinado_e_pago_por_ano: components["schemas"]["AssinadoPagoAno"][];
             ativo: boolean;
-            /** @description Aviso neutro quando o contrato entrou na base muito tempo depois da assinatura e não há documento que confirme o valor original */
-            aviso_cadastro_tardio?: string;
             /** @description Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato */
             aviso_pagamento?: string;
             bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
@@ -1607,6 +1604,7 @@ export interface components {
              * @description Registros da aba fora-da-soma
              */
             fora_da_soma: number;
+            formas_contratacao: components["schemas"]["FormaValor"][];
             fornecedores: components["schemas"]["FornecedorValor"][];
             maior_contrato?: components["schemas"]["Contrato"];
             /** Format: double */
@@ -1622,7 +1620,6 @@ export interface components {
             ultimo_contrato: string;
             /** Format: double */
             valor: number;
-            formas_contratacao: components["schemas"]["FormaValor"][];
         };
         OrgaoValor: {
             /** Format: int64 */
@@ -1631,6 +1628,11 @@ export interface components {
             slug: string;
             /** Format: double */
             valor: number;
+        };
+        OrigemUnidade: {
+            href: string;
+            numero: string;
+            orgao: string;
         };
         Pago: {
             /** @description Pelo ano do pagamento */
@@ -1645,6 +1647,21 @@ export interface components {
             ano: number;
             /** Format: double */
             pago: number;
+        };
+        ParcelaAno: {
+            /** Format: int64 */
+            ano: number;
+            /** Format: double */
+            parcela: number;
+        };
+        ParcelaDistribuicao: {
+            /** @description Ano (AAAA), 'anteriores' ou 'futuro' (6º ano em diante) */
+            chave: string;
+            /** Format: int64 */
+            contratos: number;
+            rotulo: string;
+            /** Format: double */
+            valor: number;
         };
         PerfilFornecedores: {
             porte_fornecedor: string;
@@ -1682,6 +1699,44 @@ export interface components {
             ramo_atividade: string;
             vl_total_atual: string;
         };
+        RamoLinha: {
+            /** Format: int64 */
+            contratos: number;
+            /** Format: int64 */
+            contratos_anterior: number;
+            maior_href: string;
+            maior_numero: string;
+            /** Format: double */
+            maior_valor: number | null;
+            /** Format: double */
+            mediana: number | null;
+            nome: string;
+            slug: string;
+            /** Format: double */
+            valor: number;
+            /** Format: double */
+            valor_anterior: number;
+        };
+        RamoPagina: {
+            anos: components["schemas"]["Ano"][];
+            bens_e_servicos_no_ano: components["schemas"]["BensServicos"];
+            /** Format: int64 */
+            contratos: number;
+            corte: components["schemas"]["Corte"];
+            formas_contratacao: components["schemas"]["FormaValor"][];
+            fornecedores: components["schemas"]["FornecedorValor"][];
+            maiores_no_ano: components["schemas"]["Contrato"][];
+            /** Format: double */
+            mediana_no_ano: number | null;
+            no_ano: components["schemas"]["Periodo"];
+            nome: string;
+            orgaos: components["schemas"]["OrgaoValor"][];
+            primeiro_contrato: string;
+            slug: string;
+            ultimo_contrato: string;
+            /** Format: double */
+            valor: number;
+        };
         RamoResumo: {
             fornecedores: components["schemas"]["FornecedorValor"][];
             maior_contrato?: components["schemas"]["Contrato"];
@@ -1709,6 +1764,13 @@ export interface components {
             codigo: string;
             /** Format: int64 */
             registros: number;
+        };
+        SemDivisaoMotivo: {
+            /** Format: int64 */
+            contratos: number;
+            motivo: string;
+            /** Format: double */
+            valor: number;
         };
         TotalLista: {
             /**
@@ -1900,10 +1962,16 @@ export interface operations {
                 ano?: number;
                 /** @description Sem este filtro, as atas de registro de preço ficam de fora */
                 tipo?: "contrato" | "autorizacao" | "obra" | "ata";
-                aba?: "todos" | "aumentos" | "reducoes" | "fora-da-soma";
+                aba?: "todos" | "aumentos" | "reducoes" | "terminam-em-breve" | "fora-da-soma";
                 /** @description Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado */
-                motivo?: "inativo" | "repetido" | "em_dobro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "recadastro";
-                ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
+                motivo?: "inativo" | "repetido" | "em_dobro" | "mudou_unidade" | "outro_numero" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "recadastro";
+                ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao" | "fim";
+                /** @description Slug da forma de contratação */
+                forma?: string;
+                /** @description Janela em meses (3, 6 ou 12) na aba terminam-em-breve; padrão 3 */
+                prazo?: number;
+                /** @description Faixa do valor que conta, como na página inicial. Traz só o que entra na soma e só vale na aba todos, sem atas */
+                faixa?: "ate-100-mil" | "de-100-mil-a-1-milhao" | "de-1-a-10-milhoes" | "a-partir-de-10-milhoes";
                 pagina?: number;
             };
             header?: never;
@@ -1990,10 +2058,16 @@ export interface operations {
                 ano?: number;
                 /** @description Sem este filtro, as atas de registro de preço ficam de fora */
                 tipo?: "contrato" | "autorizacao" | "obra" | "ata";
-                aba?: "todos" | "aumentos" | "reducoes" | "fora-da-soma";
+                aba?: "todos" | "aumentos" | "reducoes" | "terminam-em-breve" | "fora-da-soma";
                 /** @description Por que o registro não é somado; só vale na aba fora-da-soma. recadastro deixou de existir e é ignorado */
-                motivo?: "inativo" | "repetido" | "em_dobro" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "recadastro";
-                ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao";
+                motivo?: "inativo" | "repetido" | "em_dobro" | "mudou_unidade" | "outro_numero" | "em_conferencia" | "teste" | "em_edicao" | "sem_execucao" | "recadastro";
+                ordenar?: "recentes" | "antigos" | "maior" | "menor" | "aumento" | "reducao" | "fim";
+                /** @description Slug da forma de contratação */
+                forma?: string;
+                /** @description Janela em meses (3, 6 ou 12) na aba terminam-em-breve; padrão 3 */
+                prazo?: number;
+                /** @description Faixa do valor que conta, como na página inicial. Traz só o que entra na soma e só vale na aba todos, sem atas */
+                faixa?: "ate-100-mil" | "de-100-mil-a-1-milhao" | "de-1-a-10-milhoes" | "a-partir-de-10-milhoes";
             };
             header?: never;
             path?: never;
@@ -2741,6 +2815,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RamoAtividade"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    list_ramos_site: {
+        parameters: {
+            query?: {
+                /** @description Sem valor, usa o ano do corte */
+                ano?: number;
+                /** @description Soma todos os anos, desde 2016 */
+                todos_os_anos?: boolean;
+                ordenar?: "valor" | "contratos" | "nome";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListaRamos"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ErrorModel"];
+                };
+            };
+        };
+    };
+    get_ramo_resumo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    "Cache-Control"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RamoPagina"];
                 };
             };
             /** @description Error */

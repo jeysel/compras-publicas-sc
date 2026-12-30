@@ -314,6 +314,7 @@ type ListaContratos struct {
 	Total     TotalLista  `json:"total"`
 	Pagina    int         `json:"pagina"`
 	PorPagina int         `json:"por_pagina"`
+	Empresa   string      `json:"empresa,omitempty" doc:"Com o filtro fornecedor, o nome da empresa, como na página dela"`
 	Ramo      *RamoResumo `json:"ramo,omitempty"`
 	Motivos   []RegraFora `json:"motivos,omitempty" doc:"Na aba fora-da-soma, quantos registros há por motivo com os outros filtros"`
 	Itens     []Contrato  `json:"itens" nullable:"false"`
