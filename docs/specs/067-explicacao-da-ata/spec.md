@@ -4,7 +4,9 @@
 [ ] Nova feature  [ ] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
+
+Publicada em produção em 31/12/2026.
 
 ## Resumo
 Corrige os textos que tratam a ata só como limite de compra ou dizem que ela não é compromisso.
