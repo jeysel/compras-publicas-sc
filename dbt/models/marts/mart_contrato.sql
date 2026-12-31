@@ -30,8 +30,9 @@
 --              ou, conferido um a um, com o original publicado que não serve
 --   empenhado  aberto que passou o contrato adiante, conferido um a um
 --   assinatura o original publicado já inclui alterações; conferido um a um
--- Ata de registro de preços é limite de compra, não gasto: seu valor fica só em
--- vl_limite_ata.
+-- Ata de registro de preços compromete o fornecedor com as condições registradas,
+-- mas não obriga o órgão a comprar (Lei 14.133/2021, art. 83). O valor dela é o
+-- máximo que pode ser comprado, não gasto: fica só em vl_limite_ata.
 -- Todo registro conta no ano da assinatura que a fonte informa, também a renovação
 -- e o aditivo com número próprio: o contrato passa a valer na assinatura.
 -- vl_diferenca compara o valor na assinatura (o original, salvo o conferido) e o

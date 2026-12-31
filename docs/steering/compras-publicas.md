@@ -118,7 +118,7 @@ Fica fora:
 
 | O que sai | Por quê | Onde aparece |
 |---|---|---|
-| Ata de registro de preços | É limite de compra; o valor está em `vl_limite_ata` | Lista (filtro de tipo) e ficha |
+| Ata de registro de preços | Compromete o fornecedor, mas não obriga o órgão a comprar; o valor é o máximo que pode ser comprado e está em `vl_limite_ata` | Lista (filtro de tipo) e ficha |
 | Registro inativo | A fonte marca no próprio número | Aba, lista e ficha |
 | Repetido entre sistemas | A mesma obra está no SICOP, que fica | "Já contado em …" (`nu_contrato_outro_sistema`) |
 | Em dobro | O mesmo contrato registrado duas vezes, lido na ficha oficial (`stg_conferencia_registro`); fica o que tem pagamento | "Mesmo contrato registrado duas vezes …" (`nu_contrato_principal`) |

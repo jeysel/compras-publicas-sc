@@ -45,7 +45,7 @@
   <dl>
     <dt>Valor na assinatura</dt><dd>O valor do contrato no dia em que foi assinado. É o que entra nas somas, médias e listas dos maiores, no ano da assinatura, porque não muda com o tempo e permite comparar um ano com outro. Em geral é o valor original que a fonte publica. Há três exceções: o <a href="#renovacoes">saldo que passa de um número para outro</a>, o <a href="#assinatura">original que a fonte já publica com alterações</a> e o <a href="#fora-da-conta">original que não combina com o contrato</a>. Alguns órgãos cadastram a renovação com número novo e repetem a data da assinatura original. Esses registros contam no ano dessa data, mesmo que o período comece depois.</dd>
     <dt>Valor atualizado</dt><dd>O valor depois de prorrogações, reajustes, acréscimos e reduções. Aparece na ficha do contrato e na aba Mudanças de valor.</dd>
-    <dt>Limite da ata</dt><dd>O máximo que pode ser comprado com uma ata de registro de preço. Não é gasto nem compromisso, por isso nunca entra nas somas.</dd>
+    <dt>Limite da ata</dt><dd>O máximo que pode ser comprado com uma ata de registro de preço. A ata registra preços, fornecedores, quantidades e condições para compras futuras. O fornecedor se compromete com essas condições, mas o órgão não é obrigado a comprar. Por isso não é gasto e nunca entra nas somas.</dd>
     <dt>Empenhado</dt><dd>O dinheiro reservado no orçamento de cada ano. Aparece ano a ano na ficha do contrato e <a href="#pago">nunca é somado entre anos</a>.</dd>
     <dt>Pago</dt><dd>O que já foi enviado ao fornecedor, até a data mostrada. Aparece na ficha do contrato e nas páginas de empresa, órgão e ano, e não muda as somas do site.</dd>
   </dl>
@@ -66,7 +66,7 @@
     <li><strong>Só dividimos prazos acima de 13 meses.</strong> Contrato mais curto entra com o próprio valor. Os meses são os dias entre o início e o fim da vigência na assinatura, divididos por 30,4375.</li>
     <li><strong>Prazo não confirmado</strong> entra com o valor inteiro, e a página do ano diz quantos são. Acontece quando a data de fim falta, não é válida ou pode já incluir prorrogações.</li>
     <li><strong>Contrato que conta pelo valor final ou empenhado</strong> entra com esse valor, sem dividir.</li>
-    <li><strong>Obras e atas ficam fora.</strong> O valor de uma obra é o da obra inteira, e o prazo é o da construção. Isso vale também para as obras registradas no SIGEF, do ramo "Obras e construção". A ata é só limite de compra.</li>
+    <li><strong>Obras e atas ficam fora.</strong> O valor de uma obra é o da obra inteira, e o prazo é o da construção. Isso vale também para as obras registradas no SIGEF, do ramo "Obras e construção". A ata registra condições para compras futuras, sem obrigar o órgão a comprar.</li>
     <li><strong>Prazos acima de 10 anos e 1 mês:</strong> seguem nas somas do equivalente pelo prazo publicado, mas o cartão do equivalente não é mostrado na página do contrato.</li>
   </ul>
   <h3 id="parcelas">Valor distribuído pelos anos do prazo</h3>
@@ -139,7 +139,7 @@
   <p>Nenhum registro é apagado: todos continuam na busca, com o motivo escrito, e a aba <a href="/contratos?aba=fora-da-soma">Fora da soma</a> reúne os que não são ata. Cada registro aparece em uma linha só desta tabela. A conta é refeita a cada carga: quando a fonte corrige o registro, ele volta para a soma. Um valor alto, sozinho, nunca tira um contrato da soma.</p>
   <div id="tabela-regras"></div>
   <ul>
-    <li><strong>Atas de registro de preço</strong> são limite de compra.</li>
+    <li><strong>Atas de registro de preço</strong> registram condições para compras futuras. O fornecedor se compromete com elas, mas o órgão não é obrigado a comprar.</li>
     <li><strong>Registros inativos</strong> foram desativados pelo próprio sistema de origem.</li>
     <li><strong>Repetidos entre sistemas</strong>: a mesma obra aparece no SIGEF e no SICOP. Contamos a do SICOP quando órgão, empresa e valor são iguais, com assinaturas a até 30 dias uma da outra. Entre 31 e 365 dias, exigimos mais um sinal: o número do documento legal é o da obra no SICOP, ou a fonte zerou o valor atualizado no SIGEF. Quando os órgãos são diferentes, só vale o número do documento.</li>
     <li><strong>Mesmo contrato registrado duas vezes</strong>: dois registros com o mesmo documento e o mesmo valor, em que a ficha oficial mostra um contrato só. Foram lidos um a um, e conta o que tem pagamento. Renovação não entra aqui: ela <a href="#renovacoes">conta na soma</a>.</li>

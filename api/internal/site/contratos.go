@@ -280,7 +280,7 @@ var textosFora = map[string]string{
 	"teste":           "Cadastro de teste na fonte",
 	"em_edicao":       "Registro ainda em edição na fonte",
 	"sem_execucao":    "Encerrado sem execução: a fonte zerou o valor",
-	"ata":             "Ata de registro de preço: é limite de compra, não contrato",
+	"ata":             "Ata de registro de preço: fixa preços e condições, mas não obriga o órgão a comprar",
 	"depois_do_corte": "Entra na soma quando os dados do seu sistema chegarem a essa data",
 }
 
