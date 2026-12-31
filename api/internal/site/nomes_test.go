@@ -99,7 +99,7 @@ func TestMotivo(t *testing.T) {
 		{marcas{codigo: "em_edicao"}, "em_edicao", "Registro ainda em edição na fonte", ""},
 		{marcas{codigo: "sem_execucao"}, "sem_execucao", "Encerrado sem execução: a fonte zerou o valor", ""},
 		{marcas{codigo: "teste"}, "teste", "Cadastro de teste na fonte", ""},
-		{marcas{codigo: "ata"}, "ata", "Ata de registro de preço: é limite de compra, não contrato", ""},
+		{marcas{codigo: "ata"}, "ata", "Ata de registro de preço: fixa preços e condições, mas não obriga o órgão a comprar", ""},
 		{marcas{codigo: "depois_do_corte"}, "depois_do_corte", "Entra na soma quando os dados do seu sistema chegarem a essa data", ""},
 	}
 	for _, c := range casos {
