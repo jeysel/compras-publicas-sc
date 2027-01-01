@@ -112,6 +112,7 @@ func dataDownloadEfetiva(dataDownload string) string {
 	}
 	return time.Now().In(loc).Format("2006-01-02")
 }
+
 // chaveDaCarga diz de que sistema é cada registro, pelo formato do número.
 const chaveDaCarga = `CASE WHEN nucontrato ~ '^[0-9]{4}CT[0-9]' THEN 'carga_sigef' ELSE 'carga_sicop' END`
 

@@ -34,13 +34,13 @@ type ReferenciaDocumento struct {
 
 // AlertaDocumentoQueda descreve um mês baixado com bem menos linhas ou valor que o guardado.
 type AlertaDocumentoQueda struct {
-	Etapa         string
-	Mes           string
-	LinhasAntes   int64
-	LinhasDepois  int64
-	ValorAntes    float64
-	ValorDepois   float64
-	Mensagem      string
+	Etapa        string
+	Mes          string
+	LinhasAntes  int64
+	LinhasDepois int64
+	ValorAntes   float64
+	ValorDepois  float64
+	Mensagem     string
 }
 
 // CarregarReferenciasDocumentosBanco lê linhas e valor já carregados por (etapa, mes)
