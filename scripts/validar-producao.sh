@@ -62,6 +62,12 @@ valor() {
     tolower(substr($0, 1, length(c))) == c { v = substr($0, length(c) + 1); sub(/^ +/, "", v); print v; exit }'
 }
 
+um_de() {
+  local valor=$1 aceito
+  shift
+  for aceito in "$@"; do [ "$valor" = "$aceito" ] && return 0; done
+  return 1
+}
 contem() { [[ $1 == *"$2"* ]]; }
 linha() { tr -d '\r' <"$tmp/robots.corpo" | grep -qxF "$1"; }
 
@@ -110,7 +116,10 @@ item "/metodologia: #datas com texto no HTML" grep -qE '<p id="datas">[^<]*[^<[:
 pedir /robots.txt robots
 item "/robots.txt: 200 (veio $codigo)" [ "$codigo" = 200 ]
 cache=$(valor robots Cache-Control)
-item "/robots.txt: public, max-age=300 (veio \"$cache\")" [ "$cache" = "public, max-age=300" ]
+# A aplicação manda 300. Na resposta ao navegador, a borda aumenta para 4 h (14400)
+# o prazo menor que isso. O valor exato é conferido nos testes em Go (spec 069).
+item "/robots.txt: public, max-age=300 ou 14400 (veio \"$cache\")" \
+  um_de "$cache" "public, max-age=300" "public, max-age=14400"
 for caminho in home/resumo metodologia/resumo orgaos/ fornecedores/ ramos/ anos/ contratos/ 'contratos$'; do
   item "/robots.txt: Allow: /api/v1/$caminho" linha "Allow: /api/v1/$caminho"
 done
