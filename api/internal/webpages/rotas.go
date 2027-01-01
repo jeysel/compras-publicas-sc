@@ -198,6 +198,8 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 
 	m.Get("/robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		// Sem isto, a borda escolhe o prazo e segura a versão antiga por horas (spec 069).
+		w.Header().Set("Cache-Control", "public, max-age=300")
 		_, _ = w.Write([]byte(robots + "\nSitemap: " + r.base + "/sitemap.xml\n"))
 	})
 	m.Get("/sitemap.xml", func(w http.ResponseWriter, req *http.Request) {
