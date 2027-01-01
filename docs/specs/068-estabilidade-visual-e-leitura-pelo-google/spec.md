@@ -4,7 +4,9 @@
 [ ] Nova feature  [x] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
+
+Publicada em produção em 01/01/2027, na versão `2b10a3f`. Rollback: `f061d6c`.
 
 ## Resumo
 A página para de andar quando os dados chegam, o Google passa a ver os números e os arquivos sem
@@ -106,6 +108,7 @@ e 1350 px: CLS de 0 a 0,006 nas onze páginas da tabela.
 - `api/internal/httpapi/server_test.go` e `integration_test.go`: R4, R5 e R8.
 
 ## Ver também
+- [Spec 069](../069-erro-de-arquivo-fora-do-cache/spec.md): o 404 do CSS que a borda guardou nesta publicação.
 - [Spec 027](../027-cache-busting-vite-static/spec.md): cache dos arquivos com hash no nome.
 - [Spec 052](../052-site-por-pergunta/spec.md): páginas, `robots.txt` e sitemap.
 - [Spec 066](../066-ajustes-de-uso/spec.md): faixas do mapa como links.

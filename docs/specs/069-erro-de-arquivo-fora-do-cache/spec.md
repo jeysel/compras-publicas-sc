@@ -4,7 +4,9 @@
 [ ] Nova feature  [ ] Melhoria  [x] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
+
+Publicada em produção em 01/01/2027, na versão `175e40a`. Rollback: `2b10a3f`.
 
 ## Resumo
 Um 404 de `/static/` sai com `no-store`, e o `robots.txt` ganha prazo de cache de 5 minutos.
@@ -38,13 +40,18 @@ Durante a troca, um pedido isolado ainda pode cair em um pod antigo e receber 40
 impede que o erro fique guardado: recarregar a página resolve. A proteção vale quando o pod antigo já
 tem esta versão; na publicação dela própria, os pods que saem ainda são os anteriores.
 
+### Prazo do `robots.txt` no navegador
+Na resposta ao navegador, a borda aumenta para 4 horas (`max-age=14400`) o prazo menor que isso. A
+cópia dela mesma segue os 300 segundos: em 01/01/2027, venceu depois de 5 minutos. O validador aceita
+os dois valores, e o exato é conferido nos testes em Go. A configuração da borda não muda.
+
 ## Fora do escopo
 - Configuração da borda e do servidor de entrada.
 - Manter os arquivos da versão anterior na imagem nova, ou os da nova nos pods antigos.
 
 ## Testes
 - `api/internal/httpapi/server_test.go`: R1, R2 e R3.
-- `scripts/validar-producao.sh`: R3. O 404 não é conferido em produção, só nos testes.
+- `scripts/validar-producao.sh`: R3, com `max-age=300` ou `14400`. O 404 não é conferido em produção, só nos testes.
 
 ## Ver também
 - [Spec 027](../027-cache-busting-vite-static/spec.md): cache dos arquivos com hash no nome.
