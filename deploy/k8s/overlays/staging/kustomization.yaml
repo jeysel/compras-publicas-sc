@@ -18,4 +18,4 @@ resources:
 images:
 - name: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
   newName: ghcr.io/jeysel/compras-publicas-sc/compras-publicas-api
-  newTag: 2b10a3f
+  newTag: 175e40a
