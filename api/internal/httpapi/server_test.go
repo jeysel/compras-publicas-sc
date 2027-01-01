@@ -9,7 +9,6 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/jeysel/compras-publicas-sc/api/internal/webpages"
@@ -68,12 +67,26 @@ func TestCacheDosArquivosSemHash(t *testing.T) {
 			t.Errorf("%s com ETag antigo = %d, quero 200", caminho, rec.Code)
 		}
 	}
-	rec := get(h, "/static/nao-existe.svg", "*")
-	if rec.Code != http.StatusNotFound || strings.Contains(rec.Header().Get("Cache-Control"), "max-age=86400") || rec.Header().Get("ETag") != "" {
-		t.Errorf("arquivo inexistente = %d, cabeçalhos %v", rec.Code, rec.Header())
-	}
 	if rec := get(h, "/static/assets/main-x.js", ""); rec.Header().Get("Cache-Control") != "public, max-age=31536000, immutable" || rec.Header().Get("ETag") != "" {
 		t.Errorf("arquivo com hash no nome: cabeçalhos %v", rec.Header())
+	}
+}
+
+// Um 404 guardado pela borda na troca de versão deixaria a página sem estilo (spec 069).
+func TestErroDeArquivoNaoFicaGuardado(t *testing.T) {
+	h := semBanco(t, map[string]string{"favicon.svg": "<svg/>", "assets/main-x.js": "1"})
+	for _, caminho := range []string{
+		"/static/assets/main-novo.css", "/static/nao-existe.svg", "/static/", "/static/assets", "/static/assets/", "/static/../server.go",
+	} {
+		for _, metodo := range []string{http.MethodGet, http.MethodHead} {
+			req := httptest.NewRequest(metodo, caminho, nil)
+			req.Header.Set("If-None-Match", "*")
+			rec := httptest.NewRecorder()
+			h.ServeHTTP(rec, req)
+			if rec.Code != http.StatusNotFound || rec.Header().Get("Cache-Control") != "no-store" || rec.Header().Get("ETag") != "" {
+				t.Errorf("%s %s = %d, cabeçalhos %v", metodo, caminho, rec.Code, rec.Header())
+			}
+		}
 	}
 }
 
@@ -94,6 +107,9 @@ Sitemap: https://exemplo.test/sitemap.xml
 	rec := get(semBanco(t, map[string]string{}), "/robots.txt", "")
 	if rec.Code != http.StatusOK || rec.Body.String() != quero {
 		t.Errorf("robots.txt = %d\n%s", rec.Code, rec.Body)
+	}
+	if v := rec.Header().Get("Cache-Control"); v != "public, max-age=300" {
+		t.Errorf("robots.txt com Cache-Control %q", v)
 	}
 	if v := rec.Header().Get("X-Robots-Tag"); v != "" {
 		t.Errorf("robots.txt com X-Robots-Tag %q", v)

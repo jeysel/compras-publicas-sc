@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Confere o site publicado (spec 068): só leitura, um pedido por vez, com pausa de 2 s.
+# Confere o site publicado (specs 068 e 069): só leitura, um pedido por vez, com pausa de 2 s.
 # Para no primeiro 403, 429 ou 444. Sai com 1 se algum item falhar.
 #
 # Uso: scripts/validar-producao.sh <endereço> <hash do main-*.css> [hash do main-*.js]
@@ -109,6 +109,8 @@ item "/metodologia: #datas com texto no HTML" grep -qE '<p id="datas">[^<]*[^<[:
 # 5. robots.txt
 pedir /robots.txt robots
 item "/robots.txt: 200 (veio $codigo)" [ "$codigo" = 200 ]
+cache=$(valor robots Cache-Control)
+item "/robots.txt: public, max-age=300 (veio \"$cache\")" [ "$cache" = "public, max-age=300" ]
 for caminho in home/resumo metodologia/resumo orgaos/ fornecedores/ ramos/ anos/ contratos/ 'contratos$'; do
   item "/robots.txt: Allow: /api/v1/$caminho" linha "Allow: /api/v1/$caminho"
 done

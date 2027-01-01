@@ -92,15 +92,25 @@ func NewRouter(pool sqlc.DBTX, renderer *webpages.Renderer, cacheTTL time.Durati
 
 	// Assets com hash no nome são imutáveis (spec 027). Os outros guardam por um
 	// dia e depois conferem pelo ETag (spec 068).
-	etags, err := etagsSemHash(renderer.StaticFS())
+	arquivos := renderer.StaticFS()
+	etags, err := etagsSemHash(arquivos)
 	if err != nil {
 		logger.Error("arquivos estáticos sem ETag", "erro", err)
 	}
-	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(renderer.StaticFS())))
+	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(arquivos)))
 	r.Handle("/static/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		if strings.HasPrefix(req.URL.Path, "/static/assets/") {
+		caminho := strings.TrimPrefix(req.URL.Path, "/static/")
+		// Na troca de versão, um pod antigo recebe pedidos de arquivos novos. Sem o
+		// no-store, a borda guardaria o 404. O FileServer apaga o Cache-Control dos
+		// erros, por isso a resposta sai daqui (spec 069).
+		if info, err := fs.Stat(arquivos, caminho); err != nil || info.IsDir() {
+			w.Header().Set("Cache-Control", "no-store")
+			http.Error(w, "arquivo não encontrado", http.StatusNotFound)
+			return
+		}
+		if strings.HasPrefix(caminho, "assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
-		} else if etag, ok := etags[strings.TrimPrefix(req.URL.Path, "/static/")]; ok {
+		} else if etag, ok := etags[caminho]; ok {
 			// O http.ServeContent responde o If-None-Match a partir deste ETag.
 			w.Header().Set("Cache-Control", "public, max-age=86400")
 			w.Header().Set("ETag", etag)
