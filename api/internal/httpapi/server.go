@@ -2,7 +2,10 @@ package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"strings"
@@ -27,10 +30,46 @@ var tiposComprimidos = []string{
 	"application/json", "application/openapi+json", "application/problem+json", "application/xml", "image/svg+xml",
 }
 
+// semIndice deixa o buscador ler a API para montar as páginas, sem que o JSON
+// vire resultado de busca (spec 068).
+func semIndice(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if strings.HasPrefix(req.URL.Path, "/api/") {
+			w.Header().Set("X-Robots-Tag", "noindex")
+		}
+		next.ServeHTTP(w, req)
+	})
+}
+
+// etagsSemHash calcula o ETag dos arquivos de fora de assets/, cujo nome não
+// muda quando o conteúdo muda.
+func etagsSemHash(arquivos fs.FS) (map[string]string, error) {
+	etags := map[string]string{}
+	err := fs.WalkDir(arquivos, ".", func(caminho string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			if caminho == "assets" {
+				return fs.SkipDir
+			}
+			return nil
+		}
+		conteudo, err := fs.ReadFile(arquivos, caminho)
+		if err != nil {
+			return err
+		}
+		etags[caminho] = fmt.Sprintf(`"%x"`, sha256.Sum256(conteudo))
+		return nil
+	})
+	return etags, err
+}
+
 // NewRouter monta o roteador chi + Huma v2 + SSR html/template + /static + /health.
 func NewRouter(pool sqlc.DBTX, renderer *webpages.Renderer, cacheTTL time.Duration, logger *slog.Logger) http.Handler {
 	r := chi.NewRouter()
 	r.Use(middleware.RealIP)
+	r.Use(semIndice)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.GetHead)
 	r.Use(middleware.Compress(5, tiposComprimidos...))
@@ -51,11 +90,20 @@ func NewRouter(pool sqlc.DBTX, renderer *webpages.Renderer, cacheTTL time.Durati
 		_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	})
 
-	// Assets estáticos com Cache-Control imutável apenas em /static/assets/* (spec 027).
+	// Assets com hash no nome são imutáveis (spec 027). Os outros guardam por um
+	// dia e depois conferem pelo ETag (spec 068).
+	etags, err := etagsSemHash(renderer.StaticFS())
+	if err != nil {
+		logger.Error("arquivos estáticos sem ETag", "erro", err)
+	}
 	fileServer := http.StripPrefix("/static/", http.FileServer(http.FS(renderer.StaticFS())))
 	r.Handle("/static/*", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
 		if strings.HasPrefix(req.URL.Path, "/static/assets/") {
 			w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		} else if etag, ok := etags[strings.TrimPrefix(req.URL.Path, "/static/")]; ok {
+			// O http.ServeContent responde o If-None-Match a partir deste ETag.
+			w.Header().Set("Cache-Control", "public, max-age=86400")
+			w.Header().Set("ETag", etag)
 		}
 		fileServer.ServeHTTP(w, req)
 	}))

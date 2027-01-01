@@ -325,6 +325,12 @@ func TestIntegrationSitemapERobots(t *testing.T) {
 	if rec := pedir(t, h, "/robots.txt"); !strings.Contains(rec.Body.String(), "Sitemap: "+base+"/sitemap.xml") {
 		t.Errorf("robots.txt = %s", rec.Body)
 	}
+	if rec := pedir(t, h, "/api/v1/home/resumo"); rec.Code != http.StatusOK || rec.Header().Get("X-Robots-Tag") != "noindex" {
+		t.Errorf("/api/v1/home/resumo = %d, X-Robots-Tag %q", rec.Code, rec.Header().Get("X-Robots-Tag"))
+	}
+	if rec := pedir(t, h, "/orgaos"); rec.Header().Get("X-Robots-Tag") != "" {
+		t.Error("a página /orgaos não pode sair com noindex")
+	}
 	var mapa struct {
 		URL []struct {
 			Loc string `xml:"loc"`
@@ -843,6 +849,10 @@ func TestIntegrationDatasDosDados(t *testing.T) {
 			h, _ := servidor(t, `update marts.mart_corte set `+corte)
 			if pagina := pedir(t, h, "/orgaos").Body.String(); !strings.Contains(pagina, quero) {
 				t.Errorf("rodapé sem %q", quero)
+			}
+			// O texto já vem do servidor: a página não anda quando os dados chegam (spec 068).
+			if pagina := pedir(t, h, "/metodologia").Body.String(); !strings.Contains(pagina, `<p id="datas">`+quero+`</p>`) {
+				t.Errorf("#datas da Metodologia sem %q", quero)
 			}
 			m := ler[struct{ Corte struct{ Texto string } }](t, h, "/api/v1/metodologia/resumo")
 			if m.Corte.Texto != quero {

@@ -113,13 +113,21 @@ export function mapaDoDinheiro(onde: HTMLElement, home: Home): void {
       el.classList.toggle("sem-texto", !cabe[i]);
       el.classList.toggle("fina", el.classList.contains("mapa-faixa") && el.clientHeight < 24);
     });
+    // Faixa com menos de 24 px é baixa demais para o toque: vira só desenho, e o link fica no texto acima do mapa.
+    tiras.forEach((el, i) => {
+      const fina = el.classList.contains("fina");
+      if (fina) el.removeAttribute("href");
+      else el.setAttribute("href", naLista(faixas[i]!.chave));
+      if (fina) el.setAttribute("aria-hidden", "true");
+      else el.removeAttribute("aria-hidden");
+    });
   };
 
   const partePequenos = `${porcento(pequenos.contratos, home.total.contratos)} dos contratos e ${porcento(pequenos.valor, home.total.valor)} do valor`;
   onde.replaceChildren(
     h("div", { class: "mapa-topo" }, h("h2", {}, tituloMapa(home)), legenda()),
-    h("p", { class: "nota" }, "Cada bloco colorido é um contrato de R$\u00a010\u00a0milhões ou mais, com área proporcional ao valor na assinatura. " +
-      `A faixa fina na base reúne ${numero(pequenos.contratos)} contratos de até R$\u00a0100\u00a0mil: são ${partePequenos}.${grandes.length > 0 ? " Escolha um bloco para ver o contrato." : ""}`),
+    h("p", { class: "nota" }, "Cada bloco colorido é um contrato de R$\u00a010\u00a0milhões ou mais, com área proporcional ao valor na assinatura. ",
+      "A faixa fina na base reúne ", link(naLista(pequenos.chave), `${numero(pequenos.contratos)} contratos de até R$\u00a0100\u00a0mil`), `: são ${partePequenos}.${grandes.length > 0 ? " Escolha um bloco para ver o contrato." : ""}`),
     mapa, detalhe,
     h("p", { class: "nota" }, link(`/contratos?ano=${home.corte.ano}&ordenar=maior`, "Ver em lista")),
     dadosEmTabela(quadro(`${comPeriodo(`Contratos de ${home.corte.ano} por faixa de valor`, home.corte)}.`,

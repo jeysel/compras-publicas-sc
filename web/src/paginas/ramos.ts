@@ -5,7 +5,7 @@ import { contar, data, numero, porcento, reais } from "../formato.ts";
 import { anoIncompleto, comparacao, comPeriodo, CONTA_DO_SITE, periodoPorExtenso, periodoTotal, nomeDoAno, rumo, semPrazo, tituloAnual } from "../frases.ts";
 import { graficoAnual } from "../partes/anual.ts";
 import { tabelaContratos, tabelaFornecedores } from "../partes/contratos.ts";
-import { carregando, falha, limpar } from "../partes/estados.ts";
+import { carregando, falha, limpar, ocupar } from "../partes/estados.ts";
 import { secaoFormas } from "../partes/formas.ts";
 import { lista } from "../partes/tabela.ts";
 import type { BensServicos, Corte, ListaRamos, Periodo, RamoPagina } from "../tipos.ts";
@@ -33,7 +33,7 @@ export function listaRamos(): void {
 
   const abrir = async (): Promise<void> => {
     if (tabela.childElementCount === 0) carregando(aviso, 8);
-    tabela.classList.add("carregando");
+    ocupar(tabela, true);
     try {
       const url = `/api/v1/ramos/lista${montarBusca({
         ...paramAno(estado.ano ?? ""),
@@ -73,11 +73,11 @@ export function listaRamos(): void {
         { titulo: "Valor na assinatura", papel: "valor" as const, celula: (r: ListaRamos["itens"][number]) => reais(r.valor) },
       ];
       tabela.replaceChildren(lista(`Os ${d.itens.length} ramos de contratação (${periodo.toLowerCase()})`, colunas, d.itens));
-      tabela.classList.remove("carregando");
+      ocupar(tabela, false);
     } catch (e) {
       if (e instanceof DOMException) return;
       tabela.replaceChildren();
-      tabela.classList.remove("carregando");
+      ocupar(tabela, false);
       falha(aviso, e, () => void abrir());
     }
   };

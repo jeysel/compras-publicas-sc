@@ -14,17 +14,33 @@ export class Elemento {
   value = "";
   id = "";
   clientWidth = 700;
-  clientHeight = 400;
   scrollWidth = 0;
   scrollHeight = 0;
-  classList = { add: (): void => {}, remove: (): void => {}, toggle: (): void => {}, contains: (): boolean => false };
+  /** As classes moram no atributo, como no navegador. */
+  classList = {
+    add: (c: string): void => this.classList.toggle(c, true),
+    remove: (c: string): void => this.classList.toggle(c, false),
+    toggle: (c: string, sim = !this.classList.contains(c)): void => {
+      const outras = (this.attrs.get("class") ?? "").split(" ").filter((x) => x !== "" && x !== c);
+      this.attrs.set("class", [...outras, ...(sim ? [c] : [])].join(" "));
+    },
+    contains: (c: string): boolean => (this.attrs.get("class") ?? "").split(" ").includes(c),
+  };
 
   constructor(tag: string) {
     this.tag = tag;
   }
 
+  /** Com altura em % no estilo, como no mapa, é a parte da altura do pai. */
+  get clientHeight(): number {
+    const parte = /height:([\d.]+)%/.exec(this.style.cssText)?.[1];
+    return parte !== undefined && this.pai ? Math.round((this.pai.clientHeight * Number(parte)) / 100) : 400;
+  }
+  get parentElement(): Elemento | null { return this.pai ?? null; }
+
   setAttribute(k: string, v: string): void { this.attrs.set(k, v); }
   toggleAttribute(k: string, sim: boolean): void { if (sim) this.attrs.set(k, ""); else this.attrs.delete(k); }
+  removeAttribute(k: string): void { this.attrs.delete(k); }
   addEventListener(tipo: string, f: Ouvinte): void { this.ouvintes.push([tipo, f]); }
   querySelector(): null { return null; }
   focus(): void { (globalThis.document as unknown as { activeElement: Elemento }).activeElement = this; }

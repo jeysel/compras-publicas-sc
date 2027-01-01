@@ -80,6 +80,21 @@ var Redirecionamentos = []Redirecionamento{
 	{"/relatorios/qualidade-dado-orgao", "/metodologia?origem=qualidade"},
 }
 
+// robots libera só os endpoints que as páginas pedem, para o buscador ver os
+// números (spec 068). Vale a regra de caminho mais longo: os CSV, a busca e a
+// lista de contratos com filtro continuam bloqueados.
+const robots = `User-agent: *
+Allow: /api/v1/home/resumo
+Allow: /api/v1/metodologia/resumo
+Allow: /api/v1/orgaos/
+Allow: /api/v1/fornecedores/
+Allow: /api/v1/ramos/
+Allow: /api/v1/anos/
+Allow: /api/v1/contratos/
+Allow: /api/v1/contratos$
+Disallow: /api/
+`
+
 // Fonte é o que as páginas precisam do banco.
 type Fonte interface {
 	Corte(ctx context.Context) (site.Corte, error)
@@ -183,7 +198,7 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 
 	m.Get("/robots.txt", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = w.Write([]byte("User-agent: *\nDisallow: /api/\n\nSitemap: " + r.base + "/sitemap.xml\n"))
+		_, _ = w.Write([]byte(robots + "\nSitemap: " + r.base + "/sitemap.xml\n"))
 	})
 	m.Get("/sitemap.xml", func(w http.ResponseWriter, req *http.Request) {
 		itens, err := f.Sitemap(req.Context())

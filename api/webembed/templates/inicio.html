@@ -1,10 +1,10 @@
 {{ define "conteudo" }}
 <section class="resposta">
   <div class="resposta-texto">
-    <p class="nota" id="periodo">Governo do Estado de Santa Catarina</p>
-    <h1 id="manchete">Quanto o Estado contratou este ano</h1>
-    <p class="chamada" id="apoio">Valor dos contratos na assinatura, comparado ao mesmo período do ano anterior.</p>
-    <p class="nota" id="prazo-longo" hidden></p>
+    <p class="reserva nota" data-reserva="Governo do Estado, bens e serviços até 27 de setembro e obras até 27 de setembro de 2026. Por que duas datas?"><span id="periodo">Governo do Estado de Santa Catarina</span></p>
+    <h1 class="reserva" data-reserva="O Estado contratou R$&nbsp;8&nbsp;bilhões, 88% a mais que em 2025"><span id="manchete">Quanto o Estado contratou este ano</span></h1>
+    <p class="reserva chamada" data-reserva="Foram 88.888 contratos. No mesmo período de 2025, foram 88.888, somando R$&nbsp;88,8&nbsp;bilhões. Mais da metade do aumento veio de obras."><span id="apoio">Valor dos contratos na assinatura, comparado ao mesmo período do ano anterior.</span></p>
+    <p class="reserva nota" data-reserva="Desse valor, R$&nbsp;88,8&nbsp;bilhões vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência."><span id="prazo-longo"></span></p>
     <form class="busca" action="/contratos" method="get" role="search" id="busca">
       <label for="q">Busque um contrato, empresa ou órgão</label>
       <input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: uniforme escolar" autocomplete="off" />

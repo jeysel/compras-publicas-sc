@@ -92,6 +92,17 @@ jobs:
         with:
           go-version: "1.26"
 
+      - name: gofmt e go vet (api e ingest)
+        run: |
+          fora=$(gofmt -l api ingest)
+          if [ -n "$fora" ]; then
+            echo "Sem gofmt:"
+            echo "$fora"
+            exit 1
+          fi
+          (cd api && go vet ./...)
+          (cd ingest && go vet ./...)
+
       - name: Resolve dependências dbt (dbt_utils)
         working-directory: dbt
         run: dbt deps

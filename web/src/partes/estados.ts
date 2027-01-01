@@ -22,4 +22,11 @@ export function carregando(onde: HTMLElement, linhas = 5): void {
   );
 }
 
+/** Esmaece a lista enquanto a resposta nova não chega, e avisa o leitor de tela. */
+export function ocupar(onde: HTMLElement, sim: boolean): void {
+  onde.classList.toggle("carregando", sim);
+  if (sim) onde.setAttribute("aria-busy", "true");
+  else onde.removeAttribute("aria-busy");
+}
+
 export const limpar = (onde: HTMLElement): void => onde.replaceChildren();
