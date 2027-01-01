@@ -2,7 +2,7 @@ import { pedir, umPorVez } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, numero, raizCNPJ, reaisPorExtenso, reais } from "../formato.ts";
 import { FAIXAS, foraDaSoma, MOTIVOS, nomeFornecedor, tabelaContratos, TIPOS, type Visao } from "../partes/contratos.ts";
-import { carregando, falha, limpar, vazio } from "../partes/estados.ts";
+import { carregando, falha, limpar, ocupar, vazio } from "../partes/estados.ts";
 import { paginar } from "../partes/paginas.ts";
 import type { Contrato, Filtros, ListaContratos } from "../tipos.ts";
 import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
@@ -221,7 +221,7 @@ export function iniciar(): void {
   const abrir = async (): Promise<void> => {
     refletir();
     if (tabela.childElementCount === 0) carregando(aviso, 8);
-    tabela.classList.add("carregando");
+    ocupar(tabela, true);
     const busca = montarBusca(estado, PADRAO);
     const empresa = estado.fornecedor ?? "";
     const nomear = (nome: string | undefined): void => {
@@ -233,7 +233,7 @@ export function iniciar(): void {
       const d = await pedir<ListaContratos>(`/api/v1/contratos${busca}`, sinal());
       limpar(aviso);
       nomear(d.empresa);
-      tabela.classList.remove("carregando");
+      ocupar(tabela, false);
       const visao: Visao = aba() === "todos" ? (estado.tipo === "ata" ? "atas" : "todos") : (aba() as Visao);
       trocar(achar("contagem"), ...contagem(d, visao, estado));
       if (visao === "fora-da-soma") preencherMotivos(d, estado.motivo ?? "");
@@ -255,7 +255,7 @@ export function iniciar(): void {
       if (e instanceof DOMException) return;
       nomear(undefined);
       tabela.replaceChildren();
-      tabela.classList.remove("carregando");
+      ocupar(tabela, false);
       achar("contagem").textContent = "";
       achar("ramo-resumo").hidden = achar("paginas").hidden = true;
       falha(aviso, e, () => void abrir());

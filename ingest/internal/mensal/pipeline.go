@@ -52,26 +52,26 @@ func (a ImpressaoDigitalBanco) Igual(b ImpressaoDigitalBanco) bool {
 
 // ManifestoPreparar conecta preparar -> aplicar pelos mesmos arquivos e hashes (Item 1.1).
 type ManifestoPreparar struct {
-	ExecucaoID         string                    `json:"execucao_id"`
-	DataDownload       string                    `json:"data_download"`
-	PeriodoAte         string                    `json:"periodo_ate"`
-	Encoding           string                    `json:"encoding"`
-	CSVContratos       string                    `json:"csv_contratos"`
-	CSVContratosSHA256 string                    `json:"csv_contratos_sha256"`
-	ClassificacaoDir   string                    `json:"classificacao_dir,omitempty"`
-	DocsManifesto      string                    `json:"docs_manifesto,omitempty"`
-	DocsManifestoSHA   string                    `json:"docs_manifesto_sha256,omitempty"`
-	OrigemFingerprint  ImpressaoDigitalBanco     `json:"origem_fingerprint"`
-	EsperadoTotalQt     int64                         `json:"esperado_total_qt"`
-	EsperadoTotalVl     float64                       `json:"esperado_total_vl"`
-	EsperadoPorAno      []LinhaAnoResumo              `json:"esperado_por_ano"`
-	EsperadoPagoSoma    float64                       `json:"esperado_pago_soma,omitempty"`
-	EsperadoPagoTodos   float64                       `json:"esperado_pago_todos,omitempty"`
-	EsperadoPagoMedido  bool                          `json:"esperado_pago_medido,omitempty"`
-	EsperadoManchete    string                        `json:"esperado_manchete,omitempty"`
-	EsperadoDataSigef   string                        `json:"esperado_data_sigef,omitempty"`
-	EsperadoDataSicop   string                        `json:"esperado_data_sicop,omitempty"`
-	ConferenciasAceitas []sink.ConferenciaAceita      `json:"conferencias_aceitas,omitempty"`
+	ExecucaoID          string                         `json:"execucao_id"`
+	DataDownload        string                         `json:"data_download"`
+	PeriodoAte          string                         `json:"periodo_ate"`
+	Encoding            string                         `json:"encoding"`
+	CSVContratos        string                         `json:"csv_contratos"`
+	CSVContratosSHA256  string                         `json:"csv_contratos_sha256"`
+	ClassificacaoDir    string                         `json:"classificacao_dir,omitempty"`
+	DocsManifesto       string                         `json:"docs_manifesto,omitempty"`
+	DocsManifestoSHA    string                         `json:"docs_manifesto_sha256,omitempty"`
+	OrigemFingerprint   ImpressaoDigitalBanco          `json:"origem_fingerprint"`
+	EsperadoTotalQt     int64                          `json:"esperado_total_qt"`
+	EsperadoTotalVl     float64                        `json:"esperado_total_vl"`
+	EsperadoPorAno      []LinhaAnoResumo               `json:"esperado_por_ano"`
+	EsperadoPagoSoma    float64                        `json:"esperado_pago_soma,omitempty"`
+	EsperadoPagoTodos   float64                        `json:"esperado_pago_todos,omitempty"`
+	EsperadoPagoMedido  bool                           `json:"esperado_pago_medido,omitempty"`
+	EsperadoManchete    string                         `json:"esperado_manchete,omitempty"`
+	EsperadoDataSigef   string                         `json:"esperado_data_sigef,omitempty"`
+	EsperadoDataSicop   string                         `json:"esperado_data_sicop,omitempty"`
+	ConferenciasAceitas []sink.ConferenciaAceita       `json:"conferencias_aceitas,omitempty"`
 	DecisoesUnidades    []sink.DecisaoUnidadeSucessora `json:"decisoes_unidades,omitempty"`
 }
 

@@ -3,7 +3,7 @@ import { pedir, umPorVez } from "../api.ts";
 import { achar, h, link } from "../dom.ts";
 import { contar, data, numero, raizCNPJ, reais, reaisPorExtenso } from "../formato.ts";
 import { aberturaFornecedores, aberturaOrgaos, anoIncompleto, periodoPorExtenso, periodoTotal, nomeDoAno } from "../frases.ts";
-import { carregando, falha, limpar, vazio } from "../partes/estados.ts";
+import { carregando, falha, limpar, ocupar, vazio } from "../partes/estados.ts";
 import { paginar } from "../partes/paginas.ts";
 import { lista } from "../partes/tabela.ts";
 import type { Corte, ListaFornecedores, ListaOrgaos } from "../tipos.ts";
@@ -91,7 +91,7 @@ function ligar<T extends { anos: number[]; corte: Corte }>(p: Pagina<T>): void {
 
   const abrir = async (): Promise<void> => {
     if (tabela.childElementCount === 0) carregando(aviso, 8);
-    tabela.classList.add("carregando");
+    ocupar(tabela, true);
     achar<HTMLAnchorElement>("csv").href = p.csv(estado);
     try {
       const sig = sinal();
@@ -99,11 +99,11 @@ function ligar<T extends { anos: number[]; corte: Corte }>(p: Pagina<T>): void {
       limpar(aviso);
       preencherAnos(ano, dados.anos, dados.corte, estado.ano ?? "");
       p.desenhar(dados, estado, ir);
-      tabela.classList.remove("carregando");
+      ocupar(tabela, false);
     } catch (e) {
       if (e instanceof DOMException) return;
       tabela.replaceChildren();
-      tabela.classList.remove("carregando");
+      ocupar(tabela, false);
       falha(aviso, e, () => void abrir());
     }
   };

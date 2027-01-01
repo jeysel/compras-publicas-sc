@@ -57,6 +57,12 @@ function orgaos(home: Home): HTMLElement {
       ["Órgão", String(ano - 1), String(ano)], lista.map((o) => [o.nome, reais(o.valor_anterior), reais(o.valor)]))));
 }
 
+/** Mostra ou tira a caixa que guarda as linhas de um texto que pode não vir. */
+const guardarLugar = (id: string, sim: boolean): void => {
+  const caixa = achar(id).parentElement;
+  if (caixa) caixa.hidden = !sim;
+};
+
 export function iniciar(): void {
   sugerir(achar("busca"), achar<HTMLInputElement>("q"), achar("sugestoes"));
   const estado = achar("estado");
@@ -72,8 +78,8 @@ export function iniciar(): void {
       achar("manchete").textContent = manchete(home);
       achar("apoio").textContent = apoio(home);
       const longo = prazoLongo(home);
-      achar("prazo-longo").hidden = longo === "";
       achar("prazo-longo").textContent = longo;
+      guardarLugar("prazo-longo", longo !== "");
       mapaDoDinheiro(achar("mapa"), home);
       destaques(home);
       achar("graficos").hidden = false;
@@ -81,6 +87,7 @@ export function iniciar(): void {
       achar("orgaos-home").replaceChildren(orgaos(home));
     } catch (e) {
       achar("mapa").replaceChildren();
+      guardarLugar("prazo-longo", false);
       falha(estado, e, () => void abrir());
     }
   };

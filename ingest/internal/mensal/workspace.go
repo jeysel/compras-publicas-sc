@@ -21,15 +21,15 @@ const ChaveTravaBanco int64 = 570570570
 
 // EstadoExecucao registra em qual etapa uma execução está ou parou (R8).
 type EstadoExecucao struct {
-	ID          string            `json:"id"`
-	Data        string            `json:"data"`
-	Etapa       string            `json:"etapa"`
-	Concluida   bool              `json:"concluida"`
-	Destino     string            `json:"destino,omitempty"` // servidor e banco em que o aplicar começou
-	IniciadaEm  string            `json:"iniciada_em"`
-	Atualizada  string            `json:"atualizada_em"`
-	Tempos      map[string]string `json:"tempos,omitempty"`
-	Erro        string            `json:"erro,omitempty"`
+	ID         string            `json:"id"`
+	Data       string            `json:"data"`
+	Etapa      string            `json:"etapa"`
+	Concluida  bool              `json:"concluida"`
+	Destino    string            `json:"destino,omitempty"` // servidor e banco em que o aplicar começou
+	IniciadaEm string            `json:"iniciada_em"`
+	Atualizada string            `json:"atualizada_em"`
+	Tempos     map[string]string `json:"tempos,omitempty"`
+	Erro       string            `json:"erro,omitempty"`
 }
 
 // ValidarRaiz garante que a pasta raiz está fora de qualquer repositório git e

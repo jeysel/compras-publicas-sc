@@ -1,6 +1,6 @@
 {{ define "conteudo" }}
 <header class="abertura">
-  <p class="nota" id="periodo">Em que o Estado contrata?</p>
+  <p class="reserva nota" data-reserva="Bens e serviços até 27 de setembro e obras até 27 de setembro de 2026"><span id="periodo">Em que o Estado contrata?</span></p>
   <h1 id="manchete">Ramos de contratação</h1>
   <p class="chamada" id="apoio">O ramo vem da classificação oficial do Estado, completada pelo texto do contrato. <a href="/metodologia#ramos">Como calculamos</a></p>
 </header>
@@ -12,7 +12,7 @@
     <option value="nome">Ordem alfabética</option>
   </select></div>
 </form>
-<div class="barra"><p id="contagem" class="nota" role="status"></p></div>
+<div class="barra"><div class="reserva nota" data-reserva="88 ramos, 88.888 contratos, somando R$&nbsp;88,8&nbsp;bi na assinatura."><p id="contagem" role="status"></p></div></div>
 <div id="estado"></div>
 <div id="lista"></div>
 {{ end }}

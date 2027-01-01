@@ -44,16 +44,16 @@ type ResumoAtualizacao struct {
 	MudancasDatas     sink.MudancasDatas
 	OutraGestao       []sink.OutraGestao
 
-	SomasPorAno          []LinhaAnoResumo
-	TotalAntesQt         int64
-	TotalAntesVl         float64
-	TotalDepoisQt        int64
-	TotalDepoisVl        float64
-	PagoSomaDepois       float64
-	PagoTodosDepois      float64
-	PagoMedido           bool
-	MancheteAntes        string
-	MancheteDepois       string
+	SomasPorAno     []LinhaAnoResumo
+	TotalAntesQt    int64
+	TotalAntesVl    float64
+	TotalDepoisQt   int64
+	TotalDepoisVl   float64
+	PagoSomaDepois  float64
+	PagoTodosDepois float64
+	PagoMedido      bool
+	MancheteAntes   string
+	MancheteDepois  string
 
 	RegrasMedido      bool
 	MudancasRegras    []MudancaRegraItem

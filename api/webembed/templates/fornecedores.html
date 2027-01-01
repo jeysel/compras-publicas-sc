@@ -1,14 +1,14 @@
 {{ define "conteudo" }}
 <header class="abertura">
-  <p class="nota" id="periodo">Quem fornece?</p>
-  <h1 id="manchete">Empresas que mais contratam com o Estado</h1>
+  <p class="reserva nota" data-reserva="Bens e serviços até 27 de setembro e obras até 27 de setembro de 2026"><span id="periodo">Quem fornece?</span></p>
+  <h1 class="reserva" data-reserva="As 10 maiores empresas somam 88% do valor contratado em 2026"><span id="manchete">Empresas que mais contratam com o Estado</span></h1>
   <p class="chamada" id="apoio">Valor na assinatura, com matriz e filiais somadas. Pessoas físicas não aparecem. <a href="/metodologia#pessoas">Por quê</a></p>
 </header>
 <form class="filtros-linha" id="filtros" role="search">
   <div class="campo campo-largo"><label for="q">Busque por nome ou CNPJ</label><input id="q" name="q" type="search" maxlength="100" placeholder="Ex.: Orbenk ou 03.928.516" autocomplete="off" /></div>
   <div class="campo"><label for="ano">Ano</label><select id="ano" name="ano"></select></div>
 </form>
-<div class="barra"><p id="contagem" class="nota" role="status"></p><a id="csv" class="botao" href="/api/v1/fornecedores.csv" download>Baixar CSV</a></div>
+<div class="barra"><div class="reserva nota" data-reserva="8.888 empresas. O total do período, com pessoas físicas, é R$&nbsp;88,8&nbsp;bilhões."><p id="contagem" role="status"></p></div><a id="csv" class="botao" href="/api/v1/fornecedores.csv" download>Baixar CSV</a></div>
 <div id="estado"></div>
 <div id="lista"></div>
 <nav id="paginas" class="paginas" aria-label="Páginas" hidden></nav>

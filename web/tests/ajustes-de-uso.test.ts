@@ -175,12 +175,25 @@ test("escolher atas tira a faixa; endereço guardado com aba e faixa também", a
 });
 
 test("mapa: as três faixas e as quatro linhas da tabela levam à lista", async () => {
-  const { onde, mapa } = await abrirMapa();
+  // Aqui a menor faixa vale o bastante para ter 24 px ou mais.
+  const { onde, mapa } = await abrirMapa({ ...home, faixas: home.faixas.map((f) => (f.chave === "ate-100-mil" ? { ...f, valor: 40e6 } : f)) });
   const enderecos = (e: Elemento): string[] => e.todos("a").map((a) => a.attrs.get("href") ?? "");
   const de = (f: string): string => `/contratos?ano=2026&faixa=${f}`;
   assert.deepEqual(enderecos(mapa), [de("de-1-a-10-milhoes"), de("de-100-mil-a-1-milhao"), de("ate-100-mil")]);
   assert.deepEqual(enderecos(onde.todos("details")[0]!), [de("a-partir-de-10-milhoes"), de("de-1-a-10-milhoes"), de("de-100-mil-a-1-milhao"), de("ate-100-mil")]);
   assert.match(mapa.todos("a")[2]!.attrs.get("aria-label") ?? "", /^40 de até R\$.100.mil .*Ver em lista$/);
+  for (const faixa of mapa.todos("a")) assert.equal(faixa.attrs.has("aria-hidden"), false);
+});
+
+test("mapa: a faixa com menos de 24 px vira só desenho, e o link fica na frase acima", async () => {
+  const { onde, mapa } = await abrirMapa();
+  const [maior, , fina] = mapa.todos("a");
+  assert.ok(fina!.clientHeight < 24 && maior!.clientHeight >= 24, `${fina!.clientHeight} e ${maior!.clientHeight}`);
+  assert.deepEqual([fina!.attrs.has("href"), fina!.attrs.get("aria-hidden")], [false, "true"]);
+  assert.deepEqual([maior!.attrs.get("href"), maior!.attrs.has("aria-hidden")], ["/contratos?ano=2026&faixa=de-1-a-10-milhoes", false]);
+  const frase = onde.todos("p").find((e) => e.textContent.includes("A faixa fina na base"))!;
+  assert.match(frase.textContent, /A faixa fina na base reúne 40 contratos de até R\$.100.mil: são /);
+  assert.deepEqual(frase.todos("a").map((a) => a.attrs.get("href")), ["/contratos?ano=2026&faixa=ate-100-mil"]);
 });
 
 test("página do ano: os outros anos ficam só no topo", async () => {
