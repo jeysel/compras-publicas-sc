@@ -138,19 +138,28 @@ func (r *Renderer) StaticFS() fs.FS {
 }
 
 func (r *Renderer) escrever(w http.ResponseWriter, status int, p Pagina, datas string) {
-	var buf bytes.Buffer
-	err := r.templates[p.Modelo].ExecuteTemplate(&buf, "layout.html", dadosLayout{
-		Pagina: p, Base: r.base, Itens: Menu, MainJS: r.mainJS, MainCSS: r.mainCSS, Fonte: r.fonte, Datas: datas,
-	})
+	html, err := r.montar(p, datas)
 	if err != nil {
 		http.Error(w, "erro interno ao renderizar página", http.StatusInternalServerError)
 		return
 	}
+	enviar(w, status, html)
+}
+
+func (r *Renderer) montar(p Pagina, datas string) ([]byte, error) {
+	var buf bytes.Buffer
+	err := r.templates[p.Modelo].ExecuteTemplate(&buf, "layout.html", dadosLayout{
+		Pagina: p, Base: r.base, Itens: Menu, MainJS: r.mainJS, MainCSS: r.mainCSS, Fonte: r.fonte, Datas: datas,
+	})
+	return buf.Bytes(), err
+}
+
+func enviar(w http.ResponseWriter, status int, html []byte) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	if status >= http.StatusInternalServerError {
 		// Falha passageira: nem o navegador nem a borda podem guardá-la.
 		w.Header().Set("Cache-Control", "no-store")
 	}
 	w.WriteHeader(status)
-	_, _ = w.Write(buf.Bytes())
+	_, _ = w.Write(html)
 }

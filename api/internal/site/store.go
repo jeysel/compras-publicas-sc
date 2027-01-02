@@ -21,7 +21,7 @@ const (
 	fornecedoresPorPagina = 50
 	contratosNoSitemap    = 5
 	prazoConsulta         = 15 * time.Second
-	paginasGuardadas      = 64 // anos e ramos, hoje 32: cabem duas cargas
+	paginasGuardadas      = 256 // órgãos, ramos e anos: hoje 222, de uns 30 KB
 )
 
 // Store lê as tabelas do site e guarda em memória o que não depende de busca.
@@ -29,7 +29,7 @@ type Store struct {
 	pool   sqlc.DBTX
 	logger *slog.Logger
 	cache  *cache.TTLCache[string, any]
-	// paginas é à parte para anos e ramos não expulsarem do outro a página inicial (spec 072).
+	// paginas é à parte para as páginas prontas não expulsarem do outro a página inicial (spec 072).
 	paginas *cache.TTLCache[string, any]
 	grupo   singleflight.Group
 }
@@ -47,18 +47,17 @@ func guardado[T any](ctx context.Context, s *Store, chave string, ler func(conte
 	return guardadoEm(ctx, s, s.cache, chave, ler)
 }
 
-// daCarga guarda o valor só enquanto os dados forem os mesmos: a carga troca os arquivos das tabelas,
-// e a chave muda com eles. O que ler usar de guardado também fica preso a esta carga, para uma página
-// nova não sair com a data de corte antiga (spec 072).
-func daCarga[T any](ctx context.Context, s *Store, chave string, ler func(context.Context) (T, error)) (T, error) {
+// PaginaGuardada guarda o HTML de uma página só enquanto os dados forem os mesmos: a carga troca os
+// arquivos das tabelas, e a chave muda com eles. O que montar usar de guardado também fica preso a esta
+// carga, para uma página nova não sair com a data de corte antiga (spec 072).
+func (s *Store) PaginaGuardada(ctx context.Context, chave string, montar func(context.Context) ([]byte, error)) ([]byte, error) {
 	var carga string
 	err := s.pool.QueryRow(ctx, `select coalesce(md5(string_agg(relfilenode::text, ',' order by oid)), '')
 from pg_class where relnamespace = 'marts'::regnamespace and relkind in ('r', 'm')`).Scan(&carga)
 	if err != nil {
-		var zero T
-		return zero, err
+		return nil, err
 	}
-	return guardadoEm(context.WithValue(ctx, chaveDaCarga{}, carga), s, s.paginas, chave, ler)
+	return guardadoEm(context.WithValue(ctx, chaveDaCarga{}, carga), s, s.paginas, chave, montar)
 }
 
 type chaveDaCarga struct{}
