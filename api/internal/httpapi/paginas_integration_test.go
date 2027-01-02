@@ -3,11 +3,15 @@
 package httpapi
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/jeysel/compras-publicas-sc/api/internal/config"
+	"github.com/jeysel/compras-publicas-sc/api/internal/db"
 	"github.com/jeysel/compras-publicas-sc/api/internal/site"
 	"github.com/jeysel/compras-publicas-sc/api/internal/sqlc"
 )
@@ -144,5 +148,59 @@ func TestIntegrationPaginasSemCorteNaoViram404(t *testing.T) {
 		if rec := pedir(t, h, "/api/v1"+p+"/resumo"); rec.Code != http.StatusInternalServerError {
 			t.Errorf("API de %s sem corte = %d, quero 500", p, rec.Code)
 		}
+	}
+}
+
+// Anos e ramos ficam em memória até a carga seguinte, que troca as tabelas. A data de corte que já
+// estava guardada para as outras páginas não pode entrar na página nova.
+func TestIntegrationPaginasGuardadasAteACarga(t *testing.T) {
+	ctx := context.Background()
+	pool, err := db.NewPool(ctx, config.Load())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	tx, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	executar := func(comandos ...string) {
+		for _, sql := range comandos {
+			if _, err := tx.Exec(ctx, sql); err != nil {
+				t.Fatalf("%s: %v", sql, err)
+			}
+		}
+	}
+	executar(paginasX(1)...)
+	nenhuma, feitas := 0, 0
+	st := site.NewStore(falhaNa{tx, &nenhuma, &feitas}, time.Minute, nil)
+	if _, err := st.Corte(ctx); err != nil {
+		t.Fatal(err)
+	}
+	ler := func() (datas [2]string, consultas int) {
+		feitas = 0
+		ramo, err := st.RamoPagina(ctx, "ramo-x")
+		if err != nil {
+			t.Fatal(err)
+		}
+		ano, err := st.AnoResumo(ctx, ramo.Corte.Ano)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return [2]string{ramo.Corte.Data, ano.Corte.Data}, feitas
+	}
+	antes, _ := ler()
+	if de, n := ler(); de != antes || n != 2 {
+		t.Errorf("segunda leitura = %v com %d consultas, quero %v com 2, as da versão da carga", de, n, antes)
+	}
+	executar(
+		`create table marts.corte_novo as select * from marts.mart_corte`,
+		`update marts.corte_novo set dt_corte = dt_corte - 1`,
+		`drop table marts.mart_corte cascade`,
+		`alter table marts.corte_novo rename to mart_corte`,
+	)
+	if depois, _ := ler(); depois[0] == antes[0] || depois[0] != depois[1] {
+		t.Errorf("depois da carga = %v, antes era %v: a página ficou com os dados velhos", depois, antes)
 	}
 }

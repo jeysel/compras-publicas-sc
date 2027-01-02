@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -96,7 +97,11 @@ func (s *Store) AnoExiste(ctx context.Context, ano int) error {
 
 // AnoResumo compara contratado e pago dos mesmos contratos, os assinados no ano. Alimenta a API e a
 // página do ano (spec 072), com a mesma regra de erro de FornecedorResumo.
-func (s *Store) AnoResumo(ctx context.Context, ano int) (r AnoResumo, err error) {
+func (s *Store) AnoResumo(ctx context.Context, ano int) (AnoResumo, error) {
+	return daCarga(ctx, s, "ano-"+strconv.Itoa(ano), func(ctx context.Context) (AnoResumo, error) { return s.lerAnoResumo(ctx, ano) })
+}
+
+func (s *Store) lerAnoResumo(ctx context.Context, ano int) (r AnoResumo, err error) {
 	if err = s.AnoExiste(ctx, ano); err != nil {
 		return r, err
 	}

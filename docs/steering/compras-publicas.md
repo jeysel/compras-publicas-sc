@@ -290,8 +290,9 @@ O roteador é `chi` (`api/internal/httpapi/server.go`) e atende:
   (+ `/contratos`).
 - **As páginas** em `html/template` (`api/internal/webpages/rotas.go`,
   `api/webembed/templates`), que montam cabeçalho, título e descrição; os dados
-  chegam pelo navegador, via `/api/v1/*`. A página da empresa é a exceção: sai
-  pronta do servidor ([spec 070](../specs/070-fornecedor-pronto-no-servidor/spec.md)). Órgão, empresa ou contrato que não
+  chegam pelo navegador, via `/api/v1/*`. As páginas de empresa, órgão, ramo e ano
+  saem prontas do servidor ([spec 070](../specs/070-fornecedor-pronto-no-servidor/spec.md) e
+  [spec 072](../specs/072-orgao-ramo-e-ano-prontos-no-servidor/spec.md)). Órgão, empresa ou contrato que não
   existe responde `404` com página própria.
 - **15 redirects `308`** das URLs antigas ([ADR-003](../adr/003-site-por-pergunta-e-sistema-visual-proprio.md)), direto ao destino
   final, mais `/sitemap.xml`, `/robots.txt`, `/static/*` e `/health`.
