@@ -122,9 +122,9 @@ left join %s as ant on ant.slug_ramo = r.slug_ramo and ant.ano = $1 - 1`, qtAnt,
 	})
 }
 
-// RamoPagina devolve os dados completos da página /ramos/{slug} (spec 063).
+// RamoPagina alimenta a API e a página do ramo (specs 063 e 072), com a mesma regra de erro de FornecedorResumo.
 func (s *Store) RamoPagina(ctx context.Context, slug string) (RamoPagina, error) {
-	corte, err := s.Corte(ctx)
+	corte, err := s.corteDaPagina(ctx)
 	if err != nil {
 		return RamoPagina{}, err
 	}

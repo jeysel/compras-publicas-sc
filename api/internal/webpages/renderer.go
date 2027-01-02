@@ -53,7 +53,7 @@ type Pagina struct {
 	Cabecalho string // título visível antes de os dados chegarem
 	Mensagem  string
 	Noindex   bool
-	Conteudo  any    // o que o modelo mostra pronto, sem pedir nada à API (spec 070)
+	Conteudo  any    // o que o modelo mostra pronto, sem pedir nada à API (specs 070 e 072)
 	Rodape    string // datas dos dados, quando o conteúdo já as trouxe
 }
 
@@ -123,7 +123,7 @@ func New(staticDirOverride, baseURL string) (*Renderer, error) {
 		}
 	}
 	for _, m := range modelos {
-		t, err := template.ParseFS(webembed.Templates, "templates/layout.html", "templates/"+m+".html")
+		t, err := template.ParseFS(webembed.Templates, "templates/layout.html", "templates/partes.html", "templates/"+m+".html")
 		if err != nil {
 			return nil, fmt.Errorf("erro ao compilar template %s: %w", m, err)
 		}

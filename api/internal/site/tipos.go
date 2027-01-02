@@ -130,6 +130,9 @@ type AnoResumo struct {
 	Comparacao      *ComparacaoAno     `json:"comparacao,omitempty"`
 	Formas          []FormaValor       `json:"formas_contratacao" nullable:"false"`
 	Distribuicao    *DistribuicaoPrazo `json:"distribuicao_prazo,omitempty" doc:"Para quais anos vale o valor de bens e serviços assinado neste ano"`
+	Orgaos          []OrgaoValor       `json:"principais_orgaos" nullable:"false" doc:"Os 3 de maior valor no ano"`
+	Fornecedores    []FornecedorValor  `json:"principais_fornecedores" nullable:"false" doc:"As 3 empresas de maior valor no ano. Pessoas físicas não aparecem"`
+	Ramos           []RamoValor        `json:"principais_ramos" nullable:"false" doc:"Os 3 de maior valor no ano"`
 }
 
 type OrgaoHome struct {
@@ -383,6 +386,17 @@ type OrgaoResumo struct {
 	PorAno         []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
 	AvisoPagamento string            `json:"aviso_pagamento,omitempty" doc:"Aviso neutro quando a unidade publicou quase todos os pagamentos de anos anteriores sem número de contrato"`
 	Formas         []FormaValor      `json:"formas_contratacao" nullable:"false"`
+	Ramos          []RamoValor       `json:"principais_ramos" nullable:"false" doc:"Os 3 de maior valor desde 2016"`
+
+	RecentesCortados bool `json:"-"` // há mais contratos do que Recentes traz
+}
+
+// RamoValor é um ramo citado no resumo de outra página (spec 072).
+type RamoValor struct {
+	Nome      string  `json:"nome"`
+	Slug      string  `json:"slug"`
+	Contratos int64   `json:"contratos"`
+	Valor     float64 `json:"valor"`
 }
 
 // FormaValor soma contratos e valor por grupo de forma de contratação (spec 063).
@@ -488,6 +502,7 @@ type FornecedorResumo struct {
 	Pago             *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
 	PorAno           []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
 	Maiores          []Contrato        `json:"maiores_contratos" nullable:"false" doc:"Os 5 maiores pelo valor que entrou na soma. Vazio quando a empresa não tem mais contratos na soma do que a lista recentes mostra"`
+	Ramos            []RamoValor       `json:"principais_ramos" nullable:"false" doc:"Os 3 de maior valor desde 2016"`
 }
 
 type ItemBusca struct {

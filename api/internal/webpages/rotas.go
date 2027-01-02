@@ -98,10 +98,10 @@ Disallow: /api/
 // Fonte é o que as páginas precisam do banco.
 type Fonte interface {
 	Corte(ctx context.Context) (site.Corte, error)
-	NomeOrgao(ctx context.Context, slug string) (string, error)
+	OrgaoResumo(ctx context.Context, slug string) (site.OrgaoResumo, error)
 	FornecedorResumo(ctx context.Context, raiz string) (site.FornecedorResumo, error)
-	NomeRamo(ctx context.Context, slug string) (string, error)
-	AnoExiste(ctx context.Context, ano int) error
+	RamoPagina(ctx context.Context, slug string) (site.RamoPagina, error)
+	AnoResumo(ctx context.Context, ano int) (site.AnoResumo, error)
 	NomeContrato(ctx context.Context, slugOrgao, slugContrato string) (numero, orgao string, err error)
 	Sitemap(ctx context.Context) ([]string, error)
 }
@@ -147,12 +147,16 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 	}
 	m.Get("/orgaos/{slug}", registro(func(req *http.Request) (Pagina, error) {
 		slug := chi.URLParam(req, "slug")
-		nome, err := f.NomeOrgao(req.Context(), slug)
+		d, err := f.OrgaoResumo(req.Context(), slug)
+		if err != nil {
+			return Pagina{}, err
+		}
 		return Pagina{
-			Modelo: "orgao", Menu: "/orgaos", Caminho: "/orgaos/" + slug, Dados: "/api/v1/orgaos/" + slug + "/resumo",
-			Titulo: nome + ": contratos" + marca, Cabecalho: nome,
-			Descricao: "Contratos de " + nome + " desde 2016: total do ano, evolução, maior contrato e maiores fornecedores.",
-		}, err
+			Modelo: "orgao", Menu: "/orgaos", Caminho: "/orgaos/" + slug,
+			Titulo: d.Nome + ": contratos" + marca, Cabecalho: d.Nome,
+			Descricao: "Contratos de " + d.Nome + " desde 2016: total do ano, evolução, maior contrato e maiores fornecedores.",
+			Conteudo:  montarOrgao(d), Rodape: d.Corte.Texto,
+		}, nil
 	}))
 	m.Get("/fornecedores/{raiz}", registro(func(req *http.Request) (Pagina, error) {
 		raiz := chi.URLParam(req, "raiz")
@@ -169,12 +173,16 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 	}))
 	m.Get("/ramos/{slug}", registro(func(req *http.Request) (Pagina, error) {
 		slug := chi.URLParam(req, "slug")
-		nome, err := f.NomeRamo(req.Context(), slug)
+		d, err := f.RamoPagina(req.Context(), slug)
+		if err != nil {
+			return Pagina{}, err
+		}
 		return Pagina{
 			Modelo: "ramo", Menu: "/ramos", Caminho: "/ramos/" + slug,
-			Dados: "/api/v1/ramos/" + slug + "/resumo", Titulo: nome + ": contratos" + marca, Cabecalho: nome,
-			Descricao: "Contratos em " + nome + " no Governo de Santa Catarina desde 2016: evolução por ano, maiores órgãos, empresas e formas de contratação.",
-		}, err
+			Titulo: d.Nome + ": contratos" + marca, Cabecalho: d.Nome,
+			Descricao: "Contratos em " + d.Nome + " no Governo de Santa Catarina desde 2016: evolução por ano, maiores órgãos, empresas e formas de contratação.",
+			Conteudo:  montarRamo(d), Rodape: d.Corte.Texto,
+		}, nil
 	}))
 	m.Get("/contratos/{ug}/{slug}", registro(func(req *http.Request) (Pagina, error) {
 		ug, slug := chi.URLParam(req, "ug"), chi.URLParam(req, "slug")
@@ -190,11 +198,16 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 	m.Get("/anos/{ano:[0-9]{4}}", registro(func(req *http.Request) (Pagina, error) {
 		ano := chi.URLParam(req, "ano")
 		n, _ := strconv.Atoi(ano)
+		d, err := f.AnoResumo(req.Context(), n)
+		if err != nil {
+			return Pagina{}, err
+		}
 		return Pagina{
-			Modelo: "ano", Menu: "/contratos", Caminho: "/anos/" + ano, Dados: "/api/v1/anos/" + ano + "/resumo",
+			Modelo: "ano", Menu: "/contratos", Caminho: "/anos/" + ano,
 			Titulo: "Contratos assinados em " + ano + marca, Cabecalho: "Contratos assinados em " + ano,
 			Descricao: "Contratos do Governo de Santa Catarina assinados em " + ano + ": quanto foi contratado e quanto já foi pago nos mesmos contratos.",
-		}, f.AnoExiste(req.Context(), n)
+			Conteudo:  montarAno(d), Rodape: d.Corte.Texto,
+		}, nil
 	}))
 
 	for _, red := range Redirecionamentos {
