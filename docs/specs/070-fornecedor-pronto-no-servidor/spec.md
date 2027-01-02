@@ -4,9 +4,9 @@
 [ ] Nova feature  [x] Melhoria  [ ] Bug fix  [ ] Refatoração  [ ] Spec retroativa
 
 ## Status
-[ ] draft  [x] em implementação  [ ] implementado  [ ] arquivado
+[ ] draft  [ ] em implementação  [x] implementado  [ ] arquivado
 
-Implementada e testada localmente em 02/01/2027. Ainda não publicada.
+Publicada em produção em 02/01/2027, às 13:53 (horário de Brasília), na versão `89e6b18`. Rollback: `175e40a`.
 
 ## Resumo
 `/fornecedores/{raiz}` sai do servidor com todo o conteúdo, e o navegador não monta mais nada nessa
@@ -76,6 +76,22 @@ Local, com cópia dos dados da carga de 30/12/2026, um núcleo para a API e 300 
 
 No Chrome, o texto, os links e os rótulos de 220 páginas ficaram iguais aos de antes. As únicas diferenças são
 o resumo, "Maiores contratos", a saída do aviso de `<noscript>` e, nas listas completas, a legenda de "Contratos recentes" (R9).
+
+### Em produção
+Nos 15 minutos seguintes à publicação, em 02/01/2027:
+
+| | Resultado |
+|---|---|
+| Páginas de fornecedor, uma a cada 2 s | 448 pedidos, todos com 200 e com o resumo no HTML |
+| p50 / p95 / pior p95 em um minuto | 5,9 / 11,0 / 20,3 ms |
+| Respostas 5xx, reinícios e throttling de CPU | nenhum |
+| Memória máxima por pod | 16,6 MiB |
+
+Em staging, com um pod só, 300 páginas em sequência e sem pausa deram p95 de 37 a 51 ms, no limite do critério
+de 50 ms: a cota de CPU do pod acaba. Com 20 pedidos simultâneos por 60 segundos, p95 de 249 ms, sem erros.
+
+Um visitante perdeu um pedido durante a troca dos pods. A causa não é desta spec: ver a
+[spec 071](../071-troca-de-versao-sem-perder-pedidos/spec.md).
 
 ## Fora do escopo
 - `/orgaos/{slug}`, `/ramos/{slug}`, `/anos/{ano}` e `/contratos/{ug}/{slug}`, que continuam montadas no navegador.
