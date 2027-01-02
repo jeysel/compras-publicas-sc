@@ -21,6 +21,7 @@ import (
 
 	"github.com/jeysel/compras-publicas-sc/api/internal/config"
 	"github.com/jeysel/compras-publicas-sc/api/internal/db"
+	"github.com/jeysel/compras-publicas-sc/api/internal/sqlc"
 	"github.com/jeysel/compras-publicas-sc/api/internal/webpages"
 )
 
@@ -29,6 +30,12 @@ const base = "https://exemplo.test"
 // servidor sobe o roteador inteiro sobre as tabelas criadas pelo dbt, dentro de
 // uma transação que nunca é gravada. Os registros de teste entram por `preparo`.
 func servidor(t *testing.T, preparo ...string) (http.Handler, *bytes.Buffer) {
+	t.Helper()
+	return servidorSobre(t, func(b sqlc.DBTX) sqlc.DBTX { return b }, preparo...)
+}
+
+// servidorSobre deixa o teste pôr algo entre o roteador e o banco.
+func servidorSobre(t *testing.T, envolver func(sqlc.DBTX) sqlc.DBTX, preparo ...string) (http.Handler, *bytes.Buffer) {
 	t.Helper()
 	cfg := config.Load()
 	dir := cfg.StaticDir
@@ -51,7 +58,7 @@ func servidor(t *testing.T, preparo ...string) (http.Handler, *bytes.Buffer) {
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, nil))
 	if len(preparo) == 0 {
-		return NewRouter(pool, renderer, 0, logger), &log
+		return NewRouter(envolver(pool), renderer, 0, logger), &log
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -66,7 +73,7 @@ where origem_valor is null`
 			t.Fatalf("preparo: %v\n%s", err, sql)
 		}
 	}
-	return NewRouter(tx, renderer, 0, logger), &log
+	return NewRouter(envolver(tx), renderer, 0, logger), &log
 }
 
 func pedir(t *testing.T, h http.Handler, caminho string) *httptest.ResponseRecorder {

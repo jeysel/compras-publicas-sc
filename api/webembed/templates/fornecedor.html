@@ -1,9 +1,122 @@
 {{ define "conteudo" }}
+{{- with .Conteudo }}
 <header class="abertura">
   <p class="nota"><a href="/fornecedores">Fornecedores</a></p>
-  <h1>{{ .Cabecalho }}</h1>
-  <p class="chamada" id="apoio">Contratos com o Governo do Estado desde 2016, pelo valor na assinatura.</p>
+  <h1>{{ $.Cabecalho }}</h1>
+  <p class="chamada" id="resumo">{{ .Resumo }}</p>
+  <p class="chamada" id="apoio">{{ .Filiais }}{{ if .Estadual }}<span class="marca-estado">empresa pública estadual</span>{{ end }}</p>
 </header>
-<div id="estado"></div>
-<div id="corpo"></div>
+<div id="corpo">
+  {{- with .OutrosNomes }}
+  <p class="observacao">{{ . }}</p>
+  {{- end }}
+  <dl class="numeros">
+    {{- range .Numeros }}
+    <div><dt>{{ .Rotulo }}</dt><dd>{{ .Valor }}{{ if .Apoio }}<small>{{ .Apoio }}{{ if .LinkHref }} <a href="{{ .LinkHref }}">{{ .LinkTexto }}</a>{{ end }}</small>{{ end }}</dd></div>
+    {{- end }}
+  </dl>
+  <p class="nota" style="margin-top:14px">O site mostra contratos assinados a partir de 2016. Contratos anteriores não aparecem.</p>
+  {{- if .Fora }}
+  <p class="nota" style="margin-top:14px">{{ .Fora }} <a href="{{ .ForaHref }}">Ver quais e por quê</a></p>
+  {{- end }}
+  {{- with .PorAno }}{{ template "por-ano" . }}{{ end }}
+  {{- if .Orgaos }}
+  <section class="bloco-pagina" id="orgaos">
+    <h2>Para quais órgãos vende</h2>
+    <table class="lista">
+      <caption>Os maiores compradores, por valor na assinatura</caption>
+      <thead><tr><th scope="col" class="principal">Órgão</th><th scope="col" class="valor so-largo">Contratos</th><th scope="col" class="valor">Valor na assinatura</th></tr></thead>
+      <tbody>
+        {{- range .Orgaos }}
+        <tr><td class="principal"><a href="{{ .Href }}">{{ .Nome }}</a><span class="sub so-estreito">{{ .Quantidade }}</span></td><td class="valor so-largo">{{ .Contratos }}</td><td class="valor">{{ .Valor }}</td></tr>
+        {{- end }}
+      </tbody>
+    </table>
+  </section>
+  {{- end }}
+  {{- with .Maiores }}
+  <section class="bloco-pagina" id="maiores">
+    <h2>Maiores contratos desde 2016</h2>
+    {{- template "contratos" . }}
+  </section>
+  {{- end }}
+  {{- with .Recentes }}
+  <section class="bloco-pagina" id="recentes">
+    <h2>Contratos recentes</h2>
+    {{- template "contratos" . }}
+    <p><a href="{{ $.Conteudo.TodosHref }}">Ver todos os contratos desta empresa</a></p>
+  </section>
+  {{- end }}
+</div>
+{{- end }}
 {{ end }}
+
+{{ define "contratos" }}
+    <div>
+      {{- with .Aviso }}
+      <p class="observacao">{{ . }}</p>
+      {{- end }}
+      <table class="lista">
+        <caption>{{ .Legenda }}</caption>
+        <thead><tr><th scope="col" class="principal">Contrato</th><th scope="col" class="so-largo">Assinatura</th><th scope="col" class="valor">Valor na assinatura</th></tr></thead>
+        <tbody>
+          {{- range .Linhas }}
+          <tr><td class="principal"><a href="{{ .Href }}">{{ .Titulo }}</a><span class="sub">{{ .Numero }}, <a href="{{ .OrgaoHref }}">{{ .Orgao }}</a></span><span class="sub so-estreito">{{ .Assinatura }}</span>
+            {{- if .AindaFora }}<span class="sub">ainda fora da soma</span>{{ end }}
+            {{- with .Motivo }}<span class="fora">{{ .Texto }}{{ if .Href }}<a href="{{ .Href }}">{{ .Numero }}</a>{{ end }}{{ .Detalhe }}{{ with .Fonte }} <a href="{{ . }}">Ver na fonte</a>{{ end }}</span>{{ end -}}
+          </td><td class="so-largo">{{ .Assinatura }}</td><td class="valor">{{ .Valor }}{{ with .NaSoma }}<span class="sub">{{ . }}</span>{{ end }}</td></tr>
+          {{- end }}
+        </tbody>
+      </table>
+    </div>
+{{- end }}
+
+{{ define "por-ano" }}
+  <section class="bloco-pagina" id="por-ano">
+    <h2>Assinado e pago por ano</h2>
+    <p>Assinado é o valor dos contratos novos, no ano da assinatura. Pago é o que saiu em cada ano, também de contratos assinados antes. <a href="/metodologia#por-ano">Como calculamos</a></p>
+    {{- with .SemNovo }}
+    <p class="observacao">{{ . }}</p>
+    {{- end }}
+    {{- with .Grafico }}{{ template "grafico" . }}{{ end }}
+    {{- with .Incompleto }}
+    <p class="nota">{{ . }}</p>
+    {{- end }}
+    <div class="rolagem tabela-por-ano" tabindex="0" role="region" aria-labelledby="legenda-por-ano">
+      <table>
+        <caption id="legenda-por-ano">Valores em reais. Um contrato em vigência aparece em cada ano em que vigora, por isso essa coluna não tem total.</caption>
+        <thead><tr><th scope="col">Ano</th><th scope="col" class="valor">Assinado</th><th scope="col" class="valor">Contratos novos</th><th scope="col" class="valor">Contratos em vigência</th>{{ if .ComPago }}<th scope="col" class="valor">Pago</th>{{ end }}</tr></thead>
+        <tbody>
+          {{- range .Linhas }}
+          <tr><th scope="row">{{ .Ano }}{{ if .Incompleto }}<span class="sub">incompleto</span>{{ end }}</th><td class="valor">{{ .Valor }}{{ with .NovosPorExtenso }}<span class="sub so-estreito">{{ . }}</span>{{ end }}</td><td class="valor">{{ .Novos }}</td><td class="valor">{{ .Vigentes }}</td>{{ if $.ComPago }}<td class="valor">{{ .Pago }}</td>{{ end }}</tr>
+          {{- end }}
+          <tr><th scope="row"><strong>Total</strong></th><td class="valor"><strong>{{ .Total }}</strong></td><td class="valor"></td><td class="valor"></td>{{ if .ComPago }}<td class="valor"><strong>{{ .TotalPago }}</strong></td>{{ end }}</tr>
+        </tbody>
+      </table>
+    </div>
+    {{- if .ComPago }}
+    <p>{{ with .PagoForte }}<strong>{{ . }} </strong>{{ end }}{{ .PagoTexto }}</p>
+    {{- end }}
+  </section>
+{{- end }}
+
+{{ define "grafico" }}
+    <div class="grafico por-ano">
+      <div class="legenda">
+        {{- if .ComBens }}<span><i class="cor-bens" aria-hidden="true"></i>{{ .NomeBens }}</span>{{ end }}
+        {{- if .ComObras }}<span><i class="cor-obras" aria-hidden="true"></i>{{ .NomeObras }}</span>{{ end }}
+        {{- if .ComPago }}<span><i class="cor-pago" aria-hidden="true"></i>Pago</span>{{ end }}
+        {{- if .ComTraco }}<span>– sem contrato novo ou sem pagamento encontrado</span>{{ end -}}
+      </div>
+      <p class="nota">Em {{ .Unidade }}</p>
+      <div role="img" aria-label="{{ .Descricao }}">
+        <div class="barras">
+          {{- range .Anos }}
+          <div class="par-ano{{ if .Incompleto }} incompleto{{ end }}"><div class="barra-ano">{{ if .Assinado }}<b>{{ .Assinado }}</b>{{ with .Obras }}<i class="cor-obras" style="height:{{ .Altura }}px" title="{{ .Titulo }}"></i>{{ end }}{{ with .Bens }}<i class="cor-bens" style="height:{{ .Altura }}px" title="{{ .Titulo }}"></i>{{ end }}{{ else }}<span class="traco" aria-hidden="true">–</span>{{ end }}</div>
+          {{- if $.ComPago }}<div class="barra-ano">{{ if .Pago }}<b>{{ .Pago }}</b>{{ with .Pg }}<i class="cor-pago" style="height:{{ .Altura }}px" title="{{ .Titulo }}"></i>{{ end }}{{ else }}<span class="traco" aria-hidden="true">–</span>{{ end }}</div>{{ end }}</div>
+          {{- end }}
+        </div>
+        <div class="anos">{{ range .Anos }}<span><span class="sec">{{ .Seculo }}</span>{{ .Ano }}</span>{{ end }}</div>
+      </div>
+    </div>
+{{- end }}

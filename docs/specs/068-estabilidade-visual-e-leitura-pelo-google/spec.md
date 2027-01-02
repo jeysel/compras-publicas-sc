@@ -98,7 +98,8 @@ e 1350 px: CLS de 0 a 0,006 nas onze páginas da tabela.
 - **Cache na borda.** A nota não depende disso, e a atualização mensal confere o site por até 12
   minutos. Um cache maior faria essa conferência falhar ou mostrar dado velho.
 - **Números no HTML pelo servidor.** Só se o Google continuar sem ver os dados depois do `Allow`.
-  Exigiria repetir em Go as frases que hoje estão em `frases.ts`.
+  Exigiria repetir em Go as frases que hoje estão em `frases.ts`. A página do fornecedor passou a sair
+  pronta na [spec 070](../070-fornecedor-pronto-no-servidor/spec.md); as outras continuam assim.
 - **`/contratos?aba=aumentos` no computador.** O CLS local ainda é 0,276 (antes, até 0,653), porque a
   aba só é escolhida depois da primeira pintura. O endereço canônico não tem isso.
 - CSP e reflow do mapa.

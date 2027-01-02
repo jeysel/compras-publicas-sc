@@ -158,6 +158,7 @@ Ao executar esta migração, revisar o destino das quatro specs abertas em `draf
 - Diferença de ordenação de `NULL` (`NULLS LAST` vs `NULLS FIRST`) → BigQuery ordena `NULL` primeiro em `ASC` e último em `DESC` (oposto ao PostgreSQL!); revisar `ORDER BY` em modelos com window functions (`LAG`, `ROW_NUMBER`, `RANK`) e explicitar `NULLS LAST` onde aplicável.
 
 - Arquivo novo com schema incompatível com a API em execução → a API recusa pela versão do schema e mantém o anterior. Mudança de schema: publicar primeiro a API que aceita as duas versões.
+- Páginas de fornecedor montadas no servidor ([[070-fornecedor-pronto-no-servidor]]) → desde 02/01/2027, cada acesso ao HTML de `/fornecedores/{raiz}`, também de robô, faz cerca de 11 consultas aos marts, sem cache. Direto no BigQuery isso exigiria cache ou outra base de leitura. O arquivo SQLite já decidido atende, desde que inclua todos os marts que `Store.FornecedorResumo` lê. A T6 deve medir esta página.
 - Duas réplicas atualizando em momentos diferentes → por alguns instantes podem responder com cargas diferentes; aceito, porque a carga é esporádica.
 - Export do portal parcial → o `MERGE` nunca apaga o que está fora do arquivo (regra da spec 030).
 

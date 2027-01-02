@@ -2,6 +2,7 @@ package site
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -291,15 +292,27 @@ from t`, fonte, ano, ano), args...).Scan(&out.Empresas, &out.Dez, &out.Total)
 	return out, err
 }
 
+const (
+	// ContratosRecentes é quantos contratos a seção "Contratos recentes" da empresa mostra.
+	// "Maiores contratos" só aparece acima desse número: até ele, a lista seria a mesma.
+	ContratosRecentes = 10
+	maioresContratos  = 5
+)
+
+// FornecedorResumo alimenta a API e a página da empresa. Só devolve pgx.ErrNoRows quando a
+// empresa não existe; qualquer outra falta é erro, para a página nunca sair pela metade.
 func (s *Store) FornecedorResumo(ctx context.Context, raiz string) (FornecedorResumo, error) {
 	if !raizValida.MatchString(raiz) {
 		return FornecedorResumo{}, pgx.ErrNoRows
 	}
 	corte, err := s.Corte(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return FornecedorResumo{}, errors.New("marts.mart_corte está vazia")
+	}
 	if err != nil {
 		return FornecedorResumo{}, err
 	}
-	out := FornecedorResumo{Corte: corte, RaizCNPJ: raiz}
+	out := FornecedorResumo{Maiores: []Contrato{}, Corte: corte, RaizCNPJ: raiz}
 	err = s.pool.QueryRow(ctx, `select nm_fornecedor, qt_estabelecimentos, qt_registros, qt_contratos, coalesce(vl_original, 0)::float8,
     coalesce(to_char(dt_primeira_assinatura, 'YYYY-MM-DD'), ''), coalesce(to_char(dt_ultima_assinatura, 'YYYY-MM-DD'), ''), qt_orgaos,
     (select count(*) from marts.mart_contrato as c where c.cod_fornecedor = $1 and `+foraDaSoma+`),
@@ -342,7 +355,16 @@ limit 10`, raiz)
 	if out.Orgaos, err = pgx.CollectRows(rows, pgx.RowToStructByPos[OrgaoValor]); err != nil {
 		return out, err
 	}
-	out.Recentes, err = s.contratos(ctx, semTeste+dele, ordens["recentes"], 10, 0, raiz)
+	if out.Contratos > ContratosRecentes {
+		if out.Maiores, err = s.contratos(ctx, naSoma+" and "+dele, ordens["soma"], maioresContratos, 0, raiz); err != nil {
+			return out, err
+		}
+	}
+	// Um a mais do que a lista mostra, só para a legenda saber se ela está completa.
+	out.Recentes, err = s.contratos(ctx, semTeste+dele, ordens["recentes"], ContratosRecentes+1, 0, raiz)
+	if len(out.Recentes) > ContratosRecentes {
+		out.Recentes, out.RecentesCortados = out.Recentes[:ContratosRecentes], true
+	}
 	return out, err
 }
 

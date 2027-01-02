@@ -7,7 +7,8 @@ import (
 )
 
 // As páginas de detalhe usam estas consultas curtas para o título e a 404; o
-// conteúdo vem do endpoint de resumo.
+// conteúdo vem do endpoint de resumo. A página da empresa não: ela sai pronta de
+// FornecedorResumo (spec 070).
 
 func (s *Store) NomeOrgao(ctx context.Context, slug string) (nome string, err error) {
 	err = s.pool.QueryRow(ctx, `select nm_orgao_lista from marts.mart_orgao where slug_orgao = $1`, slug).Scan(&nome)

@@ -81,6 +81,7 @@ pipeline/logs/
 !web/package.json
 !web/package-lock.json
 !web/tsconfig.json
+!api/internal/webpages/testdata/formato.json
 
 # ── Arquivos locais ───────────────────────────────────────────────────────────
 Claude.md

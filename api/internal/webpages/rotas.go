@@ -99,7 +99,7 @@ Disallow: /api/
 type Fonte interface {
 	Corte(ctx context.Context) (site.Corte, error)
 	NomeOrgao(ctx context.Context, slug string) (string, error)
-	NomeFornecedor(ctx context.Context, raiz string) (string, error)
+	FornecedorResumo(ctx context.Context, raiz string) (site.FornecedorResumo, error)
 	NomeRamo(ctx context.Context, slug string) (string, error)
 	AnoExiste(ctx context.Context, ano int) error
 	NomeContrato(ctx context.Context, slugOrgao, slugContrato string) (numero, orgao string, err error)
@@ -109,7 +109,11 @@ type Fonte interface {
 // Registrar liga páginas, redirecionamentos, sitemap, robots e a 404.
 func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 	mostrar := func(w http.ResponseWriter, req *http.Request, status int, p Pagina) {
-		r.escrever(w, status, p, datas(req.Context(), f))
+		rodape := p.Rodape
+		if rodape == "" {
+			rodape = datas(req.Context(), f)
+		}
+		r.escrever(w, status, p, rodape)
 	}
 	naoAchou := func(w http.ResponseWriter, req *http.Request) {
 		mostrar(w, req, http.StatusNotFound, Pagina{
@@ -152,12 +156,16 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 	}))
 	m.Get("/fornecedores/{raiz}", registro(func(req *http.Request) (Pagina, error) {
 		raiz := chi.URLParam(req, "raiz")
-		nome, err := f.NomeFornecedor(req.Context(), raiz)
+		d, err := f.FornecedorResumo(req.Context(), raiz)
+		if err != nil {
+			return Pagina{}, err
+		}
 		return Pagina{
 			Modelo: "fornecedor", Menu: "/fornecedores", Caminho: "/fornecedores/" + raiz,
-			Dados: "/api/v1/fornecedores/" + raiz + "/resumo", Titulo: nome + ": contratos com o Estado" + marca, Cabecalho: nome,
-			Descricao: "Contratos de " + nome + " com o Governo de Santa Catarina desde 2016: total, órgãos compradores e evolução por ano.",
-		}, err
+			Titulo: d.Nome + ": contratos com o Estado" + marca, Cabecalho: d.Nome,
+			Descricao: "Contratos de " + d.Nome + " com o Governo de Santa Catarina desde 2016: total, órgãos compradores e evolução por ano.",
+			Conteudo:  montarFornecedor(d), Rodape: d.Corte.Texto,
+		}, nil
 	}))
 	m.Get("/ramos/{slug}", registro(func(req *http.Request) (Pagina, error) {
 		slug := chi.URLParam(req, "slug")

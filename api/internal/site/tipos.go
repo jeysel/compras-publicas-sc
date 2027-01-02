@@ -483,9 +483,11 @@ type FornecedorResumo struct {
 	Orgaos           []OrgaoValor      `json:"orgaos" nullable:"false"`
 	Anos             []Ano             `json:"anos" nullable:"false"`
 	Recentes         []Contrato        `json:"recentes" nullable:"false"`
+	RecentesCortados bool              `json:"-"` // há mais contratos do que Recentes traz
 	BensNoAno        BensServicos      `json:"bens_e_servicos_no_ano"`
 	Pago             *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
 	PorAno           []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`
+	Maiores          []Contrato        `json:"maiores_contratos" nullable:"false" doc:"Os 5 maiores pelo valor que entrou na soma. Vazio quando a empresa não tem mais contratos na soma do que a lista recentes mostra"`
 }
 
 type ItemBusca struct {
