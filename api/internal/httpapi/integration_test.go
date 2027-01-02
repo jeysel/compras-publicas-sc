@@ -18,6 +18,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jeysel/compras-publicas-sc/api/internal/config"
 	"github.com/jeysel/compras-publicas-sc/api/internal/db"
@@ -36,6 +37,12 @@ func servidor(t *testing.T, preparo ...string) (http.Handler, *bytes.Buffer) {
 
 // servidorSobre deixa o teste pôr algo entre o roteador e o banco.
 func servidorSobre(t *testing.T, envolver func(sqlc.DBTX) sqlc.DBTX, preparo ...string) (http.Handler, *bytes.Buffer) {
+	t.Helper()
+	return servidorComMemoria(t, 0, envolver, preparo...)
+}
+
+// servidorComMemoria guarda os dados em memória por ttl, como em produção.
+func servidorComMemoria(t *testing.T, ttl time.Duration, envolver func(sqlc.DBTX) sqlc.DBTX, preparo ...string) (http.Handler, *bytes.Buffer) {
 	t.Helper()
 	cfg := config.Load()
 	dir := cfg.StaticDir
@@ -58,7 +65,7 @@ func servidorSobre(t *testing.T, envolver func(sqlc.DBTX) sqlc.DBTX, preparo ...
 	var log bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&log, nil))
 	if len(preparo) == 0 {
-		return NewRouter(envolver(pool), renderer, 0, logger), &log
+		return NewRouter(envolver(pool), renderer, ttl, logger), &log
 	}
 	tx, err := pool.Begin(ctx)
 	if err != nil {
@@ -73,7 +80,7 @@ where origem_valor is null`
 			t.Fatalf("preparo: %v\n%s", err, sql)
 		}
 	}
-	return NewRouter(envolver(tx), renderer, 0, logger), &log
+	return NewRouter(envolver(tx), renderer, ttl, logger), &log
 }
 
 func pedir(t *testing.T, h http.Handler, caminho string) *httptest.ResponseRecorder {

@@ -43,14 +43,21 @@ mesmo quando o órgão tinha menos.
 ## Design
 | Decisão | Alternativa considerada | Motivo |
 |---------|------------------------|--------|
-| Cache próprio só para anos e ramos | Cache para os três, ou nenhum | Em staging, só a API levava 65 ms no ano e 46 no ramo (p95). No órgão, 33 |
-| Cache separado, com 64 posições | O cache que já existe | Ele tem 64 posições, e 32 páginas expulsariam a inicial |
+| Guardar em memória o HTML pronto dos três tipos | Nenhum cache, ou guardar só os números | Ver "Por que o cache" |
+| Cache separado, com 256 posições | O cache que já existe | Ele tem 64 posições, e 222 páginas expulsariam a inicial. Com uns 30 KB cada, não chegam a 10 MB |
 | Versão da carga tirada dos arquivos das tabelas de `marts` | Só o prazo de 5 minutos | A carga troca os arquivos. O prazo continua valendo, para uma correção feita à mão |
 | Data de corte presa à mesma versão | A que já está em memória | Uma página nova sairia com a data de corte antiga |
 | Peças comuns em `partes.html` e `partes.go` | Repetir em cada página | As quatro páginas mostram os mesmos quadros, gráficos e listas |
 | `mart_corte` vazia responde 503 | 404 | O endereço existe; o que falta é dado |
 
-A chave do cache custa uma consulta ao catálogo do Postgres por pedido. Se ela falhar, a resposta é 503.
+A chave do cache custa uma consulta ao catálogo do Postgres por pedido. Se ela falhar, a resposta é 503. Erro e
+404 não ficam guardados, e a API não usa este cache.
+
+### Por que o cache
+Em staging, sem cache, só a API do ano levava 65 ms (p95) e a do ramo, 46. Com os números de ano e ramo em memória,
+o ano passou (7,6 ms), mas o ramo ficou em 69 e o órgão, sem cache, em 52. O pod tem um quarto de núcleo: a cada 100 ms,
+depois de gastar 25 ms de CPU, ele para até o período seguinte. Montar o HTML custa cerca de 1 ms, e um pedido em
+cada vinte caía nessa pausa. Com o HTML guardado, cada pedido gasta 0,08 ms.
 
 ### O que muda no texto
 - Entram o resumo, a nota do ano incompleto e os links nos anos.
@@ -64,7 +71,7 @@ A chave do cache custa uma consulta ao catálogo do Postgres por pedido. Se ela 
 ano. Nenhum campo muda nem sai.
 
 ### Componentes afetados
-- `api/internal/site/`: os campos novos, `daCarga` (cache) e `corteDaPagina`.
+- `api/internal/site/`: os campos novos, `PaginaGuardada` (cache) e `corteDaPagina`.
 - `api/internal/webpages/`: `orgao.go`, `ramo.go`, `ano.go`, `partes.go`, `porano.go` e `contratos.go`.
 - `api/webembed/templates/`: `orgao.html`, `ramo.html`, `ano.html` e `partes.html`.
 - `web/src/`: sai o código que montava as três páginas.

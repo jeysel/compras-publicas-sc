@@ -10,8 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jeysel/compras-publicas-sc/api/internal/config"
-	"github.com/jeysel/compras-publicas-sc/api/internal/db"
 	"github.com/jeysel/compras-publicas-sc/api/internal/site"
 	"github.com/jeysel/compras-publicas-sc/api/internal/sqlc"
 )
@@ -151,56 +149,44 @@ func TestIntegrationPaginasSemCorteNaoViram404(t *testing.T) {
 	}
 }
 
-// Anos e ramos ficam em memória até a carga seguinte, que troca as tabelas. A data de corte que já
+// As páginas prontas ficam em memória até a carga seguinte, que troca as tabelas. A data de corte que já
 // estava guardada para as outras páginas não pode entrar na página nova.
 func TestIntegrationPaginasGuardadasAteACarga(t *testing.T) {
-	ctx := context.Background()
-	pool, err := db.NewPool(ctx, config.Load())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer pool.Close()
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = tx.Rollback(ctx) }()
-	executar := func(comandos ...string) {
-		for _, sql := range comandos {
-			if _, err := tx.Exec(ctx, sql); err != nil {
-				t.Fatalf("%s: %v", sql, err)
-			}
-		}
-	}
-	executar(paginasX(1)...)
+	var banco sqlc.DBTX
 	nenhuma, feitas := 0, 0
-	st := site.NewStore(falhaNa{tx, &nenhuma, &feitas}, time.Minute, nil)
-	if _, err := st.Corte(ctx); err != nil {
-		t.Fatal(err)
-	}
-	ler := func() (datas [2]string, consultas int) {
+	h, _ := servidorComMemoria(t, time.Minute, func(b sqlc.DBTX) sqlc.DBTX {
+		banco = b
+		return falhaNa{b, &nenhuma, &feitas}
+	}, paginasX(11)...)
+	pedir(t, h, "/contratos") // guarda a data de corte do rodapé
+	antes := map[string]string{}
+	for _, p := range paginas072 {
+		rec := pedir(t, h, p)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s = %d", p, rec.Code)
+		}
+		antes[p] = rec.Body.String()
 		feitas = 0
-		ramo, err := st.RamoPagina(ctx, "ramo-x")
-		if err != nil {
-			t.Fatal(err)
+		if de := pedir(t, h, p); de.Body.String() != antes[p] || feitas != 1 {
+			t.Errorf("%s de novo: %d consultas, quero só a da versão da carga", p, feitas)
 		}
-		ano, err := st.AnoResumo(ctx, ramo.Corte.Ano)
-		if err != nil {
-			t.Fatal(err)
+		if rec := pedir(t, h, p+"1"); rec.Code != http.StatusNotFound {
+			t.Errorf("%s1 = %d, quero 404", p, rec.Code)
 		}
-		return [2]string{ramo.Corte.Data, ano.Corte.Data}, feitas
 	}
-	antes, _ := ler()
-	if de, n := ler(); de != antes || n != 2 {
-		t.Errorf("segunda leitura = %v com %d consultas, quero %v com 2, as da versão da carga", de, n, antes)
-	}
-	executar(
+	for _, sql := range []string{
 		`create table marts.corte_novo as select * from marts.mart_corte`,
-		`update marts.corte_novo set dt_corte = dt_corte - 1`,
+		`update marts.corte_novo set dt_carga_sigef = '2001-02-03'`,
 		`drop table marts.mart_corte cascade`,
 		`alter table marts.corte_novo rename to mart_corte`,
-	)
-	if depois, _ := ler(); depois[0] == antes[0] || depois[0] != depois[1] {
-		t.Errorf("depois da carga = %v, antes era %v: a página ficou com os dados velhos", depois, antes)
+	} {
+		if _, err := banco.Exec(context.Background(), sql); err != nil {
+			t.Fatalf("%s: %v", sql, err)
+		}
+	}
+	for _, p := range paginas072 {
+		if s := pedir(t, h, p).Body.String(); strings.Contains(antes[p], "03/02/2001") || !strings.Contains(s, "03/02/2001") {
+			t.Errorf("%s depois da carga ficou com os dados velhos", p)
+		}
 	}
 }

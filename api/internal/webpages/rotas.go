@@ -102,6 +102,7 @@ type Fonte interface {
 	FornecedorResumo(ctx context.Context, raiz string) (site.FornecedorResumo, error)
 	RamoPagina(ctx context.Context, slug string) (site.RamoPagina, error)
 	AnoResumo(ctx context.Context, ano int) (site.AnoResumo, error)
+	PaginaGuardada(ctx context.Context, chave string, montar func(context.Context) ([]byte, error)) ([]byte, error)
 	NomeContrato(ctx context.Context, slugOrgao, slugContrato string) (numero, orgao string, err error)
 	Sitemap(ctx context.Context) ([]string, error)
 }
@@ -122,30 +123,51 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 			Mensagem: "Este endereço não existe ou mudou. Procure o contrato, a empresa ou o órgão pela busca.",
 		})
 	}
+	falhou := func(w http.ResponseWriter, req *http.Request, err error) {
+		if site.NaoExiste(err) {
+			naoAchou(w, req)
+			return
+		}
+		w.Header().Set("Retry-After", "60")
+		r.escrever(w, http.StatusServiceUnavailable, Pagina{
+			Modelo: "erro", Titulo: "Dados indisponíveis" + marca, Noindex: true,
+			Descricao: "Os dados não responderam agora.", Cabecalho: "Os dados não responderam",
+			Mensagem: "Tente de novo em um minuto.",
+		}, "")
+	}
 	// registro mostra a página de um item, ou 404 quando ele não existe.
 	registro := func(ler func(*http.Request) (Pagina, error)) http.HandlerFunc {
 		return func(w http.ResponseWriter, req *http.Request) {
 			p, err := ler(req)
-			switch {
-			case err == nil:
-				mostrar(w, req, http.StatusOK, p)
-			case site.NaoExiste(err):
-				naoAchou(w, req)
-			default:
-				w.Header().Set("Retry-After", "60")
-				r.escrever(w, http.StatusServiceUnavailable, Pagina{
-					Modelo: "erro", Titulo: "Dados indisponíveis" + marca, Noindex: true,
-					Descricao: "Os dados não responderam agora.", Cabecalho: "Os dados não responderam",
-					Mensagem: "Tente de novo em um minuto.",
-				}, "")
+			if err != nil {
+				falhou(w, req, err)
+				return
 			}
+			mostrar(w, req, http.StatusOK, p)
+		}
+	}
+	// guardada é o registro cujo HTML fica em memória até a carga seguinte. Erro e 404 não ficam.
+	guardada := func(tipo, param string, ler func(*http.Request) (Pagina, error)) http.HandlerFunc {
+		return func(w http.ResponseWriter, req *http.Request) {
+			html, err := f.PaginaGuardada(req.Context(), tipo+"/"+chi.URLParam(req, param), func(ctx context.Context) ([]byte, error) {
+				p, err := ler(req.WithContext(ctx))
+				if err != nil {
+					return nil, err
+				}
+				return r.montar(p, p.Rodape)
+			})
+			if err != nil {
+				falhou(w, req, err)
+				return
+			}
+			enviar(w, http.StatusOK, html)
 		}
 	}
 
 	for _, p := range Fixas {
 		m.Get(p.Caminho, func(w http.ResponseWriter, req *http.Request) { mostrar(w, req, http.StatusOK, p) })
 	}
-	m.Get("/orgaos/{slug}", registro(func(req *http.Request) (Pagina, error) {
+	m.Get("/orgaos/{slug}", guardada("orgao", "slug", func(req *http.Request) (Pagina, error) {
 		slug := chi.URLParam(req, "slug")
 		d, err := f.OrgaoResumo(req.Context(), slug)
 		if err != nil {
@@ -171,7 +193,7 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 			Conteudo:  montarFornecedor(d), Rodape: d.Corte.Texto,
 		}, nil
 	}))
-	m.Get("/ramos/{slug}", registro(func(req *http.Request) (Pagina, error) {
+	m.Get("/ramos/{slug}", guardada("ramo", "slug", func(req *http.Request) (Pagina, error) {
 		slug := chi.URLParam(req, "slug")
 		d, err := f.RamoPagina(req.Context(), slug)
 		if err != nil {
@@ -195,7 +217,7 @@ func (r *Renderer) Registrar(m chi.Router, f Fonte) {
 		}, err
 	}))
 
-	m.Get("/anos/{ano:[0-9]{4}}", registro(func(req *http.Request) (Pagina, error) {
+	m.Get("/anos/{ano:[0-9]{4}}", guardada("ano", "ano", func(req *http.Request) (Pagina, error) {
 		ano := chi.URLParam(req, "ano")
 		n, _ := strconv.Atoi(ano)
 		d, err := f.AnoResumo(req.Context(), n)
