@@ -2,8 +2,8 @@ package main
 
 import (
 	"context"
-	"errors"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -13,6 +13,7 @@ import (
 	"github.com/jeysel/compras-publicas-sc/api/internal/config"
 	"github.com/jeysel/compras-publicas-sc/api/internal/db"
 	"github.com/jeysel/compras-publicas-sc/api/internal/httpapi"
+	"github.com/jeysel/compras-publicas-sc/api/internal/site"
 	"github.com/jeysel/compras-publicas-sc/api/internal/webpages"
 )
 
@@ -43,22 +44,42 @@ func main() {
 		IdleTimeout:       60 * time.Second,
 	}
 
-	go func() {
-		logger.Info("servidor Go iniciado", "addr", srv.Addr)
-		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			logger.Error("erro fatal no servidor HTTP", "erro", err)
-			os.Exit(1)
-		}
-	}()
+	ln, err := net.Listen("tcp", srv.Addr)
+	if err != nil {
+		logger.Error("erro fatal no servidor HTTP", "erro", err)
+		os.Exit(1)
+	}
+	parar, cancelar := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer cancelar()
+	if err := servir(parar, srv, ln, logger); err != nil {
+		logger.Error("erro fatal no servidor HTTP", "erro", err)
+		os.Exit(1)
+	}
+}
 
-	stop := make(chan os.Signal, 1)
-	signal.Notify(stop, syscall.SIGINT, syscall.SIGTERM)
-	<-stop
+// prazoEncerramento cobre o pedido mais longo, o CSV, com folga. O
+// terminationGracePeriodSeconds do deployment.yaml precisa cobrir a pausa do
+// preStop mais este prazo; main_test.go confere.
+const prazoEncerramento = site.PrazoCSV + 5*time.Second
+
+// servir atende até parar ser cancelado. Depois não aceita conexões novas e
+// termina os pedidos em andamento; sem nenhum, encerra na hora.
+func servir(parar context.Context, srv *http.Server, ln net.Listener, logger *slog.Logger) error {
+	falha := make(chan error, 1)
+	go func() { falha <- srv.Serve(ln) }()
+	logger.Info("servidor Go iniciado", "addr", srv.Addr)
+
+	select {
+	case err := <-falha:
+		return err
+	case <-parar.Done():
+	}
 
 	logger.Info("encerrando servidor HTTP (graceful shutdown)")
-	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), prazoEncerramento)
 	defer cancel()
-	if err := srv.Shutdown(shutdownCtx); err != nil {
+	if err := srv.Shutdown(ctx); err != nil {
 		logger.Error("erro no graceful shutdown", "erro", err)
 	}
+	return nil
 }

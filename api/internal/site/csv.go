@@ -17,7 +17,7 @@ import (
 const (
 	linhasDoCSV    = 50000
 	csvSimultaneos = 3
-	prazoCSV       = 90 * time.Second
+	PrazoCSV       = 90 * time.Second
 	descargaCada   = 500
 )
 
@@ -84,7 +84,7 @@ func respostaCSV(id, caminho, resumo string) huma.Operation {
 // arquivo cortado, e escreve linha a linha, sem juntar nada em memória.
 func (s *Store) transmitir(nome string, abrir func(context.Context) (pgx.Rows, error), cabecalho []string, ler func(pgx.Rows, *escritorCSV) error) *huma.StreamResponse {
 	return &huma.StreamResponse{Body: func(hc huma.Context) {
-		ctx, cancel := context.WithTimeout(hc.Context(), prazoCSV)
+		ctx, cancel := context.WithTimeout(hc.Context(), PrazoCSV)
 		defer cancel()
 		falhar := func(status int, msg string) {
 			hc.SetHeader("Content-Type", "application/problem+json")
@@ -113,7 +113,7 @@ func (s *Store) transmitir(nome string, abrir func(context.Context) (pgx.Rows, e
 		if w, ok := saida.(http.ResponseWriter); ok {
 			// Sem prazo de escrita, quem para de ler seguraria a conexão do banco.
 			rc := http.NewResponseController(w)
-			_ = rc.SetWriteDeadline(time.Now().Add(prazoCSV))
+			_ = rc.SetWriteDeadline(time.Now().Add(PrazoCSV))
 			defer func() { _ = rc.SetWriteDeadline(time.Time{}) }()
 		}
 		e := &escritorCSV{w: bufio.NewWriterSize(saida, 32<<10)}
