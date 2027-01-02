@@ -29,6 +29,10 @@ func lerCasos(t *testing.T) (c struct {
 	RaizCNPJ                                                  [][]any `json:"raiz_cnpj"`
 	SemPrazo                                                  [][]any `json:"sem_prazo"`
 	ComPeriodo                                                [][]any `json:"com_periodo"`
+	ReaisPorExtenso                                           [][]any `json:"reais_por_extenso"`
+	Porcento                                                  [][]any
+	AnoDoCorte                                                [][]any `json:"ano_do_corte"`
+	TituloAnual                                               [][]any `json:"titulo_anual"`
 	Cortes                                                    map[string]site.Corte
 	PorAno                                                    []casoPorAno `json:"por_ano"`
 }) {
@@ -67,15 +71,16 @@ func TestFormatoIgualAoDoNavegador(t *testing.T) {
 			casos [][]any
 			f     func(any) string
 		}{
-			"numero":       {c.Numero, func(v any) string { return numero(int64(v.(float64))) }},
-			"contar":       {c.Contar, func(v any) string { return contar(int64(v.(float64)), "contrato", "contratos") }},
-			"reais":        {c.Reais, func(v any) string { return reais(v.(float64)) }},
-			"reais_exatos": {c.ReaisExatos, func(v any) string { return reaisExatos(v.(float64)) }},
-			"dinheiro":     {c.Dinheiro, func(v any) string { return dinheiro(opcional(v)) }},
-			"data":         {c.Data, func(v any) string { return data(v.(string)) }},
-			"dia_mes":      {c.DiaMes, func(v any) string { return diaMes(v.(string)) }},
-			"raiz_cnpj":    {c.RaizCNPJ, func(v any) string { return raizCNPJ(v.(string)) }},
-			"sem_prazo":    {c.SemPrazo, func(v any) string { return semPrazo(int64(v.(float64))) }},
+			"numero":            {c.Numero, func(v any) string { return numero(int64(v.(float64))) }},
+			"contar":            {c.Contar, func(v any) string { return contar(int64(v.(float64)), "contrato", "contratos") }},
+			"reais":             {c.Reais, func(v any) string { return reais(v.(float64)) }},
+			"reais_exatos":      {c.ReaisExatos, func(v any) string { return reaisExatos(v.(float64)) }},
+			"reais_por_extenso": {c.ReaisPorExtenso, func(v any) string { return reaisPorExtenso(v.(float64)) }},
+			"dinheiro":          {c.Dinheiro, func(v any) string { return dinheiro(opcional(v)) }},
+			"data":              {c.Data, func(v any) string { return data(v.(string)) }},
+			"dia_mes":           {c.DiaMes, func(v any) string { return diaMes(v.(string)) }},
+			"raiz_cnpj":         {c.RaizCNPJ, func(v any) string { return raizCNPJ(v.(string)) }},
+			"sem_prazo":         {c.SemPrazo, func(v any) string { return semPrazo(int64(v.(float64))) }},
 		} {
 			if len(g.casos) == 0 {
 				t.Errorf("%s sem casos", nome)
@@ -98,7 +103,28 @@ func TestFormatoIgualAoDoNavegador(t *testing.T) {
 	}
 }
 
-func TestPorAnoIgualAoDoNavegador(t *testing.T) {
+func TestFrasesIguaisAsDoNavegador(t *testing.T) {
+	c := lerCasos(t)
+	for _, k := range c.Porcento {
+		igual(t, k, porcento(k[0].(float64), k[1].(float64)), k[2].(string))
+	}
+	for _, k := range c.AnoDoCorte {
+		corte, ano := c.Cortes[k[0].(string)], int(k[1].(float64))
+		igual(t, k, periodoPorExtenso(corte, ano), k[2].(string))
+		igual(t, k, nomeDoAno(ano, corte), k[3].(string))
+		igual(t, k, avisoSistemaFaltando(corte, ano), k[4].(string))
+	}
+	for _, k := range c.TituloAnual {
+		var anos []site.Ano
+		for _, a := range k[0].([]any) {
+			l := a.([]any)
+			anos = append(anos, site.Ano{Ano: int(l[0].(float64)), Bens: l[1].(float64), Obras: l[2].(float64), Incompleto: l[3].(bool)})
+		}
+		igual(t, k, tituloAnual(anos), k[1].(string))
+	}
+}
+
+func TestTabelaPorAno(t *testing.T) {
 	c := lerCasos(t)
 	for _, k := range c.PorAno {
 		var anos []site.AssinadoPagoAno

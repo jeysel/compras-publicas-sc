@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -94,13 +95,18 @@ func (s *Store) AnoExiste(ctx context.Context, ano int) error {
 	return s.pool.QueryRow(ctx, `select ano from marts.mart_ano where ano = $1 and tipo_instrumento <> 'ata' limit 1`, ano).Scan(&n)
 }
 
-// AnoResumo compara contratado e pago dos mesmos contratos, os assinados no ano.
-func (s *Store) AnoResumo(ctx context.Context, ano int) (r AnoResumo, err error) {
+// AnoResumo compara contratado e pago dos mesmos contratos, os assinados no ano. Alimenta a API e a
+// página do ano (spec 072), com a mesma regra de erro de FornecedorResumo.
+func (s *Store) AnoResumo(ctx context.Context, ano int) (AnoResumo, error) {
+	return daCarga(ctx, s, "ano-"+strconv.Itoa(ano), func(ctx context.Context) (AnoResumo, error) { return s.lerAnoResumo(ctx, ano) })
+}
+
+func (s *Store) lerAnoResumo(ctx context.Context, ano int) (r AnoResumo, err error) {
 	if err = s.AnoExiste(ctx, ano); err != nil {
 		return r, err
 	}
 	r.Ano = ano
-	if r.Corte, err = s.Corte(ctx); err != nil {
+	if r.Corte, err = s.corteDaPagina(ctx); err != nil {
 		return r, err
 	}
 	if r.Anos, err = s.listaDeAnos(ctx); err != nil {
@@ -133,8 +139,44 @@ order by grouping(a.tipo_instrumento = 'obra'), a.tipo_instrumento = 'obra'`, an
 	if r.Comparacao, err = s.comparacao(ctx, ano); err != nil {
 		return r, err
 	}
-	r.Distribuicao, err = s.distribuicaoDoAno(ctx, ano)
-	return r, err
+	if r.Distribuicao, err = s.distribuicaoDoAno(ctx, ano); err != nil {
+		return r, err
+	}
+	return r, s.principaisDoAno(ctx, &r)
+}
+
+// principaisDoAno lê os de maior valor nas tabelas por ano, as mesmas das listas (spec 072).
+func (s *Store) principaisDoAno(ctx context.Context, r *AnoResumo) error {
+	fim := fmt.Sprintf(" where a.ano = $1 and a.qt_contratos > 0 order by a.vl_original desc nulls last, 2 limit %d", principais)
+	rows, err := s.pool.Query(ctx, `select o.nm_orgao_lista, o.slug_orgao, a.qt_contratos, coalesce(a.vl_original, 0)::float8
+from marts.mart_orgao_ano as a
+inner join marts.mart_orgao as o on o.cod_unidade_gestora = a.cod_unidade_gestora`+fim, r.Ano)
+	if err != nil {
+		return err
+	}
+	if r.Orgaos, err = pgx.CollectRows(rows, pgx.RowToStructByPos[OrgaoValor]); err != nil {
+		return err
+	}
+	rows, err = s.pool.Query(ctx, `select f.nm_fornecedor, coalesce(f.raiz_cnpj, ''), a.qt_contratos, coalesce(a.vl_original, 0)::float8
+from marts.mart_fornecedor_ano as a
+inner join marts.mart_fornecedor as f on f.cod_fornecedor = a.cod_fornecedor`+fim, r.Ano)
+	if err != nil {
+		return err
+	}
+	if r.Fornecedores, err = pgx.CollectRows(rows, pgx.RowToStructByPos[FornecedorValor]); err != nil {
+		return err
+	}
+	for i := range r.Fornecedores {
+		r.Fornecedores[i].Nome = NomeEmpresa(r.Fornecedores[i].Nome)
+	}
+	rows, err = s.pool.Query(ctx, `select r.ramo, r.slug_ramo, a.qt_contratos, coalesce(a.vl_original, 0)::float8
+from marts.mart_ramo_ano as a
+inner join marts.mart_ramo as r on r.slug_ramo = a.slug_ramo`+fim, r.Ano)
+	if err != nil {
+		return err
+	}
+	r.Ramos, err = pgx.CollectRows(rows, pgx.RowToStructByPos[RamoValor])
+	return err
 }
 
 // parcelasDoContrato lê a parcela estimada por ano do contrato (spec 065).

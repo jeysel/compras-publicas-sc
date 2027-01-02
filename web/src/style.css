@@ -73,8 +73,8 @@ main:focus { outline: none; }
 
 /* Páginas que montam os dados no navegador: o rodapé já nasce fora da tela, com a barra de rolagem visível.
  * Sem isso, a chegada dos dados empurra o rodapé e faz a barra aparecer, e a página inteira anda. */
-body:is([data-pagina="inicio"], [data-pagina="orgaos"], [data-pagina="orgao"], [data-pagina="fornecedores"],
-  [data-pagina="ramos"], [data-pagina="ramo"], [data-pagina="contratos"], [data-pagina="contrato"], [data-pagina="ano"]) main { min-height: 100vh; }
+body:is([data-pagina="inicio"], [data-pagina="orgaos"], [data-pagina="fornecedores"], [data-pagina="ramos"],
+  [data-pagina="contratos"], [data-pagina="contrato"]) main { min-height: 100vh; }
 
 /* Guarda as linhas do texto que chega com os dados: o molde, invisível, ocupa o mesmo lugar em qualquer largura. */
 .reserva { display: grid; grid-template-columns: minmax(0, 1fr); }

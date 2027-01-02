@@ -154,8 +154,9 @@ where %s and c.%s = $2 and c.ano_assinatura = $1 - 1
 	return p, mediana, err
 }
 
+// OrgaoResumo alimenta a API e a página do órgão (spec 072), com a mesma regra de erro de FornecedorResumo.
 func (s *Store) OrgaoResumo(ctx context.Context, slug string) (OrgaoResumo, error) {
-	corte, err := s.Corte(ctx)
+	corte, err := s.corteDaPagina(ctx)
 	if err != nil {
 		return OrgaoResumo{}, err
 	}
@@ -200,7 +201,10 @@ from marts.mart_orgao as o where slug_orgao = $1`, slug).
 	if out.Formas, err = s.formasDoOrgao(ctx, cod); err != nil {
 		return out, err
 	}
-	out.Recentes, err = s.contratos(ctx, semTeste+doOrgao, ordens["recentes"], 10, 0, cod)
+	if out.Ramos, err = s.principaisRamos(ctx, doOrgao, cod); err != nil {
+		return out, err
+	}
+	out.Recentes, out.RecentesCortados, err = s.contratosRecentes(ctx, doOrgao, cod)
 	return out, err
 }
 
@@ -293,11 +297,49 @@ from t`, fonte, ano, ano), args...).Scan(&out.Empresas, &out.Dez, &out.Total)
 }
 
 const (
-	// ContratosRecentes é quantos contratos a seção "Contratos recentes" da empresa mostra.
+	// ContratosRecentes é quantos contratos a seção "Contratos recentes" mostra. Na empresa,
 	// "Maiores contratos" só aparece acima desse número: até ele, a lista seria a mesma.
 	ContratosRecentes = 10
 	maioresContratos  = 5
+	// principais é quantos nomes o resumo de uma página cita (spec 072).
+	principais = 3
 )
+
+// corteDaPagina não devolve pgx.ErrNoRows: a base sem corte é falha, e não página inexistente.
+func (s *Store) corteDaPagina(ctx context.Context) (Corte, error) {
+	c, err := s.Corte(ctx)
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = errors.New("marts.mart_corte está vazia")
+	}
+	return c, err
+}
+
+// contratosRecentes lê um a mais do que mostra, só para a legenda saber se a lista está completa.
+func (s *Store) contratosRecentes(ctx context.Context, onde, chave string) (itens []Contrato, cortados bool, err error) {
+	itens, err = s.contratos(ctx, semTeste+onde, ordens["recentes"], ContratosRecentes+1, 0, chave)
+	if len(itens) > ContratosRecentes {
+		itens, cortados = itens[:ContratosRecentes], true
+	}
+	return itens, cortados, err
+}
+
+// principaisRamos são os de maior valor nos contratos que entram na soma (spec 072).
+func (s *Store) principaisRamos(ctx context.Context, onde string, arg any) ([]RamoValor, error) {
+	rows, err := s.pool.Query(ctx, fmt.Sprintf(`select r.ramo, r.slug_ramo, t.qt, coalesce(t.vl, 0)::float8
+from (
+    select c.slug_ramo, count(*) as qt, sum(c.vl_conta) as vl
+    from marts.mart_contrato as c
+    where %s and %s
+    group by c.slug_ramo
+) as t
+inner join marts.mart_ramo as r on r.slug_ramo = t.slug_ramo
+order by t.vl desc nulls last, r.slug_ramo
+limit %d`, naSoma, onde, principais), arg)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, pgx.RowToStructByPos[RamoValor])
+}
 
 // FornecedorResumo alimenta a API e a página da empresa. Só devolve pgx.ErrNoRows quando a
 // empresa não existe; qualquer outra falta é erro, para a página nunca sair pela metade.
@@ -305,10 +347,7 @@ func (s *Store) FornecedorResumo(ctx context.Context, raiz string) (FornecedorRe
 	if !raizValida.MatchString(raiz) {
 		return FornecedorResumo{}, pgx.ErrNoRows
 	}
-	corte, err := s.Corte(ctx)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return FornecedorResumo{}, errors.New("marts.mart_corte está vazia")
-	}
+	corte, err := s.corteDaPagina(ctx)
 	if err != nil {
 		return FornecedorResumo{}, err
 	}
@@ -360,11 +399,10 @@ limit 10`, raiz)
 			return out, err
 		}
 	}
-	// Um a mais do que a lista mostra, só para a legenda saber se ela está completa.
-	out.Recentes, err = s.contratos(ctx, semTeste+dele, ordens["recentes"], ContratosRecentes+1, 0, raiz)
-	if len(out.Recentes) > ContratosRecentes {
-		out.Recentes, out.RecentesCortados = out.Recentes[:ContratosRecentes], true
+	if out.Ramos, err = s.principaisRamos(ctx, dele, raiz); err != nil {
+		return out, err
 	}
+	out.Recentes, out.RecentesCortados, err = s.contratosRecentes(ctx, dele, raiz)
 	return out, err
 }
 

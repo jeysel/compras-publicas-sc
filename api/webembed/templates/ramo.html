@@ -1,9 +1,35 @@
 {{ define "conteudo" }}
+{{- with .Conteudo }}
 <header class="abertura">
   <p class="nota"><a href="/ramos">Ramos</a></p>
-  <h1>{{ .Cabecalho }}</h1>
+  <h1>{{ $.Cabecalho }}</h1>
+  <p class="chamada" id="resumo">{{ .Resumo }}{{ template "principais" .Principais }}{{ with .Incompleto }} {{ . }}{{ end }}</p>
   <p class="chamada" id="apoio">O ramo vem da classificação oficial do Estado, completada pelo texto do contrato.</p>
 </header>
-<div id="estado"></div>
-<div id="corpo"></div>
+<div id="corpo">
+  {{- template "numeros" .Numeros }}
+  <p style="margin-top:16px"><a href="{{ .TodosHref }}">Ver todos os contratos deste ramo</a></p>
+  {{- with .Grafico }}{{ template "grafico-anual" . }}{{ end }}
+  {{- with .Formas }}{{ template "formas" . }}{{ end }}
+  {{- with .Orgaos }}
+  <section class="bloco-pagina" id="orgaos">
+    <h2>Maiores órgãos desde 2016</h2>
+    {{- template "orgaos" . }}
+  </section>
+  {{- end }}
+  {{- with .Empresas }}
+  <section class="bloco-pagina" id="empresas">
+    <h2>Maiores empresas desde 2016</h2>
+    {{- template "empresas" . }}
+  </section>
+  {{- end }}
+  {{- with .Maiores }}
+  <section class="bloco-pagina" id="maiores">
+    <h2>Maiores contratos de {{ $.Conteudo.Ano }}</h2>
+    {{- template "contratos" . }}
+    <p><a href="{{ $.Conteudo.TodosDoAnoURL }}">Ver todos os contratos deste ramo em {{ $.Conteudo.Ano }}</a></p>
+  </section>
+  {{- end }}
+</div>
+{{- end }}
 {{ end }}

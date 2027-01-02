@@ -168,3 +168,34 @@ func enumerar(itens []string) string {
 	ultimo := len(itens) - 1
 	return strings.Join(itens[:ultimo], ", ") + " e " + itens[ultimo]
 }
+
+// reaisPorExtenso escreve R$ 5 bilhões, R$ 1,6 bilhão, R$ 422,2 milhões.
+func reaisPorExtenso(n float64) string {
+	v := math.Abs(n)
+	escrever := func(x float64, um, varios string) string {
+		r := math.Floor(x*10+0.5) / 10
+		if r >= 2 {
+			um = varios
+		}
+		return cifrao(n) + arredondar(r, 1, false) + nbsp + um
+	}
+	switch {
+	case v >= 999_950_000:
+		return escrever(v/1e9, "bilhão", "bilhões")
+	case v >= 999_950:
+		return escrever(v/1e6, "milhão", "milhões")
+	}
+	return reais(n)
+}
+
+// porcento só mostra a casa decimal abaixo de 10%.
+func porcento(parte, todo float64) string {
+	if todo == 0 {
+		return "0%"
+	}
+	p := parte / todo * 100
+	if p != 0 && math.Abs(p) < 10 {
+		return arredondar(p, 1, false) + "%"
+	}
+	return arredondar(p, 0, false) + "%"
+}

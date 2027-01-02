@@ -713,6 +713,12 @@ export interface components {
             obras_fora_da_base: boolean;
             /** @description Vazio enquanto não houver pagamentos carregados para o ano */
             pago_ate?: string;
+            /** @description As 3 empresas de maior valor no ano. Pessoas físicas não aparecem */
+            principais_fornecedores: components["schemas"]["FornecedorValor"][];
+            /** @description Os 3 de maior valor no ano */
+            principais_orgaos: components["schemas"]["OrgaoValor"][];
+            /** @description Os 3 de maior valor no ano */
+            principais_ramos: components["schemas"]["RamoValor"][];
         };
         AnosDisponiveis: {
             /**
@@ -1323,6 +1329,8 @@ export interface components {
             /** @description Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados */
             pago?: components["schemas"]["Pago"];
             primeiro_contrato: string;
+            /** @description Os 3 de maior valor desde 2016 */
+            principais_ramos: components["schemas"]["RamoValor"][];
             /** Format: int64 */
             qt_orgaos: number;
             raiz_cnpj: string;
@@ -1616,6 +1624,8 @@ export interface components {
             /** @description Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados */
             pago?: components["schemas"]["Pago"];
             primeiro_contrato: string;
+            /** @description Os 3 de maior valor desde 2016 */
+            principais_ramos: components["schemas"]["RamoValor"][];
             recentes: components["schemas"]["Contrato"][];
             sigla: string;
             slug: string;
@@ -1743,6 +1753,14 @@ export interface components {
             fornecedores: components["schemas"]["FornecedorValor"][];
             maior_contrato?: components["schemas"]["Contrato"];
             nome: string;
+        };
+        RamoValor: {
+            /** Format: int64 */
+            contratos: number;
+            nome: string;
+            slug: string;
+            /** Format: double */
+            valor: number;
         };
         RegistroDoContrato: {
             assinatura: string;

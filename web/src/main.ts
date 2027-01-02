@@ -8,11 +8,8 @@ const paginas: Record<string, () => Promise<unknown>> = {
   orgaos: () => import("./paginas/listas.ts").then((m) => m.orgaos()),
   fornecedores: () => import("./paginas/listas.ts").then((m) => m.fornecedores()),
   ramos: () => import("./paginas/ramos.ts").then((m) => m.listaRamos()),
-  orgao: () => import("./paginas/detalhes.ts").then((m) => m.orgao()),
-  ramo: () => import("./paginas/ramos.ts").then((m) => m.detalheRamo()),
   contrato: () => import("./paginas/detalhes.ts").then((m) => m.contrato()),
   contratos: () => import("./paginas/contratos.ts").then((m) => m.iniciar()),
-  ano: () => import("./paginas/ano.ts").then((m) => m.iniciar()),
   metodologia: () => import("./paginas/metodologia.ts").then((m) => m.iniciar()),
 };
 

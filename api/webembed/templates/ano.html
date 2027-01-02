@@ -1,10 +1,55 @@
 {{ define "conteudo" }}
+{{- with .Conteudo }}
 <header class="abertura">
   <p class="nota"><a href="/contratos">Contratos</a></p>
-  <h1>{{ .Cabecalho }}</h1>
-  <nav id="outros-anos" class="outros-anos" aria-label="Outros anos"></nav>
-  <p class="chamada" id="apoio">Quanto foi contratado e quanto já foi pago nos mesmos contratos.</p>
+  <h1>{{ $.Cabecalho }}</h1>
+  <nav id="outros-anos" class="outros-anos" aria-label="Outros anos">{{ range .Outros }}{{ if .Atual }}<strong aria-current="page">{{ .Ano }}</strong>{{ else }}<a href="/anos/{{ .Ano }}">{{ .Ano }}</a>{{ end }}{{ end }}</nav>
+  <p class="chamada" id="resumo">{{ .Resumo }}{{ template "principais" .Principais }}</p>
+  <p class="chamada" id="apoio">{{ .Apoio }}</p>
 </header>
-<div id="estado"></div>
-<div id="corpo"></div>
+<div id="corpo">
+  {{- with .FaltaSistema }}
+  <p class="observacao">{{ . }}</p>
+  {{- end }}
+  {{- template "numeros" .Numeros }}
+  <p class="observacao" style="margin-top:20px">O contratado é o valor na assinatura. Aditivos e prorrogações feitos depois também são pagos, e por isso o pago pode passar do contratado.</p>
+  {{- if .TemPago }}
+  <p class="observacao">Contratos recentes ainda têm pagamentos por vir. Por isso, a parte já paga de um ano não serve para comparar com a de outro.</p>
+  {{- end }}
+  {{- with .AvisoObras }}
+  <p class="observacao">{{ . }}</p>
+  {{- end }}
+  <section class="bloco-pagina" id="grupos" style="padding-top:24px">
+    {{- template "quadro" .Grupos }}
+    <p><a href="/contratos?ano={{ .Ano }}">Ver os contratos assinados em {{ .Ano }}</a></p>
+    {{- if .TemPago }}
+    <p class="nota"><a href="/metodologia#pago">De onde vem o pago</a></p>
+    {{- end }}
+  </section>
+  {{- with .Comparacao }}
+  <section class="bloco-pagina" id="comparacao">
+    <h2>{{ .Titulo }}</h2>
+    <p class="nota">Um contrato assinado por 5 anos tem valor para 5 anos. O equivalente a 12 meses permite comparar contratos de prazos diferentes. É uma conta do site, não um dado oficial nem o gasto de um ano. <a href="/metodologia#equivalente">Como calculamos</a></p>
+    {{- template "quadro" .Quadro }}
+    {{- with .SemPrazo }}
+    <p class="nota">{{ . }}</p>
+    {{- end }}
+  </section>
+  {{- end }}
+  {{- with .Distribuicao }}
+  <section class="bloco-pagina" id="distribuicao">
+    <h2>Para quais anos vale o que foi assinado em {{ $.Conteudo.Ano }}</h2>
+    {{- with .Abertura }}
+    <p>{{ . }}</p>
+    {{- end }}
+    {{- with .Quadro }}{{ template "quadro" . }}{{ end }}
+    {{- with .Fora }}
+    <p class="nota">{{ . }}</p>
+    {{- end }}
+    <p class="nota">Estimativa pelo prazo na assinatura. Não desconta contratos encerrados antes do prazo nem inclui prorrogações. Não é previsão de gasto. Obras ficam fora. <a href="/metodologia#parcelas">Como calculamos</a></p>
+  </section>
+  {{- end }}
+  {{- with .Formas }}{{ template "formas" . }}{{ end }}
+</div>
+{{- end }}
 {{ end }}

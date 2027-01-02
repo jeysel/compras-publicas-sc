@@ -11,8 +11,8 @@ import (
 	"github.com/jeysel/compras-publicas-sc/api/internal/site"
 )
 
-// Frases da página da empresa. As de mesmo nome em web/src/frases.ts e web/src/partes/por-ano.ts
-// continuam nas páginas montadas no navegador, e testdata/formato.json confere as duas (spec 070).
+// Frases das páginas que saem prontas do servidor. As de mesmo nome em web/src/frases.ts continuam
+// nas páginas montadas no navegador, e testdata/formato.json confere as duas (specs 070 e 072).
 
 const (
 	contaDoSite  = "É uma conta do site, não um dado oficial nem o gasto de um ano."
@@ -86,10 +86,15 @@ func periodoDoAno(c site.Corte, ano int) string {
 		}
 		return fmt.Sprintf("ainda sem dados de %d", ano)
 	}
+	return juntarSistemas(c, ano, "bens e serviços", "obras")
+}
+
+// juntarSistemas dá a data de cada sistema; bens e obras são o nome de quem tem dados do ano.
+func juntarSistemas(c site.Corte, ano int, bens, obras string) string {
 	var com, partes []string
-	for _, s := range []struct{ nome, iso string }{{"bens e serviços", c.Sigef}, {"obras", c.Sicop}} {
+	for _, s := range []struct{ rotulo, nome, iso string }{{bens, "bens e serviços", c.Sigef}, {obras, "obras", c.Sicop}} {
 		if ate := alcance(s.iso, ano); ate != "" {
-			com = append(com, s.nome+" "+ate)
+			com = append(com, s.rotulo+" "+ate)
 		} else {
 			partes = append(partes, fmt.Sprintf("%s ainda sem dados de %d", s.nome, ano))
 		}
@@ -105,6 +110,107 @@ func comPeriodo(texto string, c site.Corte, ano int) string {
 		texto += ":"
 	}
 	return texto + " " + periodoDoAno(c, ano)
+}
+
+// comAno só acrescenta o ano quando a frase ainda não termina nele.
+func comAno(frase string, ano int) string {
+	de := fmt.Sprintf(" de %d", ano)
+	return strings.TrimSuffix(frase, de) + de
+}
+
+// periodoPorExtenso é o mesmo período, com o ano escrito.
+func periodoPorExtenso(c site.Corte, ano int) string {
+	if duasDatas(c) {
+		return comAno(periodoDoAno(c, ano), ano)
+	}
+	return fmt.Sprintf("1º de janeiro a %s de %d", diaMes(c.Data), ano)
+}
+
+// assinadosNoAno abre a página de um ano incompleto.
+func assinadosNoAno(c site.Corte, ano int) string {
+	frase := "Assinados de " + periodoPorExtenso(c, ano)
+	if duasDatas(c) {
+		obras := "obras"
+		if anoDe(c.Sigef) < ano {
+			obras = "obras assinadas"
+		}
+		frase = maiuscula(comAno(juntarSistemas(c, ano, "bens e serviços assinados", obras), ano))
+		for _, s := range []string{"assinados", "assinadas"} {
+			frase = strings.Replace(frase, s+" do ano", s+" no ano", 1)
+		}
+	}
+	if ano > c.Ano {
+		return fmt.Sprintf("%s. O ano está incompleto, e a comparação com %d usa o mesmo período.", frase, ano-1)
+	}
+	return frase + "."
+}
+
+// avisoSistemaFaltando vale na virada, quando só um sistema tem dados do ano.
+func avisoSistemaFaltando(c site.Corte, ano int) string {
+	falta := func(sistema, iso string) bool {
+		a := anoDe(iso)
+		return c.SistemaSemAno == sistema && ano == c.Ano || a > 0 && a < ano
+	}
+	if falta("obras", c.Sicop) {
+		return fmt.Sprintf("Obras (SICOP) ainda não têm dados de %d; os números abaixo incluem apenas bens e serviços (SIGEF).", ano)
+	}
+	if falta("bens_e_servicos", c.Sigef) {
+		return fmt.Sprintf("Bens e serviços (SIGEF) ainda não têm dados de %d; os números abaixo incluem apenas obras (SICOP).", ano)
+	}
+	return ""
+}
+
+// avisoDasObras vale no ano em curso: as obras chegam depois dos pagamentos.
+func avisoDasObras(d site.AnoResumo) string {
+	if !d.ObrasForaDaBase || d.PagoAte == "" || d.Ano != d.Corte.Ano || d.Corte.Sicop == "" {
+		return ""
+	}
+	return "Obras com dados até " + data(d.Corte.Sicop) + ". Há pagamentos de obras que ainda não estão na base."
+}
+
+// incompletos diz até quando vão os dados dos anos ainda abertos em que houve contrato.
+func incompletos(anos []site.Ano, c site.Corte) string {
+	var frases []string
+	for _, a := range anos {
+		if a.Ano < c.Ano || a.Contratos == 0 {
+			continue
+		}
+		liga := ", com dados "
+		if duasDatas(c) {
+			liga = ": "
+		}
+		frases = append(frases, fmt.Sprintf("%d está incompleto%s%s.", a.Ano, liga, periodoDoAno(c, a.Ano)))
+	}
+	return strings.Join(frases, " ")
+}
+
+func tituloAnual(anos []site.Ano) string {
+	soma := func(a site.Ano) float64 { return a.Bens + a.Obras }
+	if len(anos) < 2 {
+		return "Valor contratado por ano"
+	}
+	m, ultimo := 0, len(anos)-1
+	for i, a := range anos {
+		if soma(a) > soma(anos[m]) {
+			m = i
+		}
+	}
+	maior := anos[m]
+	if soma(maior) <= 0 {
+		return "Valor contratado por ano"
+	}
+	verbo := "ainda é"
+	if m == ultimo {
+		verbo = "é"
+		if maior.Incompleto {
+			verbo = "já é"
+		}
+	}
+	titulo := fmt.Sprintf("%d %s o ano de maior valor", maior.Ano, verbo)
+	if maior.Obras > soma(maior)/2 {
+		titulo += "; mais da metade veio de obras"
+	}
+	return titulo
 }
 
 func semPrazo(n int64) string {

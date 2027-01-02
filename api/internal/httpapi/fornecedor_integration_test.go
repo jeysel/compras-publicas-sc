@@ -94,7 +94,7 @@ func TestIntegrationFornecedorProntoNoServidor(t *testing.T) {
 				t.Error("tabela por ano sem caption ou scope")
 			}
 			for _, a := range d.PorAno {
-				if a.Contratos > 0 && !strings.Contains(porAno, fmt.Sprintf(`<th scope="row">%d</th><td class="valor">%s<`, a.Ano, reaisBR(a.Bens+a.Obras))) {
+				if a.Contratos > 0 && !strings.Contains(porAno, fmt.Sprintf(`<th scope="row"><a href="/anos/%[1]d">%[1]d</a></th><td class="valor">%[2]s<`, a.Ano, reaisBR(a.Bens+a.Obras))) {
 					t.Errorf("tabela por ano sem %d com %s", a.Ano, reaisBR(a.Bens+a.Obras))
 				}
 			}

@@ -1,9 +1,34 @@
 {{ define "conteudo" }}
+{{- with .Conteudo }}
 <header class="abertura">
   <p class="nota"><a href="/orgaos">Órgãos</a></p>
-  <h1>{{ .Cabecalho }}</h1>
-  <p class="chamada" id="apoio">Contratos desde 2016, pelo valor na assinatura.</p>
+  <h1>{{ $.Cabecalho }}</h1>
+  <p class="chamada" id="resumo">{{ .Resumo }}{{ template "principais" .Principais }}{{ with .Incompleto }} {{ . }}{{ end }}</p>
+  {{- with .Apoio }}
+  <p class="chamada" id="apoio">{{ . }}</p>
+  {{- end }}
 </header>
-<div id="estado"></div>
-<div id="corpo"></div>
+<div id="corpo">
+  {{- template "numeros" .Numeros }}
+  <p class="nota" style="margin-top:14px">{{ .MaisAntigo }}O site mostra contratos assinados a partir de 2016. Contratos anteriores não aparecem.</p>
+  {{- if .Fora }}
+  <p class="nota" style="margin-top:14px">{{ .Fora }} <a href="{{ .ForaHref }}">Ver quais e por quê</a></p>
+  {{- end }}
+  {{- with .PorAno }}{{ template "por-ano" . }}{{ end }}
+  {{- with .Formas }}{{ template "formas" . }}{{ end }}
+  {{- with .Empresas }}
+  <section class="bloco-pagina" id="empresas">
+    <h2>Maiores fornecedores desde 2016</h2>
+    {{- template "empresas" . }}
+  </section>
+  {{- end }}
+  {{- with .Recentes }}
+  <section class="bloco-pagina" id="recentes">
+    <h2>Contratos recentes</h2>
+    {{- template "contratos" . }}
+    <p><a href="{{ $.Conteudo.TodosHref }}">Ver todos os contratos deste órgão</a></p>
+  </section>
+  {{- end }}
+</div>
+{{- end }}
 {{ end }}

@@ -6,14 +6,8 @@ import (
 	"github.com/jackc/pgx/v5"
 )
 
-// As páginas de detalhe usam estas consultas curtas para o título e a 404; o
-// conteúdo vem do endpoint de resumo. A página da empresa não: ela sai pronta de
-// FornecedorResumo (spec 070).
-
-func (s *Store) NomeOrgao(ctx context.Context, slug string) (nome string, err error) {
-	err = s.pool.QueryRow(ctx, `select nm_orgao_lista from marts.mart_orgao where slug_orgao = $1`, slug).Scan(&nome)
-	return nome, err
-}
+// A página do contrato usa esta consulta curta para o título e a 404; o conteúdo vem da
+// API. As de empresa, órgão, ramo e ano saem prontas das funções de resumo (specs 070 e 072). O nome da empresa serve à lista de contratos.
 
 func (s *Store) NomeFornecedor(ctx context.Context, raiz string) (nome string, err error) {
 	if !raizValida.MatchString(raiz) {
@@ -27,9 +21,4 @@ func (s *Store) NomeContrato(ctx context.Context, slugOrgao, slugContrato string
 	err = s.pool.QueryRow(ctx, `select nu_contrato, nm_orgao from marts.mart_contrato where slug_orgao = $1 and slug_contrato = $2`,
 		slugOrgao, slugContrato).Scan(&numero, &orgao)
 	return numero, orgao, err
-}
-
-func (s *Store) NomeRamo(ctx context.Context, slug string) (nome string, err error) {
-	err = s.pool.QueryRow(ctx, `select ramo from marts.mart_ramo where slug_ramo = $1`, slug).Scan(&nome)
-	return nome, err
 }

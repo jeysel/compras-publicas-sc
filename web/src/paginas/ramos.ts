@@ -1,14 +1,11 @@
-// Páginas /ramos e /ramos/{slug} (spec 063).
+// Página /ramos (spec 063). A de cada ramo sai pronta do servidor (spec 072).
 import { pedir, umPorVez } from "../api.ts";
-import { achar, h, link, trocar, type Filho } from "../dom.ts";
-import { contar, data, numero, porcento, reais } from "../formato.ts";
-import { anoIncompleto, comparacao, comPeriodo, CONTA_DO_SITE, periodoPorExtenso, periodoTotal, nomeDoAno, rumo, semPrazo, tituloAnual } from "../frases.ts";
-import { graficoAnual } from "../partes/anual.ts";
-import { tabelaContratos, tabelaFornecedores } from "../partes/contratos.ts";
+import { achar, h, link } from "../dom.ts";
+import { contar, numero, porcento, reais } from "../formato.ts";
+import { anoIncompleto, comparacao, periodoPorExtenso, periodoTotal, nomeDoAno, rumo } from "../frases.ts";
 import { carregando, falha, limpar, ocupar } from "../partes/estados.ts";
-import { secaoFormas } from "../partes/formas.ts";
 import { lista } from "../partes/tabela.ts";
-import type { BensServicos, Corte, ListaRamos, Periodo, RamoPagina } from "../tipos.ts";
+import type { Corte, ListaRamos, Periodo } from "../tipos.ts";
 import { gravarURL, lerBusca, montarBusca, type Estado } from "../url.ts";
 
 const TODOS = "todos";
@@ -94,62 +91,5 @@ export function listaRamos(): void {
     estado = lerBusca(window.location.search, chaves);
     void abrir();
   });
-  void abrir();
-}
-
-const numeroGrande = (rotulo: string, valor: string, ...apoio: Filho[]): HTMLElement =>
-  h("div", {}, h("dt", {}, rotulo), h("dd", {}, valor, apoio.length > 0 && h("small", {}, ...apoio)));
-
-const secao = (titulo: string, ...filhos: Filho[]): HTMLElement =>
-  h("section", { class: "bloco-pagina" }, titulo !== "" && h("h2", {}, titulo), ...filhos);
-
-function noAno(p: Periodo, corte: Corte): HTMLElement {
-  const ano = corte.ano;
-  const base = `${comPeriodo(contar(p.contratos, "contrato", "contratos"), corte)}. `;
-  const antes = rumo(p) === "sem-base"
-    ? `No mesmo período de ${ano - 1}, nenhum contrato entrou na soma.`
-    : p.valor === 0
-      ? `No mesmo período de ${ano - 1}: ${reais(p.valor_anterior)}.`
-      : `${maiuscula(comparacao(p, ano))}, quando foram ${reais(p.valor_anterior)} no mesmo período.`;
-  return numeroGrande(`Contratado em ${ano}`, reais(p.valor), base, antes);
-}
-
-const equivalenteNoAno = (b: BensServicos, corte: Corte): Filho =>
-  b.contratos > 0 && numeroGrande(`Equivalente a 12 meses em ${corte.ano}`, reais(b.equivalente_12_meses),
-    `Só bens e serviços, que somam ${reais(b.valor_na_assinatura)} na assinatura. ${CONTA_DO_SITE} ${semPrazo(b)} `, link("/metodologia#equivalente", "Como calculamos"));
-
-export function detalheRamo(): void {
-  const estado = achar("estado");
-  const abrir = async (): Promise<void> => {
-    carregando(estado, 6);
-    try {
-      const d = await pedir<RamoPagina>(document.body.dataset.dados ?? "");
-      limpar(estado);
-      achar("apoio").textContent =
-        `${contar(d.contratos, "contrato", "contratos")} desde 2016, somando ${reais(d.valor)} na assinatura. ` +
-        "O ramo vem da classificação oficial do Estado, completada pelo texto do contrato.";
-      trocar(achar("corpo"),
-        h("dl", { class: "numeros" },
-          noAno(d.no_ano, d.corte),
-          numeroGrande("Total desde 2016", reais(d.valor), contar(d.contratos, "contrato", "contratos"),
-            d.primeiro_contrato !== "" && `, desde ${data(d.primeiro_contrato)}`, "."),
-          d.mediana_no_ano !== null && numeroGrande("Contrato típico do ano", reais(d.mediana_no_ano), "Mediana: metade dos contratos vale menos, metade vale mais."),
-          equivalenteNoAno(d.bens_e_servicos_no_ano, d.corte)),
-        h("p", { style: "margin-top:16px" }, link(`/contratos?ramo=${d.slug}`, "Ver todos os contratos deste ramo")),
-        d.anos.length > 0 && secao("", graficoAnual(tituloAnual(d.anos), d.anos, d.corte)),
-        secaoFormas(d.formas_contratacao, { ramo: d.slug }, `Forma de contratação em ${d.nome} desde 2016`),
-        d.orgaos.length > 0 && secao("Maiores órgãos desde 2016", lista("Os maiores compradores neste ramo, por valor na assinatura", [
-          { titulo: "Órgão", papel: "principal", celula: (o) => [link(`/orgaos/${o.slug}`, o.nome), h("span", { class: "sub so-estreito" }, contar(o.contratos, "contrato", "contratos"))] },
-          { titulo: "Contratos", papel: "valor-apoio", celula: (o) => numero(o.contratos) },
-          { titulo: "Valor na assinatura", papel: "valor", celula: (o) => reais(o.valor) },
-        ], d.orgaos)),
-        d.fornecedores.length > 0 && secao("Maiores empresas desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
-        d.maiores_no_ano.length > 0 && secao(`Maiores contratos de ${d.corte.ano}`,
-          tabelaContratos(`Os 10 maiores contratos de ${d.nome} em ${d.corte.ano}`, d.maiores_no_ano, "todos", { corte: d.corte }),
-          h("p", {}, link(`/contratos?ramo=${d.slug}&ano=${d.corte.ano}&ordenar=maior`, `Ver todos os contratos deste ramo em ${d.corte.ano}`))));
-    } catch (e) {
-      falha(estado, e, () => void abrir());
-    }
-  };
   void abrir();
 }
