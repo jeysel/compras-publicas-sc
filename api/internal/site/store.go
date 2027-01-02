@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"runtime/debug"
 	"strconv"
 	"strings"
 	"time"
@@ -69,10 +70,17 @@ func guardadoEm[T any](ctx context.Context, s *Store, memoria *cache.TTLCache[st
 	if v, ok := memoria.Get(chave); ok {
 		return v.(T), nil
 	}
-	ch := s.grupo.DoChan(chave, func() (any, error) {
+	ch := s.grupo.DoChan(chave, func() (v any, err error) {
+		// Fora da goroutine do pedido, um pânico derrubaria o processo, e não só a página.
+		defer func() {
+			if p := recover(); p != nil {
+				s.logger.Error("pânico ao ler ou montar", "chave", chave, "panico", p, "pilha", string(debug.Stack()))
+				v, err = nil, errors.New("pânico ao montar "+chave)
+			}
+		}()
 		solto, cancel := context.WithTimeout(context.WithoutCancel(ctx), prazoConsulta)
 		defer cancel()
-		v, err := ler(solto)
+		v, err = ler(solto)
 		if err == nil {
 			memoria.Set(chave, v)
 		}
