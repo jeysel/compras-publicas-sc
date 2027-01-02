@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	"io"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"os"
 	"regexp"
 	"strconv"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -75,6 +77,65 @@ func TestServirTerminaOPedidoEmAndamento(t *testing.T) {
 	}
 	if err := <-saiu; err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Spec 071: com a resposta já escrita, mas ainda no buffer do kernel, o processo não pode sair: a
+// rede do pod some com ele, e quem lê devagar ficaria sem o fim.
+func TestServirEsperaAEntregaDaResposta(t *testing.T) {
+	const tamanho = 1 << 20
+	escreveu := make(chan struct{})
+	srv := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Length", strconv.Itoa(tamanho))
+		_, _ = w.Write(make([]byte, tamanho))
+		close(escreveu)
+	}), ConnContext: func(ctx context.Context, c net.Conn) context.Context {
+		_ = c.(interface{ SetWriteBuffer(int) error }).SetWriteBuffer(2 * tamanho)
+		return ctx
+	}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, parar := context.WithCancel(context.Background())
+	defer parar()
+	saiu := make(chan error, 1)
+	go func() { saiu <- servir(ctx, srv, ln, slog.New(slog.DiscardHandler)) }()
+
+	d := net.Dialer{Control: func(_, _ string, rc syscall.RawConn) error {
+		return rc.Control(func(fd uintptr) { _ = syscall.SetsockoptInt(int(fd), syscall.SOL_SOCKET, syscall.SO_RCVBUF, 8192) })
+	}}
+	c, err := d.Dial("tcp", ln.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	_, _ = io.WriteString(c, "GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+	select {
+	case <-escreveu:
+	case <-time.After(5 * time.Second):
+		t.Skip("o sistema não aceitou a resposta inteira no buffer")
+	}
+	parar()
+	select {
+	case <-saiu:
+		t.Fatal("saiu com a resposta ainda no buffer")
+	case <-time.After(time.Second):
+	}
+	r, err := http.ReadResponse(bufio.NewReader(c), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := io.Copy(io.Discard, r.Body); err != nil || n != tamanho {
+		t.Fatalf("chegaram %d bytes, erro %v", n, err)
+	}
+	select {
+	case err := <-saiu:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("não saiu depois da entrega")
 	}
 }
 
