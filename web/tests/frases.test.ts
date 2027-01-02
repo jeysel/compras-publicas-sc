@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { avisoSistemaFaltando, conferidos, perguntaDoCorte, periodoPorExtenso, aberturaFornecedores, aberturaOrgaos, apoio, manchete, origemDoRamo, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos, duracao, vigencia, prazoLongo, publicadoComAlteracoes, semPrazo } from "../src/frases.ts";
+import { avisoSistemaFaltando, conferidos, perguntaDoCorte, periodoPorExtenso, aberturaFornecedores, aberturaOrgaos, apoio, manchete, origemDoRamo, parteDasObras, tituloAnual, tituloMapa, tituloOrgaos, somaVariosAnos, duracao, vigencia, prazoLongo, publicadoComAlteracoes } from "../src/frases.ts";
 import type { Ano, Home, OrgaoHome, Periodo } from "../src/tipos.ts";
 
 const semNbsp = (s: string): string => s.replaceAll("\u00a0", " ");
@@ -92,9 +92,6 @@ test("a parte dos contratos longos e o prazo não confirmado", () => {
   assert.equal(semNbsp(prazoLongo({ valor_prazo_longo: 2.5e6 })),
     "Desse valor, R$ 2,5 milhões vêm de contratos de bens e serviços assinados por mais de um ano, com pagamento previsto ao longo da vigência.");
   assert.equal(prazoLongo({ valor_prazo_longo: 0 }), "");
-  assert.equal(semPrazo({ prazo_nao_confirmado: 1 }), "1 contrato está com prazo não confirmado e entra com o valor inteiro.");
-  assert.equal(semPrazo({ prazo_nao_confirmado: 2 }), "2 contratos estão com prazo não confirmado e entram com o valor inteiro.");
-  assert.equal(semPrazo({ prazo_nao_confirmado: 0 }), "");
 });
 
 test("o original publicado só é citado quando já inclui alterações", () => {

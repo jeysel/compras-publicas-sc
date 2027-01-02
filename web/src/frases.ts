@@ -2,7 +2,7 @@
 // neutro quando a afirmação não vale. Funções puras, cobertas em tests/.
 
 import { contar, data, diaMes, numero, porcento, reaisExatos, reaisPorExtenso, valorPlural } from "./formato.ts";
-import type { Ano, AnoResumo, BensServicos, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
+import type { Ano, Corte, Ficha, Home, OrgaoHome, Periodo } from "./tipos.ts";
 
 const ESTAVEL = 0.02;
 
@@ -87,14 +87,6 @@ const comAno = (frase: string, ano: number): string => (frase.endsWith(`de ${ano
 export function periodoPorExtenso(corte: Datas, ano = corte.ano): string {
   if (duasDatas(corte)) return comAno(periodoDoAno(corte, ano), ano);
   return `1º de janeiro a ${diaMes(corte.data)} de ${ano}`;
-}
-
-/** Abertura da página de um ano incompleto. */
-export function assinadosNoAno(corte: Datas, ano = corte.ano): string {
-  const frase = duasDatas(corte)
-    ? inicial(comAno(juntarSistemas(corte, ano, "bens e serviços assinados", anoDe(corte.sigef) < ano ? "obras assinadas" : "obras"), ano)).replace(/(assinad[ao]s) do ano/, "$1 no ano")
-    : `Assinados de ${periodoPorExtenso(corte, ano)}`;
-  return ano > corte.ano ? `${frase}. O ano está incompleto, e a comparação com ${ano - 1} usa o mesmo período.` : `${frase}.`;
 }
 
 /** O período de "todos os anos", nas listas. */
@@ -204,15 +196,6 @@ export function aberturaFornecedores(dez: number, total: number, ano: number): s
   return `As 10 maiores empresas somam ${porcento(dez, total)} do valor contratado ${quando}`;
 }
 
-/**
- * As obras chegam em cargas menos frequentes que os pagamentos. No ano em curso,
- * parte do que já foi pago é de obras que ainda não estão na base.
- */
-export function avisoDasObras(d: Pick<AnoResumo, "ano" | "pago_ate" | "obras_fora_da_base"> & { corte: Pick<Corte, "ano" | "sicop"> }): string {
-  if (!d.obras_fora_da_base || !d.pago_ate || d.ano !== d.corte.ano || d.corte.sicop === "") return "";
-  return `Obras com dados até ${data(d.corte.sicop)}. Há pagamentos de obras que ainda não estão na base.`;
-}
-
 const dias = (de: string, ate: string): number => (Date.parse(ate) - Date.parse(de)) / 86_400_000;
 
 /**
@@ -280,12 +263,6 @@ export function recadastroAbsorveLeitura(d: Pick<Ficha, "recadastrado" | "origem
 }
 
 export const CONTA_DO_SITE = "É uma conta do site, não um dado oficial nem o gasto de um ano.";
-
-/** Contratos que entram inteiros no equivalente a 12 meses. */
-export function semPrazo(b: Pick<BensServicos, "prazo_nao_confirmado">): string {
-  const n = b.prazo_nao_confirmado;
-  return n === 0 ? "" : `${contar(n, "contrato está", "contratos estão")} com prazo não confirmado e ${n === 1 ? "entra" : "entram"} com o valor inteiro.`;
-}
 
 /** O original publicado só aparece nesta frase, para não ser lido como o valor do contrato. */
 export function publicadoComAlteracoes(d: Pick<Ficha, "leitura" | "valor_original">): string {

@@ -2,7 +2,7 @@
 // pode dizer uma data só quando as duas são diferentes.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { anoIncompleto, assinadosNoAno, comPeriodo, nomeDoAno, periodoDoAno, periodoPorExtenso, periodoTotal } from "../src/frases.ts";
+import { anoIncompleto, comPeriodo, nomeDoAno, periodoDoAno, periodoPorExtenso, periodoTotal } from "../src/frases.ts";
 import { rodar, type Pagina } from "./apoio/dom-falso.ts";
 
 const corte = (ano: number, sigef: string, sicop: string) =>
@@ -39,15 +39,6 @@ test("com o ano escrito, sem data de outro ano ao lado do total de 2026", () => 
   assert.equal(periodoPorExtenso(janeiro, 2027), "bens e serviços até 31 de janeiro; obras ainda sem dados de 2027");
 });
 
-test("abertura da página do ano", () => {
-  assert.equal(assinadosNoAno(diferentes), "Bens e serviços assinados até 27 de dezembro e obras até 6 de dezembro de 2026.");
-  assert.equal(assinadosNoAno(janeiro), "Bens e serviços assinados no ano inteiro e obras até 6 de dezembro de 2026.");
-  assert.equal(assinadosNoAno(iguais), "Assinados de 1º de janeiro a 27 de dezembro de 2026.");
-  assert.equal(assinadosNoAno(janeiro, 2027),
-    "Bens e serviços assinados até 31 de janeiro; obras ainda sem dados de 2027. O ano está incompleto, e a comparação com 2026 usa o mesmo período.");
-  assert.equal(assinadosNoAno(corte(2027, "2026-12-06", "2027-04-01")), "Obras assinadas até 1º de abril; bens e serviços ainda sem dados de 2027.");
-});
-
 test("todos os anos, seletor e ligação com outro texto", () => {
   assert.equal(periodoTotal(iguais), "De 2016 a 27/12/2026");
   assert.equal(periodoTotal(diferentes), "De 2016 a 2026: bens e serviços até 27/12/2026 e obras até 06/12/2026");
@@ -71,29 +62,6 @@ function semDataUnica(p: Pagina): void {
     assert.doesNotMatch(linha, /(?<!obras |obras de )até (6 de dezembro|06\/12)(?!\/2026 em obras)/, linha);
   }
 }
-
-const entidade = (c: ReturnType<typeof corte>) => ({
-  corte: c, slug: "x", nome: "Órgão X", raiz_cnpj: "99999999", contratos: 8, valor: 300, ultimo_contrato: "2026-12-20", primeiro_contrato: "2016-01-04",
-  no_ano: periodo, mediana_no_ano: null, bens_e_servicos_no_ano: bens, fora_da_soma: 0, outros_nomes: [], estabelecimentos: 1,
-  assinado_e_pago_por_ano: [porAno(2025), porAno(2026, true), ...(c.sigef > "2027" ? [porAno(2027)] : [])],
-  pago: { ate: "2026-12-24", total: 30, anos: [] }, anos: [ano(2025), ano(2026, true)],
-  formas_contratacao: [], fornecedores: [], orgaos: [], ramos: [], recentes: [], maiores: [], maiores_no_ano: [], qt_orgaos: 1,
-});
-
-test("órgão e ramo: contratado no ano, por ano e gráfico", async () => {
-  await rodar({}, () => {});
-  const { orgao } = await import("../src/paginas/detalhes.ts");
-  const { detalheRamo } = await import("../src/paginas/ramos.ts");
-  const frase = "8 contratos: bens e serviços até 27 de dezembro e obras até 6 de dezembro.";
-  for (const abrir of [orgao, detalheRamo]) {
-    const p = await rodar({ "/dados": entidade(diferentes) }, abrir);
-    assert.ok(p.texto().includes(frase), p.texto());
-    semDataUnica(p);
-  }
-  const p = await rodar({ "/dados": entidade(janeiro) }, orgao);
-  assert.match(p.texto(), /8 contratos: bens e serviços do ano inteiro e obras até 6 de dezembro\./);
-  assert.match(p.texto(), /2027 está incompleto, e por isso tracejado\. Assinado: bens e serviços até 31 de janeiro; obras ainda sem dados de 2027\./);
-});
 
 test("gráfico por ano: rótulos do leitor de tela, nota, legenda e tabela", async () => {
   const { graficoAnual } = await import("../src/partes/anual.ts");
@@ -135,23 +103,6 @@ test("listas de órgãos, empresas e ramos: período e seletor de ano", async ()
       assert.deepEqual(p.el("ano").children.map((o) => o.textContent), ["2027 (incompleto)", "2026 (incompleto)", "2025", "Todos os anos"]);
     }
   }
-});
-
-test("página do ano: 2026, e 2027 antes de a página inicial virar", async () => {
-  const { iniciar } = await import("../src/paginas/ano.ts");
-  const resumo = (c: ReturnType<typeof corte>, n: number) => ({
-    corte: c, ano: n, anos: [2026, 2027], pago_ate: "2026-12-24", formas_contratacao: [], obras_fora_da_base: false,
-    grupos: [{ grupo: "total", contratos: 8, contratado: 300, pago: 10, com_pagamento: 1 }],
-    comparacao: { total: 300, total_anterior: 200, bens_e_servicos: { ...bens, contratos: 1 }, bens_e_servicos_anterior: 1, equivalente_12_meses_anterior: 1 },
-  });
-  const p26 = await rodar({ "/dados": resumo(diferentes, 2026) }, iniciar);
-  assert.equal(p26.el("apoio").textContent, "Bens e serviços assinados até 27 de dezembro e obras até 6 de dezembro de 2026.");
-  semDataUnica(p26);
-  const p27 = await rodar({ "/dados": resumo(janeiro, 2027) }, iniciar);
-  assert.match(p27.el("apoio").textContent, /O ano está incompleto, e a comparação com 2026 usa o mesmo período\.$/);
-  assert.match(p27.texto(), /No mesmo período de cada sistema \(bens e serviços até 31 de janeiro; obras ainda sem dados de 2027\)/);
-  const p25 = await rodar({ "/dados": resumo(diferentes, 2025) }, iniciar);
-  assert.equal(p25.el("apoio").textContent, "");
 });
 
 test("página inicial: topo, gráfico e tabela por faixa de valor", async () => {

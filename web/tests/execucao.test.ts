@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { avisoDasObras } from "../src/frases.ts";
 import { notaDaDiferenca, pagoDaFicha, rotuloDoAno } from "../src/partes/execucao.ts";
 import type { Execucao } from "../src/tipos.ts";
 
@@ -46,11 +45,4 @@ test("o ano dos dados em curso leva a data", () => {
   assert.equal(rotuloDoAno(2026, "2026-12-24"), "2026 (até 24/12)");
   assert.equal(rotuloDoAno(2025, "2026-12-24"), "2025");
   assert.equal(rotuloDoAno(2026, "2026-12-31"), "2026");
-});
-
-test("o aviso das obras só vale no ano em curso, com a data da carga", () => {
-  const d = { ano: 2026, pago_ate: "2026-12-24", obras_fora_da_base: true, corte: { ano: 2026, sicop: "2026-12-06" } };
-  assert.equal(avisoDasObras(d), "Obras com dados até 06/12/2026. Há pagamentos de obras que ainda não estão na base.");
-  assert.equal(avisoDasObras({ ...d, ano: 2025 }), "");
-  assert.equal(avisoDasObras({ ...d, obras_fora_da_base: false }), "");
 });

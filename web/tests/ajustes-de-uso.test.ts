@@ -196,20 +196,6 @@ test("mapa: a faixa com menos de 24 px vira só desenho, e o link fica na frase 
   assert.deepEqual(frase.todos("a").map((a) => a.attrs.get("href")), ["/contratos?ano=2026&faixa=ate-100-mil"]);
 });
 
-test("página do ano: os outros anos ficam só no topo", async () => {
-  const p = await rodar({
-    "/dados": {
-      ano: 2026, anos: [2026, 2025, 2024], corte, formas_contratacao: [], obras_fora_da_base: false,
-      grupos: [{ grupo: "total", contratos: 2, contratado: 300, pago: null, com_pagamento: null }],
-    },
-  }, async () => (await import("../src/paginas/ano.ts")).iniciar());
-  const topo = p.el("outros-anos");
-  assert.deepEqual(topo.todos("a").map((a) => a.attrs.get("href")), ["/anos/2025", "/anos/2024"]);
-  assert.equal(topo.todos("strong")[0]!.attrs.get("aria-current"), "page");
-  assert.equal(p.el("corpo").todos("nav").length, 0);
-  assert.doesNotMatch(p.el("corpo").lido(), /Outros anos/);
-});
-
 const ficha = {
   corte, numero: "2026CT000001", orgao: "Órgão X", orgao_slug: "orgao-x", fornecedor: "Empresa X", raiz_cnpj: "99999999", objeto: "objeto", objeto_completo: "objeto",
   tipo: "contrato", ramo: "Ramo", ramo_slug: "ramo", ramo_origem: "texto", situacao: "Ativo", assinatura: "2026-02-01", inicio: "", fim: "", fim_atual: "", fim_na_assinatura: "",

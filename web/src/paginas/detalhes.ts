@@ -1,17 +1,15 @@
-// Página de um órgão e de um contrato. A da empresa sai pronta do servidor (spec 070).
+// Página de um contrato. As da empresa, do órgão, do ramo e do ano saem prontas do servidor (specs 070 e 072).
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
-import { comSinal, contar, data, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
-import { comparacao, comPeriodo, CONTA_DO_SITE, duracao, origemDoRamo, publicadoComAlteracoes, recadastroAbsorveLeitura, rotuloValorPrincipal, rumo, semPrazo, somaVariosAnos, vigencia } from "../frases.ts";
+import { comSinal, data, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
+import { CONTA_DO_SITE, duracao, origemDoRamo, publicadoComAlteracoes, recadastroAbsorveLeitura, rotuloValorPrincipal, somaVariosAnos, vigencia } from "../frases.ts";
 import { comoChegamos } from "../partes/assinatura.ts";
-import { dinheiro, foraDaSoma, motivo, naSoma, tabelaContratos, tabelaFornecedores, TIPOS } from "../partes/contratos.ts";
+import { dinheiro, motivo, naSoma, TIPOS } from "../partes/contratos.ts";
 import { carregando, falha, limpar } from "../partes/estados.ts";
 import { notaDaDiferenca, pagoDaFicha, secaoExecucao } from "../partes/execucao.ts";
-import { secaoFormas } from "../partes/formas.ts";
-import { secaoPorAno } from "../partes/por-ano.ts";
 import { lista } from "../partes/tabela.ts";
 import { topoContrato } from "../partes/topo-contrato.ts";
-import type { BensServicos, Corte, Execucao, Ficha, OrgaoResumo, Periodo } from "../tipos.ts";
+import type { Execucao, Ficha } from "../tipos.ts";
 
 function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
   const estado = achar("estado");
@@ -34,55 +32,7 @@ const numeroGrande = (rotulo: string, valor: string, ...apoio: Filho[]): HTMLEle
 const numeroTexto = (rotulo: string, valor: Filho): HTMLElement =>
   h("div", {}, h("dt", {}, rotulo), h("dd", { class: "texto" }, valor));
 
-function noAno(p: Periodo, corte: Corte): HTMLElement {
-  const ano = corte.ano;
-  const base = `${comPeriodo(contar(p.contratos, "contrato", "contratos"), corte)}. `;
-  const antes = rumo(p) === "sem-base"
-    ? `No mesmo período de ${ano - 1}, nenhum contrato entrou na soma.`
-    : p.valor === 0
-      ? `No mesmo período de ${ano - 1}: ${reais(p.valor_anterior)}.`
-      : `${maiuscula(comparacao(p, ano))}, quando foram ${reais(p.valor_anterior)} no mesmo período.`;
-  return numeroGrande(`Contratado em ${ano}`, reais(p.valor), base, antes);
-}
-
-/** Bens e serviços do ano em curso, com o contrato longo reduzido a 12 meses. */
-const equivalenteNoAno = (b: BensServicos, corte: Corte): Filho =>
-  b.contratos > 0 && numeroGrande(`Equivalente a 12 meses em ${corte.ano}`, reais(b.equivalente_12_meses),
-    `Só bens e serviços, que somam ${reais(b.valor_na_assinatura)} na assinatura. ${CONTA_DO_SITE} ${semPrazo(b)} `, link("/metodologia#equivalente", "Como calculamos"));
-
-/** Para ninguém concluir que antes não havia contrato. */
-const AVISO_2016 = "O site mostra contratos assinados a partir de 2016. Contratos anteriores não aparecem.";
-
-const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-
-/** Quantos registros ficam fora, com o caminho para vê-los já filtrados. */
-const notaFora = (fora: number, filtros: Record<string, string>): Filho =>
-  fora > 0 && h("p", { class: "nota", style: "margin-top:14px" }, `${contar(fora, "outro registro fica", "outros registros ficam")} fora das somas. `, link(foraDaSoma(filtros), "Ver quais e por quê"));
-
 const secao = (titulo: string, ...filhos: Filho[]): HTMLElement => h("section", { class: "bloco-pagina" }, titulo !== "" && h("h2", {}, titulo), ...filhos);
-
-export function orgao(): void {
-  abrirDados<OrgaoResumo>((d, corpo) => {
-    achar("apoio").textContent = d.contratos === 0
-      ? "Nenhum contrato deste órgão entrou nas somas desde 2016."
-      : `${contar(d.contratos, "contrato", "contratos")} desde 2016, somando ${reais(d.valor)} na assinatura. O último foi assinado em ${data(d.ultimo_contrato)}.`;
-    trocar(corpo,
-      h("dl", { class: "numeros" },
-        noAno(d.no_ano, d.corte),
-        d.mediana_no_ano !== null && numeroGrande("Contrato típico do ano", reais(d.mediana_no_ano), "Mediana: metade dos contratos vale menos, metade vale mais."),
-        d.maior_contrato && numeroGrande("Maior contrato desde 2016", reais(d.maior_contrato.valor_na_soma ?? 0),
-          link(d.maior_contrato.href, d.maior_contrato.numero), `, com ${d.maior_contrato.fornecedor}, em ${data(d.maior_contrato.assinatura)}.`),
-        equivalenteNoAno(d.bens_e_servicos_no_ano, d.corte)),
-      h("p", { class: "nota", style: "margin-top:14px" }, d.primeiro_contrato !== "" && `O contrato mais antigo na base é de ${data(d.primeiro_contrato)}. `, AVISO_2016),
-      notaFora(d.fora_da_soma, { orgao: d.slug }),
-      secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que o órgão pagou.", d.aviso_pagamento),
-      secaoFormas(d.formas_contratacao, { orgao: d.slug }, `Forma de contratação em ${d.nome} desde 2016`),
-      d.fornecedores.length > 0 && secao("Maiores fornecedores desde 2016", tabelaFornecedores("Empresas, por valor na assinatura. Pessoas físicas não aparecem.", d.fornecedores)),
-      d.recentes.length > 0 && secao("Contratos recentes",
-        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false, corte: d.corte }),
-        h("p", {}, link(`/contratos?orgao=${d.slug}`, "Ver todos os contratos deste órgão"))));
-  });
-}
 
 /** A mesma tabela serve a um aditivo só e a contrato com centenas de unidades. */
 function outrosRegistros(d: Ficha): Filho {

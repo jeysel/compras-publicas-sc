@@ -61,7 +61,7 @@ func citarRamos(ramos []site.RamoValor) *citacao {
 	for _, r := range ramos[:min(noResumo, len(ramos))] {
 		itens = append(itens, citado{Nome: r.Nome, Href: "/ramos/" + r.Slug})
 	}
-	return montarCitacao("O ramo com maior valor é ", "Os ramos com maior valor são ", itens)
+	return montarCitacao("O ramo é ", "Os ramos com maior valor são ", itens)
 }
 
 func citarOrgaos(orgaos []site.OrgaoValor) *citacao {
@@ -69,7 +69,7 @@ func citarOrgaos(orgaos []site.OrgaoValor) *citacao {
 	for _, o := range orgaos[:min(noResumo, len(orgaos))] {
 		itens = append(itens, citado{Nome: o.Nome, Href: "/orgaos/" + o.Slug})
 	}
-	return montarCitacao("O órgão com maior valor é ", "Os órgãos com maior valor são ", itens)
+	return montarCitacao("O órgão comprador é ", "Os órgãos com maior valor são ", itens)
 }
 
 // citarEmpresas não diz "fornecedores": as pessoas físicas não aparecem na lista.
@@ -78,7 +78,7 @@ func citarEmpresas(empresas []site.FornecedorValor) *citacao {
 	for _, e := range empresas[:min(noResumo, len(empresas))] {
 		itens = append(itens, citado{Nome: e.Nome, Href: hrefFornecedor(e.RaizCNPJ)})
 	}
-	return montarCitacao("A empresa com maior valor é ", "As empresas com maior valor são ", itens)
+	return montarCitacao("A empresa contratada é ", "As empresas com maior valor são ", itens)
 }
 
 func hrefFornecedor(raiz string) string {

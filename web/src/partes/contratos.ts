@@ -1,7 +1,7 @@
 import { h, link, type Filho } from "../dom.ts";
-import { comSinal, contar, data, raizCNPJ, reais } from "../formato.ts";
+import { comSinal, data, reais } from "../formato.ts";
 import { duasDatas } from "../frases.ts";
-import type { Contrato, Corte, FornecedorValor } from "../tipos.ts";
+import type { Contrato, Corte } from "../tipos.ts";
 import { montarBusca, type Estado } from "../url.ts";
 import { lista, type Coluna } from "./tabela.ts";
 
@@ -128,17 +128,4 @@ export function tabelaContratos(
     return h("div", {}, h("p", { class: "observacao" }, textoDepoisDoCorte(mostrar.corte)), tabela);
   }
   return tabela;
-}
-
-export function tabelaFornecedores(legenda: string, itens: readonly FornecedorValor[]): HTMLElement {
-  return lista(legenda, [
-    {
-      titulo: "Empresa",
-      papel: "principal",
-      celula: (f) => [nomeFornecedor(f.nome, f.raiz_cnpj), h("span", { class: "sub so-estreito" }, contar(f.contratos, "contrato", "contratos"))],
-    },
-    { titulo: "CNPJ (raiz)", celula: (f) => (f.raiz_cnpj ? raizCNPJ(f.raiz_cnpj) : "") },
-    { titulo: "Contratos", papel: "valor-apoio", celula: (f) => String(f.contratos) },
-    { titulo: "Valor na assinatura", papel: "valor", celula: (f) => reais(f.valor) },
-  ], itens);
 }
