@@ -483,6 +483,7 @@ type FornecedorResumo struct {
 	Orgaos           []OrgaoValor      `json:"orgaos" nullable:"false"`
 	Anos             []Ano             `json:"anos" nullable:"false"`
 	Recentes         []Contrato        `json:"recentes" nullable:"false"`
+	RecentesCortados bool              `json:"-"` // há mais contratos do que Recentes traz
 	BensNoAno        BensServicos      `json:"bens_e_servicos_no_ano"`
 	Pago             *Pago             `json:"pago,omitempty" doc:"Só dos contratos que entram na soma. Ausente enquanto não houver pagamentos carregados"`
 	PorAno           []AssinadoPagoAno `json:"assinado_e_pago_por_ano" nullable:"false" doc:"Do primeiro ano com contrato ao ano em curso, sem pular nenhum"`

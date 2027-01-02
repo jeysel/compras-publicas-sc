@@ -63,7 +63,11 @@ func reaisBR(v float64) string {
 }
 
 func TestIntegrationFornecedorProntoNoServidor(t *testing.T) {
-	for _, n := range []int{1, site.ContratosRecentes, site.ContratosRecentes + 1, 30} {
+	legendas := map[int]string{
+		1: "1 contrato", 9: "Os 9 contratos, do mais recente ao mais antigo", 10: "Os 10 contratos, do mais recente ao mais antigo",
+		11: "Os 10 contratos assinados por último", 30: "Os 10 contratos assinados por último",
+	}
+	for n, legenda := range legendas {
 		t.Run(fmt.Sprint(n, " contratos"), func(t *testing.T) {
 			h, _ := servidor(t, empresaX(n)...)
 			rec := pedir(t, h, paginaX)
@@ -109,6 +113,12 @@ func TestIntegrationFornecedorProntoNoServidor(t *testing.T) {
 						t.Errorf("%s sem link para %s", id, c.Href)
 					}
 				}
+			}
+			if !strings.Contains(secao(corpo, "recentes"), "<caption>"+legenda+"</caption>") {
+				t.Errorf("com %d contratos, falta a legenda %q", n, legenda)
+			}
+			if len(d.Recentes) != min(n, site.ContratosRecentes) {
+				t.Errorf("recentes na API = %d", len(d.Recentes))
 			}
 			if acima := n > site.ContratosRecentes; acima != (len(d.Maiores) == 5) || acima != strings.Contains(corpo, `id="maiores"`) {
 				t.Errorf("com %d contratos, maiores = %d", n, len(d.Maiores))

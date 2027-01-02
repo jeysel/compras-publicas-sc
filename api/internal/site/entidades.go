@@ -360,7 +360,11 @@ limit 10`, raiz)
 			return out, err
 		}
 	}
-	out.Recentes, err = s.contratos(ctx, semTeste+dele, ordens["recentes"], ContratosRecentes, 0, raiz)
+	// Um a mais do que a lista mostra, só para a legenda saber se ela está completa.
+	out.Recentes, err = s.contratos(ctx, semTeste+dele, ordens["recentes"], ContratosRecentes+1, 0, raiz)
+	if len(out.Recentes) > ContratosRecentes {
+		out.Recentes, out.RecentesCortados = out.Recentes[:ContratosRecentes], true
+	}
 	return out, err
 }
 

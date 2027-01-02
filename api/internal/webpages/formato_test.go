@@ -139,6 +139,21 @@ func TestPorAnoIgualAoDoNavegador(t *testing.T) {
 	}
 }
 
+func TestLegendaDosRecentes(t *testing.T) {
+	for _, k := range []struct {
+		n       int
+		cortada bool
+		quero   string
+	}{
+		{1, false, "1 contrato"},
+		{2, false, "Os 2 contratos, do mais recente ao mais antigo"},
+		{10, false, "Os 10 contratos, do mais recente ao mais antigo"},
+		{10, true, "Os 10 contratos assinados por último"},
+	} {
+		igual(t, k.n, legendaDosRecentes(k.n, k.cortada), k.quero)
+	}
+}
+
 func TestResumoDoFornecedor(t *testing.T) {
 	anos := []site.Ano{{Ano: 2017}, {Ano: 2024}}
 	for _, k := range []struct {

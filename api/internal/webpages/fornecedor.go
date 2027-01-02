@@ -123,7 +123,7 @@ func montarFornecedor(d site.FornecedorResumo) *paginaFornecedor {
 		})
 	}
 	p.Maiores = montarContratos(fmt.Sprintf("Os %d maiores, pelo valor que entrou na soma", len(d.Maiores)), d.Maiores, d.Corte)
-	p.Recentes = montarContratos(fmt.Sprintf("Os %d contratos assinados por último", site.ContratosRecentes), d.Recentes, d.Corte)
+	p.Recentes = montarContratos(legendaDosRecentes(len(d.Recentes), d.RecentesCortados), d.Recentes, d.Corte)
 	return p
 }
 
@@ -145,6 +145,17 @@ func resumoFornecedor(d site.FornecedorResumo) string {
 	}
 	return fmt.Sprintf("%s tem %s com %s do Governo de Santa Catarina, %s. %s.", d.Nome,
 		contar(d.Contratos, "contrato", "contratos"), contar(d.QtOrgaos, "órgão", "órgãos"), quando, somam)
+}
+
+// legendaDosRecentes só fala em "por último" quando a lista não traz todos.
+func legendaDosRecentes(n int, cortada bool) string {
+	switch {
+	case cortada:
+		return fmt.Sprintf("Os %d contratos assinados por último", n)
+	case n == 1:
+		return "1 contrato"
+	}
+	return fmt.Sprintf("Os %d contratos, do mais recente ao mais antigo", n)
 }
 
 func contratadoNoAno(p site.Periodo, c site.Corte) numeroGrande {

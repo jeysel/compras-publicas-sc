@@ -31,6 +31,8 @@ deixou os números no HTML fora do escopo. Buscadores que não executam JavaScri
 - **R5.** IF o fornecedor não existir, THEN THE SYSTEM SHALL responder 404, como antes.
 - **R6.** WHEN o JavaScript da versão anterior abrir o HTML novo, THE SYSTEM SHALL manter o conteúdo intacto.
 - **R7.** THE SYSTEM SHALL omitir a seção cujo dado não existe.
+- **R9.** THE SYSTEM SHALL dizer na legenda de "Contratos recentes" quantos contratos a lista traz, e só
+  escrever "assinados por último" quando houver mais do que ela mostra.
 
 ### Não-funcionais
 - **R8.** THE SYSTEM SHALL responder a página com p95 de até 10 ms sem concorrência, na medição local.
@@ -58,7 +60,8 @@ O endpoint `/api/v1/fornecedores/{raiz}/resumo` e o `robots.txt` não mudam.
 ## Casos de borda
 - Nenhum contrato na soma: o resumo diz isso, e as seções sem dado não aparecem.
 - Nome com `&`, aspas ou `<`: o `html/template` escapa.
-- `mart_corte` vazia: 503 na página e 500 na API. Antes, a API respondia 404.
+- `mart_corte` vazia: 503 na página e 500 na API. Antes, a API respondia 404. Os endpoints de dados da API
+  respondem 500 a qualquer falha de consulta, e este segue a regra.
 - JavaScript antigo com HTML novo: não altera a página. Fica um erro no console, `falta o elemento #estado`.
   O caso é raro, porque os arquivos têm hash no nome.
 
@@ -67,12 +70,12 @@ Local, com cópia dos dados da carga de 30/12/2026, um núcleo para a API e 300 
 
 | | Antes | Depois |
 |---|---|---|
-| HTML, p50 / p95 | 0,2 / 0,3 ms | 1,3 / 2,2 ms |
-| HTML com 20 pedidos simultâneos, p95 | 3 ms | 13 ms, sem erros |
+| HTML, p50 / p95 | 0,2 / 0,3 ms | 1,4 / 2,3 ms |
+| HTML com 20 pedidos simultâneos, p95 | 3 ms | 13 a 17 ms, sem erros |
 | Lighthouse no celular | 100 em tudo, CLS 0 | 100 em tudo, CLS 0 |
 
 No Chrome, o texto, os links e os rótulos de 220 páginas ficaram iguais aos de antes. As únicas diferenças são
-o resumo, "Maiores contratos" e a saída do aviso de `<noscript>`.
+o resumo, "Maiores contratos", a saída do aviso de `<noscript>` e, nas listas completas, a legenda de "Contratos recentes" (R9).
 
 ## Fora do escopo
 - `/orgaos/{slug}`, `/ramos/{slug}`, `/anos/{ano}` e `/contratos/{ug}/{slug}`, que continuam montadas no navegador.
