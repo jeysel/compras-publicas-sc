@@ -230,6 +230,8 @@ imagem.
   de produção); staging roda com o default do `base` (1 réplica). App é
   stateless — API de leitura, sem sessão local, então múltiplas réplicas
   não exigem coordenação.
+- Na troca de versão, o pod que sai atende por mais 5 s (`preStop`) e termina os pedidos em andamento, por
+  até 95 s. O `terminationGracePeriodSeconds` cobre os dois ([spec 071](../specs/071-troca-de-versao-sem-perder-pedidos/spec.md)).
 - O container roda com `runAsNonRoot`, `readOnlyRootFilesystem`, sem
   escalonamento de privilégio e sem capabilities.
 - `/health` executa `SELECT 1` no pool real (`pgxpool`, `api/internal/db`),

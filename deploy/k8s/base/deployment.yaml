@@ -14,6 +14,10 @@ spec:
       labels:
         app: compras-publicas-api
     spec:
+      # Spec 071: 5 s da pausa em preStop, mais os 95 s que o servidor espera pelos
+      # pedidos em andamento (prazoEncerramento, em main.go), mais 10 s de folga.
+      # E o teto: sem pedido em andamento, o pod sai logo depois da pausa.
+      terminationGracePeriodSeconds: 110
       # Spec 050: a API nao fala com a API do Kubernetes; sem token de ServiceAccount.
       automountServiceAccountToken: false
       securityContext:
@@ -68,6 +72,12 @@ spec:
           env:
             - name: GOMEMLIMIT
               value: 200MiB
+          # Spec 071: o pod continua atendendo ate o Traefik parar de mandar pedidos a
+          # ele. A imagem nao tem shell, por isso a pausa e a do proprio kubelet.
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 5
           envFrom:
             - secretRef:
                 name: compras-publicas-api-secret
