@@ -53,6 +53,8 @@ type Pagina struct {
 	Cabecalho string // título visível antes de os dados chegarem
 	Mensagem  string
 	Noindex   bool
+	Conteudo  any    // o que o modelo mostra pronto, sem pedir nada à API (spec 070)
+	Rodape    string // datas dos dados, quando o conteúdo já as trouxe
 }
 
 type dadosLayout struct {
@@ -145,6 +147,10 @@ func (r *Renderer) escrever(w http.ResponseWriter, status int, p Pagina, datas s
 		return
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	if status >= http.StatusInternalServerError {
+		// Falha passageira: nem o navegador nem a borda podem guardá-la.
+		w.Header().Set("Cache-Control", "no-store")
+	}
 	w.WriteHeader(status)
 	_, _ = w.Write(buf.Bytes())
 }

@@ -1,4 +1,4 @@
-// Página de um órgão, de uma empresa e de um contrato.
+// Página de um órgão e de um contrato. A da empresa sai pronta do servidor (spec 070).
 import { pedir } from "../api.ts";
 import { achar, h, link, trocar, type Filho } from "../dom.ts";
 import { comSinal, contar, data, numero, raizCNPJ, reais, reaisExatos } from "../formato.ts";
@@ -11,7 +11,7 @@ import { secaoFormas } from "../partes/formas.ts";
 import { secaoPorAno } from "../partes/por-ano.ts";
 import { lista } from "../partes/tabela.ts";
 import { topoContrato } from "../partes/topo-contrato.ts";
-import type { BensServicos, Corte, Execucao, Ficha, FornecedorResumo, OrgaoResumo, Periodo } from "../tipos.ts";
+import type { BensServicos, Corte, Execucao, Ficha, OrgaoResumo, Periodo } from "../tipos.ts";
 
 function abrirDados<T>(desenhar: (dados: T, corpo: HTMLElement) => void): void {
   const estado = achar("estado");
@@ -53,8 +53,6 @@ const equivalenteNoAno = (b: BensServicos, corte: Corte): Filho =>
 /** Para ninguém concluir que antes não havia contrato. */
 const AVISO_2016 = "O site mostra contratos assinados a partir de 2016. Contratos anteriores não aparecem.";
 
-const listaDeNomes = new Intl.ListFormat("pt-BR");
-
 const maiuscula = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** Quantos registros ficam fora, com o caminho para vê-los já filtrados. */
@@ -83,35 +81,6 @@ export function orgao(): void {
       d.recentes.length > 0 && secao("Contratos recentes",
         tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { orgao: false, corte: d.corte }),
         h("p", {}, link(`/contratos?orgao=${d.slug}`, "Ver todos os contratos deste órgão"))));
-  });
-}
-
-export function fornecedor(): void {
-  abrirDados<FornecedorResumo>((d, corpo) => {
-    const filiais = d.estabelecimentos > 1
-      ? `Esta página junta matriz e filiais: são ${numero(d.estabelecimentos)} CNPJs com a raiz ${raizCNPJ(d.raiz_cnpj)}.`
-      : `Esta página junta matriz e filiais pela raiz do CNPJ, ${raizCNPJ(d.raiz_cnpj)}. Nos dados há um CNPJ só.`;
-    trocar(achar("apoio"), filiais, d.empresa_publica_estadual && h("span", { class: "marca-estado" }, "empresa pública estadual"));
-    const nomes = listaDeNomes.format(d.outros_nomes.map((n) => `"${n}"`));
-    trocar(corpo,
-      nomes !== "" && h("p", { class: "observacao" }, `A fonte também publica contratos com esta raiz de CNPJ em nome de ${nomes}. Pode ser troca de razão social ou engano no cadastro. O site soma pelo CNPJ e mostra o nome como veio.`),
-      h("dl", { class: "numeros" },
-        numeroGrande("Total desde 2016", reais(d.valor), contar(d.contratos, "contrato", "contratos"),
-          d.primeiro_contrato !== "" && `, o mais antigo na base é de ${data(d.primeiro_contrato)}`, "."),
-        noAno(d.no_ano, d.corte),
-        equivalenteNoAno(d.bens_e_servicos_no_ano, d.corte),
-        numeroGrande("Órgãos compradores", numero(d.qt_orgaos))),
-      h("p", { class: "nota", style: "margin-top:14px" }, AVISO_2016),
-      notaFora(d.fora_da_soma, { fornecedor: d.raiz_cnpj }),
-      secaoPorAno(d.assinado_e_pago_por_ano, d.pago, d.corte, "É só o que foi pago nos contratos que entram na soma desta página, e pode não ser tudo o que a empresa recebeu."),
-      d.orgaos.length > 0 && secao("Para quais órgãos vende", lista("Os maiores compradores, por valor na assinatura", [
-        { titulo: "Órgão", papel: "principal", celula: (o) => [link(`/orgaos/${o.slug}`, o.nome), h("span", { class: "sub so-estreito" }, contar(o.contratos, "contrato", "contratos"))] },
-        { titulo: "Contratos", papel: "valor-apoio", celula: (o) => numero(o.contratos) },
-        { titulo: "Valor na assinatura", papel: "valor", celula: (o) => reais(o.valor) },
-      ], d.orgaos)),
-      d.recentes.length > 0 && secao("Contratos recentes",
-        tabelaContratos("Os 10 contratos assinados por último", d.recentes, "todos", { fornecedor: false, corte: d.corte }),
-        h("p", {}, link(`/contratos?fornecedor=${d.raiz_cnpj}`, "Ver todos os contratos desta empresa"))));
   });
 }
 

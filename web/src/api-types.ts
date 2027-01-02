@@ -1313,6 +1313,8 @@ export interface components {
              * @description Registros da aba fora-da-soma
              */
             fora_da_soma: number;
+            /** @description Os 5 maiores pelo valor que entrou na soma. Vazio quando a empresa não tem mais contratos na soma do que a lista recentes mostra */
+            maiores_contratos: components["schemas"]["Contrato"][];
             no_ano: components["schemas"]["Periodo"];
             nome: string;
             orgaos: components["schemas"]["OrgaoValor"][];

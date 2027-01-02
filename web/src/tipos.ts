@@ -22,7 +22,6 @@ export type ExecucaoAno = S["ExecucaoAno"];
 export type Ficha = S["Ficha"];
 export type Filtros = S["Filtros"];
 export type FormaValor = S["FormaValor"];
-export type FornecedorResumo = S["FornecedorResumo"];
 export type FornecedorValor = S["FornecedorValor"];
 export type Home = S["Home"];
 export type ListaContratos = S["ListaContratos"];

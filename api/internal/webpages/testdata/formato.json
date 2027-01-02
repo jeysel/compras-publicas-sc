@@ -1,0 +1,73 @@
+{
+  "sobre": "Casos lidos pelos testes em Go (webpages) e em Node (web/tests/formato-compartilhado.test.ts). O espaço comum vale também como espaço fixo.",
+  "numero": [[0, "0"], [1, "1"], [999, "999"], [1000, "1.000"], [82568, "82.568"], [1234567, "1.234.567"]],
+  "contar": [[0, "0 contratos"], [1, "1 contrato"], [2, "2 contratos"], [1000, "1.000 contratos"]],
+  "reais": [
+    [0, "R$ 0,00"], [0.01, "R$ 0,01"], [0.5, "R$ 0,50"], [1, "R$ 1,00"], [1.005, "R$ 1,01"], [0.125, "R$ 0,13"], [9999.99, "R$ 9.999,99"],
+    [9999.995, "R$ 10.000,00"], [10000, "R$ 10 mil"], [10049.99, "R$ 10 mil"], [10050, "R$ 10,1 mil"], [47600, "R$ 47,6 mil"],
+    [999949.99, "R$ 999,9 mil"], [999950, "R$ 1 mi"], [1000000, "R$ 1 mi"], [1250000, "R$ 1,3 mi"], [1340972.22, "R$ 1,3 mi"], [223100000, "R$ 223,1 mi"],
+    [999949999, "R$ 999,9 mi"], [999950000, "R$ 1 bi"], [1061717108.99, "R$ 1,1 bi"], [5000000000, "R$ 5 bi"], [1234500000000, "R$ 1.234,5 bi"],
+    [-5.5, "−R$ 5,50"], [-1340972.22, "−R$ 1,3 mi"]
+  ],
+  "reais_exatos": [
+    [0, "R$ 0,00"], [0.01, "R$ 0,01"], [0.1, "R$ 0,10"], [0.005, "R$ 0,01"], [0.004, "R$ 0,00"], [1.005, "R$ 1,01"], [2.675, "R$ 2,68"], [999.995, "R$ 1.000,00"],
+    [1340972.22, "R$ 1.340.972,22"], [890841136.95, "R$ 890.841.136,95"], [5000000000.1, "R$ 5.000.000.000,10"], [-22.1, "−R$ 22,10"]
+  ],
+  "dinheiro": [[null, "Não informado"], [0, "R$ 0,00"], [47600, "R$ 47,6 mil"]],
+  "escala": [
+    [1, 0, "R$ mil", "0"], [999999, 40, "R$ mil", "<0,1"], [999999, 50, "R$ mil", "0,1"], [1000000, 1135379.4, "R$ milhões", "1,1"],
+    [999999999, 1250000, "R$ milhões", "1,3"], [1000000000, 5000000000, "R$ bilhões", "5,0"], [1000000000, 1234500000000, "R$ bilhões", "1.234,5"]
+  ],
+  "data": [["2026-01-01", "01/01/2026"], ["2025-12-31", "31/12/2025"], ["2024-02-29", "29/02/2024"], ["2018-11-04", "04/11/2018"], ["", ""]],
+  "dia_mes": [["2026-01-01", "1º de janeiro"], ["2025-12-31", "31 de dezembro"], ["2024-03-09", "9 de março"]],
+  "raiz_cnpj": [["02189204", "02.189.204"], ["", ""]],
+  "comparacao": [
+    [0, 0, ""], [100, 0, ""], [100, 100, "quase o mesmo que em 2025"], [101.9, 100, "quase o mesmo que em 2025"], [102.5, 100, "2% a mais que em 2025"], [102.6, 100, "3% a mais que em 2025"],
+    [150, 100, "50% a mais que em 2025"], [1099, 100, "999% a mais que em 2025"], [1100, 100, "mais de dez vezes o valor de 2025"], [50, 100, "50% a menos que em 2025"], [0, 100, "100% a menos que em 2025"]
+  ],
+  "sem_prazo": [
+    [0, ""], [1, "1 contrato está com prazo não confirmado e entra com o valor inteiro."], [2, "2 contratos estão com prazo não confirmado e entram com o valor inteiro."]
+  ],
+  "cortes": {
+    "iguais": {"ano": 2026, "data": "2026-12-27", "sigef": "2026-12-27", "sicop": "2026-12-27"},
+    "diferentes": {"ano": 2026, "data": "2026-12-06", "sigef": "2026-12-30", "sicop": "2026-12-06"},
+    "virada": {"ano": 2026, "data": "2026-12-31", "sigef": "2027-01-01", "sicop": "2026-12-31"},
+    "sem_obras": {"ano": 2026, "data": "2026-12-27", "sigef": "2026-12-27", "sicop": ""}
+  },
+  "com_periodo": [
+    ["iguais", 2026, "até 27 de dezembro"],
+    ["diferentes", 2026, ": bens e serviços até 30 de dezembro e obras até 6 de dezembro"],
+    ["virada", 2026, ": bens e serviços do ano inteiro e obras até 31 de dezembro"],
+    ["virada", 2027, ": bens e serviços até 1º de janeiro; obras ainda sem dados de 2027"],
+    ["diferentes", 2027, ": bens e serviços ainda sem dados de 2027; obras ainda sem dados de 2027"],
+    ["sem_obras", 2026, "até 27 de dezembro"]
+  ],
+  "por_ano": [
+    {
+      "nome": "um ano só, sem pagamento carregado", "corte": "iguais", "pago_ate": null,
+      "anos": [[2024, 100.1, 0, 1, 1, null, false]],
+      "linhas": [["2024", "100,10", "1", "1", "nenhum encontrado"]],
+      "sem_novo": "", "incompleto": "", "barras": 1
+    },
+    {
+      "nome": "anos parados juntos, estorno e ano em curso", "corte": "diferentes", "pago_ate": "2026-12-24",
+      "anos": [[2019, 60, 40.5, 2, 1, 10, false], [2020, 0, 0, 0, 0, null, false], [2021, 0, 0, 0, 0, null, false], [2022, 0, 0, 0, 1, -5.5, false],
+        [2023, 0, 0, 0, 1, null, false], [2024, 0, 0, 0, 1, null, false], [2025, 1000000, 0, 1, 1, null, false], [2026, 0, 0, 0, 2, 7, true]],
+      "linhas": [["2019", "100,50", "2", "1", "10,00"], ["2020 a 2021", "sem contrato novo", "0", "0", "nenhum encontrado"], ["2022", "sem contrato novo", "0", "1", "−5,50"],
+        ["2023", "sem contrato novo", "0", "1", "nenhum encontrado"], ["2024", "sem contrato novo", "0", "1", "nenhum encontrado"],
+        ["2025", "1.000.000,00", "1", "1", "nenhum encontrado"], ["2026", "sem contrato novo", "0", "2", "7,00"]],
+      "sem_novo": "De 2022 a 2024 e em 2026 (incompleto) não houve contrato novo, mas havia contratos em vigência. Prorrogação sem número próprio não conta como contrato novo.",
+      "incompleto": "2026 está incompleto, e por isso tracejado. Assinado: bens e serviços até 30 de dezembro e obras até 6 de dezembro. Pago: até 24/12/2026. Contratos podem entrar no sistema meses depois da assinatura.",
+      "barras": 4
+    },
+    {
+      "nome": "dois anos soltos sem contrato novo, com uma data só", "corte": "iguais", "pago_ate": "2026-12-24",
+      "anos": [[2023, 10, 0, 1, 1, null, false], [2024, 0, 0, 0, 1, null, false], [2025, 10, 0, 1, 1, null, false], [2026, 0, 0, 0, 1, null, true]],
+      "linhas": [["2023", "10,00", "1", "1", "nenhum encontrado"], ["2024", "sem contrato novo", "0", "1", "nenhum encontrado"],
+        ["2025", "10,00", "1", "1", "nenhum encontrado"], ["2026", "sem contrato novo", "0", "1", "nenhum encontrado"]],
+      "sem_novo": "Em 2024 e 2026 (incompleto) não houve contrato novo, mas havia contratos em vigência. Prorrogação sem número próprio não conta como contrato novo.",
+      "incompleto": "2026 está incompleto: o assinado vai até 27/12/2026, e o pago, até 24/12/2026. Contratos podem entrar no sistema meses depois da assinatura.",
+      "barras": 2
+    }
+  ]
+}

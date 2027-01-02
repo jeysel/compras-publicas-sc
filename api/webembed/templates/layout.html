@@ -63,7 +63,9 @@
 
     <main id="conteudo" tabindex="-1">
       {{- block "conteudo" . }}{{ end }}
+      {{- if not .Conteudo }}
       <noscript><p class="aviso">Esta página monta os números com JavaScript. Os mesmos dados estão na <a href="/docs">API</a>.</p></noscript>
+      {{- end }}
     </main>
     {{- block "faixa" . }}{{ end }}
 

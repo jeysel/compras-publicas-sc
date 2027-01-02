@@ -80,12 +80,12 @@ const entidade = (c: ReturnType<typeof corte>) => ({
   formas_contratacao: [], fornecedores: [], orgaos: [], ramos: [], recentes: [], maiores: [], maiores_no_ano: [], qt_orgaos: 1,
 });
 
-test("órgão, empresa e ramo: contratado no ano, por ano e gráfico", async () => {
+test("órgão e ramo: contratado no ano, por ano e gráfico", async () => {
   await rodar({}, () => {});
-  const { orgao, fornecedor } = await import("../src/paginas/detalhes.ts");
+  const { orgao } = await import("../src/paginas/detalhes.ts");
   const { detalheRamo } = await import("../src/paginas/ramos.ts");
   const frase = "8 contratos: bens e serviços até 27 de dezembro e obras até 6 de dezembro.";
-  for (const abrir of [orgao, fornecedor, detalheRamo]) {
+  for (const abrir of [orgao, detalheRamo]) {
     const p = await rodar({ "/dados": entidade(diferentes) }, abrir);
     assert.ok(p.texto().includes(frase), p.texto());
     semDataUnica(p);

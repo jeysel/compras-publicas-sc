@@ -73,7 +73,7 @@ main:focus { outline: none; }
 
 /* Páginas que montam os dados no navegador: o rodapé já nasce fora da tela, com a barra de rolagem visível.
  * Sem isso, a chegada dos dados empurra o rodapé e faz a barra aparecer, e a página inteira anda. */
-body:is([data-pagina="inicio"], [data-pagina="orgaos"], [data-pagina="orgao"], [data-pagina="fornecedores"], [data-pagina="fornecedor"],
+body:is([data-pagina="inicio"], [data-pagina="orgaos"], [data-pagina="orgao"], [data-pagina="fornecedores"],
   [data-pagina="ramos"], [data-pagina="ramo"], [data-pagina="contratos"], [data-pagina="contrato"], [data-pagina="ano"]) main { min-height: 100vh; }
 
 /* Guarda as linhas do texto que chega com os dados: o molde, invisível, ocupa o mesmo lugar em qualquer largura. */
@@ -200,6 +200,9 @@ input::placeholder { color: var(--apoio); opacity: 1; }
 .par-ano .traco { align-self: center; font-size: 14px; line-height: 1.2; color: var(--apoio); padding-bottom: 2px; }
 .tabela-por-ano { margin-top: 8px; }
 .tabela-por-ano :is(th, td).valor { white-space: normal; }
+/* Na página da empresa, o ano é o cabeçalho da linha, com a cara das outras células. */
+.tabela-por-ano th:where([scope="row"]) { color: inherit; font-size: inherit; font-weight: 400; border-bottom: 1px solid var(--linha); padding-block: 12px; vertical-align: top; }
+.tabela-por-ano th .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px; }
 
 /* Empenhado (contorno) e pago (cheio) por ano, na ficha */
 .execucao { --cor: var(--bens); display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; max-width: 780px; }
@@ -438,7 +441,7 @@ td .sub { display: block; font-size: 14px; color: var(--apoio); margin-top: 3px;
   .tabela-por-ano :is(th, td) { font-size: 12.5px; padding: 10px 4px 10px 0; }
   .tabela-por-ano :is(th, td):nth-child(3) { display: none; }
   .tabela-por-ano :is(th, td):last-child { padding-right: 0; }
-  .tabela-por-ano td .sub { font-size: 12px; }
+  .tabela-por-ano :is(th, td) .sub { font-size: 12px; }
   .sec { display: none; }
   .pares li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 16px; padding: 4px 0 12px; }
   .pares a { padding: 11px 0; }
